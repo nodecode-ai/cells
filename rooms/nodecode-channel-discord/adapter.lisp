@@ -144,6 +144,11 @@ its own callback, and a control press the same path acknowledges."
    :message-id-of (lambda (body) (nlk:json-value body :string "id"))
    ;; A card's pictures are attachments, kept by id on its next edit.
    :media-of #'message-media
+   ;; Once a room has spent its edits to messages older than an hour,
+   ;; Discord refuses the next as a 429 coded 30046 whose retry_after is no
+   ;; promise: asked again seconds later it refuses again, for hours.
+   :edit-spent-p (lambda (status body)
+                   (and (= status 429) (eql 30046 (nlk:json-value body :integer "code"))))
    :strip-mention (lambda (text) (discord-strip-mention text bot-user-id))
    :answer-body (lambda (text footer) (format nil "~a~%~%-# ~a" text footer))
    :where-text (lambda (candidate) (discord-where-text candidate bot-user-id))

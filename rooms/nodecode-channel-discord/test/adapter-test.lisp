@@ -248,6 +248,12 @@ adapter and the fake gateway have stopped."
                (ncd:discord-strip-mention "<@999> fix the auth bug" "999")))
     (is (equal "fix it" (ncd:discord-strip-mention "<@!999> fix it" "999")))
     (is (equal "<@1> hi" (ncd:discord-strip-mention "<@1> hi" nil)))
+    ;; An edit refused as 30046 is spent (the kit's MOVE-CARD); any other
+    ;; 429 is a rate limit the next tick may outlast.
+    (let ((spent-p (nck::platform-edit-spent-p (ncd:discord-platform :bot-user-id "999"))))
+      (is (funcall spent-p 429 (nlk:json-object "code" 30046 "retry_after" 3.087)))
+      (is (not (funcall spent-p 429 (nlk:json-object "retry_after" 0.5))))
+      (is (not (funcall spent-p 400 (nlk:json-object "code" 30046)))))
     (is (equal "Discord guild g1, channel c1, thread t1 (thread). The bot's own user id is 999."
                (ncd:discord-where-text
                 (candidate :guild "g1" :thread "t1" :parent "c1" :kind "thread")

@@ -114,6 +114,11 @@
   ;; Discord — which the card's next edit keeps them by (MEDIA); NIL for a
   ;; platform whose card carries none.
   (media-of (constantly nil) :type function)
+  ;; (status body) => whether a refused edit says its message takes no more
+  ;; edits for a while -- Discord's 30046, once a room has spent its edits to
+  ;; messages older than an hour -- so a card moves to a fresh message
+  ;; (MOVE-CARD) rather than asking again on every tick. NIL: never spent.
+  (edit-spent-p (constantly nil) :type function)
   ;; (target message-id) => the address-book key for one platform message.
   ;; Discord's ids are global; Telegram's are per chat, so its key carries
   ;; the chat.
@@ -1344,6 +1349,42 @@ what the message holds of the card's pictures once it took the edit."
                                      :retry retry :controls controls :card card :media media))))
     (values result (and result.ok-p (funcall (platform-media-of host.platform) result.body)))))
 
+(defun edit-spent-p (host result)
+  "Whether RESULT, a card edit's execution, was refused because its message
+takes no more edits (PLATFORM-EDIT-SPENT-P)."
+  (and (not result.ok-p)
+       (funcall (platform-edit-spent-p host.platform) result.status result.body)
+       t))
+
+(defun move-card (host lane digest status-id card &key reply-to controls)
+  "Worker thread: CARD, whose message STATUS-ID takes no more edits
+(EDIT-SPENT-P), posted fresh as a silent reply to REPLY-TO, DIGEST then
+watching the fresh message and the spent one deleted. => whether it landed."
+  ;; 2026-10-30: a turn ran past an hour, Discord refused every edit to its
+  ;; card (30046), and the tick asked again every two seconds for as long as
+  ;; the turn ran -- the card frozen, the log filling a full disk. The post
+  ;; goes first, as RETIRE-CHROME orders it: a failed delete leaves a stale
+  ;; card, a delete before a failed post a hole. A failed post leaves the
+  ;; digest holding no message, so the next tick posts one rather than edit
+  ;; the spent one; a post landing after the digest moved on -- a settle that
+  ;; raced it moved the card itself -- is deleted again, a card no turn watches.
+  (multiple-value-bind (delivered message-id error landed)
+      (post-card host lane.target card :reply-to reply-to :controls controls)
+    (let ((watched nil))
+      (bt2:with-lock-held ((lane-lock lane))
+        (when (equal status-id digest.status-id)
+          (setf watched t
+                digest.status-id nil
+                digest.posted-media nil)
+          (when delivered
+            (digest-status-delivered digest card message-id landed))))
+      (cond ((not delivered) (warn-lane host lane "card move" error) nil)
+            (t (bind-addresses host lane lane.target (list message-id))
+               (run-plan host lane "spent card delete"
+                         (host-plan host #'platform-plan-delete lane.target
+                                    (if watched status-id message-id)))
+               watched)))))
+
 (defun perform-flush (host lane kind card status-id terminal-p &key reply-to
                                                          controls media &aux (target lane.target))
   "Worker thread: the one card post or edit the plan asked for, MEDIA what the
@@ -1386,6 +1427,9 @@ card's message holds of its pictures."
        ;; the loop closes.
        (cond (result.ok-p (with-lane-digest (digest lane)
                             (digest-status-delivered digest card nil landed)))
+             ((and (edit-spent-p host result) (lane-digest lane))
+              (move-card host lane (lane-digest lane) status-id card
+                         :reply-to reply-to :controls controls))
              (terminal-p (with-lane-digest (digest lane)
                            (digest-status-delivered digest card))))))))
 
@@ -1543,16 +1587,22 @@ settles above the answer to how long the work took over its last steps,
 Details on it, and keeps what a Details press on it shows."
   ;; The record of the work stays beside what the work said; a card someone
   ;; replied to stays as it is replied to.
-  (multiple-value-bind (status-id card controls media)
+  ;; A card whose message takes no more edits settles in a fresh one, below
+  ;; the answer rather than above it: a working card left standing over a
+  ;; finished turn would say it still runs.
+  (multiple-value-bind (status-id card controls media reply-to)
       (bt2:with-lock-held ((lane-lock lane))
-        (values digest.status-id (digest-card digest now) (line-controls lane digest) digest.posted-media))
+        (values digest.status-id (digest-card digest now) (line-controls lane digest) digest.posted-media
+                (lane-reference lane digest.ask-id)))
     (when (and status-id card)
       (remhash status-id *replied-lines*)
       (multiple-value-bind (result landed)
           (edit-card host lane status-id card "card settle" :retry t :controls controls :media media)
-        (when (execution-ok-p result)
-          (bt2:with-lock-held ((lane-lock lane))
-            (digest-status-delivered digest card nil landed))))
+        (cond ((execution-ok-p result)
+               (bt2:with-lock-held ((lane-lock lane))
+                 (digest-status-delivered digest card nil landed)))
+              ((edit-spent-p host result)
+               (move-card host lane digest status-id card :reply-to reply-to :controls controls))))
       (keep-card-details host lane digest))))
 
 ;;; --- the turn's terminal delivery ------------------------------------------------------------

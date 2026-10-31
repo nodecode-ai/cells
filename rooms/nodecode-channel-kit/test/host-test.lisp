@@ -701,6 +701,65 @@ message of ours."
     (is-plan (first (labelled "delete_message")) :path "/rooms/123/messages/s1")
     (is (null (nck::turn-digest-status-id (nck:lane-digest lane))))))
 
+(defun spent-edit-platform ()
+  "A test platform on which a 429 coded 30046 is a spent edit, as on Discord."
+  (let ((platform (test-platform)))
+    (setf (nck::platform-edit-spent-p platform)
+          (lambda (status body)
+            (and (= status 429) (eql 30046 (nlk:json-value body :integer "code")))))
+    platform))
+
+(defun spent-edit ()
+  "The refusal of an edit to a message that takes no more."
+  (reply 429 "code" 30046 "retry_after" 0.5
+         "message" "Maximum number of edits to messages older than 1 hour reached."))
+
+(deftest channel-host-a-card-whose-edits-are-spent-moves ()
+  ;; 2026-10-30: a turn ran past an hour, Discord refused every edit to its
+  ;; card (30046), and the tick asked again every two seconds until the turn
+  ;; ended, the card frozen. A spent edit moves the card: posted fresh as a
+  ;; reply to the ask, the spent message deleted, the fresh one edited after.
+  (with-digest-host (host lane :name "card-spent"
+                     :responses (list (reply 200 "id" "s1") (spent-edit) (reply 200 "id" "s2"))
+                     :host-keys (:platform (spent-edit-platform)))
+    (earn-line)
+    (is (await (:timeout 10) (equal "s1" (nck::turn-digest-status-id (nck:lane-digest lane)))))
+    (nck::perform-flush host lane :edit '(:state :working :elapsed "1h 2m" :headline "Working")
+                        "s1" nil :reply-to "m1")
+    (is (equal "s2" (nck::turn-digest-status-id (nck:lane-digest lane)))
+        "the card watches its fresh message")
+    (is (= 2 (length (labelled "send_message"))))
+    (is-plan (second (labelled "send_message")) "reply_to" "m1")
+    (is (= 1 (length (labelled "delete_message"))))
+    (is-plan (first (labelled "delete_message")) :path "/rooms/123/messages/s1")
+    (nck::perform-flush host lane :edit '(:state :working :elapsed "1h 3m" :headline "Working")
+                        "s2" nil :reply-to "m1")
+    (is-plan (car (last (labelled "edit_message"))) :path "/rooms/123/messages/s2")
+    (is (= 2 (length (labelled "send_message")))
+        "an edit the fresh message takes posts nothing")))
+
+(deftest channel-host-a-spent-card-settles-in-a-fresh-message ()
+  ;; The settle is the edit a spent card most needs: refused, the card would
+  ;; stand over the answer saying the turn still works, its stop on it.
+  (with-digest-host (host lane :name "card-spent-settle"
+                     :responses (list (reply 200 "id" "s1") (reply 200 "id" "a1")
+                                      (spent-edit) (spent-edit) (spent-edit)
+                                      (reply 200 "id" "s2"))
+                     :host-keys (:platform (spent-edit-platform)))
+    (earn-line)
+    (is (await (:timeout 10) (equal "s1" (nck::turn-digest-status-id (nck:lane-digest lane)))))
+    (said "the final answer")
+    (fact "turn.completed" (nlk:json-object))
+    (is (await (:timeout 10) (labelled "delete_message")))
+    (is (equal "s2" (nck::turn-digest-status-id (nck:lane-digest lane)))
+        "the settled card is the fresh message")
+    (is-present (fresh (car (last (labelled "send_message"))))
+      "the settled card posts fresh"
+      (is-plan fresh "reply_to" "m1")
+      (is (not (eq :working (getf (plan-field fresh "card") :state)))
+          "settled, not working"))
+    (is-plan (first (labelled "delete_message")) :path "/rooms/123/messages/s1")))
+
 (deftests channel-host-a-completion-the-fold-missed (messages said answer card)
   (with-temp-store ()
     (with-digest-host (host lane
