@@ -46,7 +46,7 @@ CRON-ERROR with the reason.
       cron \"0 9 * * 1-5\"; an ISO time \"2026-09-10T09:00\" (once). Wall-clock times are the
       machine's local time. :cwd defaults to this session's directory; :model / :provider pin
       the job's session the way (select-model) pins this one.
-  (cron:jobs)   one line per job: id, state, schedule, next fire (wall time and
+  (cron:jobs) or (cron:list)   one line per job: id, state, schedule, next fire (wall time and
       time left), last outcome.
   (cron:show \"id\")   the whole record.   (cron:runs \"id\" &optional 10)   the last outcomes.
   (cron:edit \"id\" &key schedule prompt name cwd timeout-minutes check)   (cron:pause \"id\")
@@ -117,6 +117,8 @@ and its session, pin, persist, poke. Returns the job."
   (valid-check check)
   (with-cron-lock
     (refuse-from-job-session)
+    (when (>= (length *jobs*) +most-jobs+)
+      (fail "the registry holds at most ~d jobs; (cron:remove \"id\") one first" +most-jobs+))
     (let* ((parsed (parse-schedule schedule :now now))
            (origin nlk:*scribe-session-id*)
            ;; BASE, or BASE-2, BASE-3, ... the first that is not a job id yet.
@@ -155,6 +157,11 @@ and its session, pin, persist, poke. Returns the job."
 
 (define-verb jobs ()
   "Every job, one line each."
+  (jobs-text))
+
+;;; The name models reach for first: (cron:list) answers what (cron:jobs) does.
+(define-verb list ()
+  "Every job, one line each; the same answer as (cron:jobs)."
   (jobs-text))
 
 (define-verb show (id)
@@ -235,7 +242,7 @@ registry is written after it -- the ticker woken too, with POKE."
     (unless (nlk:store-open-p)
       (fail "no store is open; nothing to read"))
     (let ((events (nlk:events :session-id job.session
-                              :kind (list "turn.completed" "turn.failed" "turn.cancelled")
+                              :kind (cl:list "turn.completed" "turn.failed" "turn.cancelled")
                               :order :newest :limit limit :as :instances)))
       (if (null events)
           (format nil "job ~a has not run yet" id)
@@ -317,14 +324,14 @@ paused, done, its last fire gone wrong, else waiting on its next."
   "JOB's row in the panel: its id, padded to WIDTH, schedule, timing and last
 outcome."
   (multiple-value-bind (mark tone) (job-mark job)
-    (list :mark mark :mark-tone tone :label (format nil "~va" width job.id)
+    (cl:list :mark mark :mark-tone tone :label (format nil "~va" width job.id)
           :detail (format nil "~a · ~a · ~a"
                           (schedule-display job.schedule)
                           (cond ((firing-p job) "firing now")
                                 ((eq job.state :active) (next-phrase job))
                                 (t (string-downcase job.state)))
                           (last-phrase job))
-          :run (list :enter (format nil "/cron show ~a" job.id)
+          :run (cl:list :enter (format nil "/cron show ~a" job.id)
                      :space (format nil "/cron ~:[resume~;pause~] ~a"
                                     (eq job.state :active) job.id)))))
 
@@ -342,7 +349,7 @@ outcome."
        :rows (let ((width (reduce #'max jobs :key (lambda (job) (length job.id)) :initial-value 0)))
                (append (mapcar (lambda (job) (job-row job width)) jobs)
                        (when jobs
-                         (list (nle:run-row "Post the list as a notice" "/cron jobs"
+                         (cl:list (nle:run-row "Post the list as a notice" "/cron jobs"
                                             :detail "every job and its next fire, kept above the composer")))))
        :searchable t
        :search-placeholder "Search jobs"
@@ -363,15 +370,15 @@ line breaks kept; a longer word stands on a line of its own."
 (defun record-panel (job)
   "The dialog `/cron show ID' answers: JOB's record a fact a row, the prompt
 a row a line, then the rows that run, pause or resume, and remove it."
-  (flet ((fact (key text) (list :mark " " :label (format nil "~8a" key) :detail text))
+  (flet ((fact (key text) (cl:list :mark " " :label (format nil "~8a" key) :detail text))
          (act (mark tone label detail verb)
-           (list :mark mark :mark-tone tone :label (format nil "~8a" label) :detail detail
-                 :run (list :enter (format nil "/cron ~a ~a" verb job.id)))))
+           (cl:list :mark mark :mark-tone tone :label (format nil "~8a" label) :detail detail
+                 :run (cl:list :enter (format nil "/cron ~a ~a" verb job.id)))))
     (nle:list-dialog
      :title "Cron"
      :context (format nil "~a~@[ · ~a~]" job.id (and (string/= job.name job.id) job.name))
      :rows (append
-            (list (fact "state" (format nil "~(~a~)~:[~; · firing now~] · fired ~d time~:p"
+            (cl:list (fact "state" (format nil "~(~a~)~:[~; · firing now~] · fired ~d time~:p"
                                         job.state (firing-p job) job.fires))
                   (fact "schedule" (schedule-display job.schedule))
                   (fact "next" (if (eq job.state :active) (next-text job) (format nil "- (~(~a~))" job.state)))
@@ -379,15 +386,15 @@ a row a line, then the rows that run, pause or resume, and remove it."
             (loop for line in (wrapped job.prompt 72)
                   for key = "prompt" then ""
                   collect (fact key line))
-            (when job.cwd (list (fact "folder" job.cwd)))
-            (list (fact "session" job.session)
+            (when job.cwd (cl:list (fact "folder" job.cwd)))
+            (cl:list (fact "session" job.session)
                   (fact "timeout" (format nil "~a~:[~; (the section's)~]"
                                           (duration-text (job-timeout-seconds job)) (null job.timeout))))
-            (when job.origin (list (fact "from" job.origin)))
+            (when job.origin (cl:list (fact "from" job.origin)))
             (when job.report
-              (list (fact "report" (format nil "waiting to be sent since ~a"
+              (cl:list (fact "report" (format nil "waiting to be sent since ~a"
                                            (local-text (getf job.report :at))))))
-            (list (act "▸" :accent "Run now" "fire it once, beside its schedule" "run")
+            (cl:list (act "▸" :accent "Run now" "fire it once, beside its schedule" "run")
                   (if (eq job.state :active)
                       (act "‖" :muted "Pause" "hold it: nothing fires until it is resumed" "pause")
                       (act "●" :success "Resume" "fire again from the next due time" "resume"))
@@ -461,10 +468,16 @@ thread, and the standing line for the jobs that keep the gateway up."
                                        :wake (lambda ()
                                                (seconds-until-wake (get-universal-time)))
                                        :prime t))))
-  ;; The registry row stays in the store; the in-image list is dropped.
+  ;; The registry rows stay in the store; the in-image list is dropped.
   (nle:on-stop (lambda ()
                  (setf *worker* (nlk:worker-stop *worker*))
-                 (with-cron-lock (setf *inflight* '() *checks* '() *jobs* '()))))
+                 (with-cron-lock
+                   ;; The lagging jobs row, for the cells that read it and the build that starts next.
+                   (handler-case (persist-jobs :flush t)
+                     (error (condition)
+                       (warn "cron registry: the jobs row was not written at stop: ~a" condition)))
+                   (forget-rows)
+                   (setf *inflight* '() *checks* '() *jobs* '()))))
   (let ((active (count :active *jobs* :key #'job-state)))
     (when (plusp active)
       (nle:keep-running (format nil "~d cron job~:p" active)))))

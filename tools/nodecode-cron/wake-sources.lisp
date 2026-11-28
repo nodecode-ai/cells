@@ -56,7 +56,7 @@ count of the rest."
   (let ((clipped (mapcar (lambda (line) (nlk:one-line line :cap *wake-line-cap*)) lines))
         (extra (- (length lines) *wake-source-cap*)))
     (if (plusp extra)
-        (append (subseq clipped 0 *wake-source-cap*) (list (format nil "... and ~d more" extra)))
+        (append (subseq clipped 0 *wake-source-cap*) (cl:list (format nil "... and ~d more" extra)))
         clipped)))
 
 (defun in-window-p (at since now)
@@ -74,7 +74,7 @@ count of the rest."
 that finished in (SINCE, NOW]."
   (loop for run in runs
         for finished = (nlk:iso-universal (nlk:json-value run :string "updated_at"))
-        for pulls = (coerce (or (nlk:json-array run "pull_requests") #()) 'list)
+        for pulls = (coerce (or (nlk:json-array run "pull_requests") #()) 'cl:list)
         when (and (equal (nlk:json-value run :string "conclusion") "failure")
                   (in-window-p finished since now))
           collect (format nil "CI red: ~a ~a on ~a~{ #~d~} -- ~a"
@@ -100,7 +100,7 @@ cell is not loaded."
                        (coerce (or (nlk:json-array (prs "API" :get (prs "PATH" repo "/actions/runs?status=failure&per_page=30"))
                                                    "workflow_runs")
                                    #())
-                               'list)
+                               'cl:list)
                        since now)))))))
 
 ;;; --- answers waiting on their person ----------------------------------------------

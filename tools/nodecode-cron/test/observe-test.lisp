@@ -52,7 +52,8 @@ its arguments a hash table, or the JSON text when JSON."
                   "(sh \"docker logs --tail 50 web\")" "(sh \"df -h\" :timeout 10)" "(sh \"sed -n 1,40p file.lisp\")"
                   "(sh \"gh pr checks 178\")" "(nodecode-cron:wake-next \"2h\" \"why\")"
                   "(nodecode-cron:wake :status)" "(let (seen (n 0)) (push 1 seen) (incf n) seen)"
-                  "(sh \"cd ~/Lab && rg -n wake tools 2>/dev/null | wc -l\")"))
+                  "(sh \"cd ~/Lab && rg -n wake tools 2>/dev/null | wc -l\")"
+                  "(cron:list)" "(nodecode-cron:jobs)" "(remove 1 (list 1 2))" "(list* 1 (list 2))"))
     (is (null (wake-call-verdict form)) (format nil "passes: ~a" form)))
   (is (null (wake-call-verdict "(sh ($ \"s\"))" :strings '(("s" . "git status")) :json t)) "a ($ key) read command passes from JSON arguments"))
 
