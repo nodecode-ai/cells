@@ -3,8 +3,8 @@
 A built-in, prompt-only cell, compiled into `nodecode/bin` even with an empty
 home or `--pristine`. Its one short rule asks the model to edit its
 editable context at useful checkpoints during substantial tool work (after
-settling a subproblem: a level cleared, a fix proved) and
-before a final answer, and says how: one call,
+settling a subproblem: a level cleared, a fix proved) while substantial work
+remains, and says how: one call,
 `(context :drop SPANS :keep IDS :note TEXT)`, naming blocks by the `[seq N]` line
 every tool result ends with, with no export, read or print round. Keep what
 matters; window headroom is not the test: kept blocks ride every request, so
@@ -14,6 +14,14 @@ seq)` reads one back). Under the older "none when unnecessary" wording, Claude o
 free window, "unnecessary" and fear of losing an answer. Still not after every tool
 call, and not while a subproblem is still open (a wipe in
 the middle of a level was followed by 15 calls and one game action).
+
+Not as the turn ends either. An edit rewrites the cached prompt, and that write
+pays off only over the rounds that follow it. The older rule asked for an edit
+"before your final answer": in one week 45.2% of edits came with two or fewer
+rounds left in the turn (37.7k tokens of context on average), and 64.5% of edits
+were never read again within five minutes, because the session ended or its next
+turn came later. So the rule asks for an edit only while substantial work
+remains, and after an edit the final answer stands alone, never "see above".
 
 The full rule is always in the protected `context` harness block. It is not a
 ranked knowledge entry: index budgets, aging, context-file edits and history
