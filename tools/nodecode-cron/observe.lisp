@@ -31,12 +31,12 @@
   '(;; control and binding (special forms the walk knows by shape)
     progn prog1 prog2 if when unless and or not values multiple-value-list
     ;; lists
-    list list* cons car cdr caar cadr cdar cddr caddr cdddr first second third
+    cl:list list* cons car cdr caar cadr cdar cddr caddr cdddr first second third
     fourth fifth sixth seventh eighth ninth tenth rest last butlast nth nthcdr
     append reverse length list-length endp null listp consp atom getf
     remove-duplicates subseq elt copy-list copy-seq mismatch
     ;; sequences searched by value (a :key or :test must be a function form)
-    member assoc rassoc find position count search remove substitute
+    member assoc rassoc find position count search cl:remove substitute
     ;; sequences walked by a function (its argument must be a function form)
     mapcar mapcan mapc maplist some every notany notevery remove-if
     remove-if-not count-if find-if position-if member-if assoc-if sort
@@ -70,7 +70,7 @@ value into a call.")
   "Keyword arguments whose value is called.")
 
 (defvar *wake-read-operators*
-  '(jobs show runs wake-next)
+  '(jobs list show runs wake-next)
   "Operators beyond the kernel's read set (NLE::*REPLAY-OPERATORS*) a wake
 may call: cron's own reads, and WAKE-NEXT, the wake's own clock (the one
 thing it moves, inside the owner's bounds).")
@@ -110,7 +110,7 @@ never reaches here), or :UNBALANCED."
     (flet ((end-word () (when word (push (coerce (nreverse word) 'string) words) (setf word nil))))
       (loop for c across segment
             do (cond (quote-char (if (char= c quote-char) (setf quote-char nil) (push c word)))
-                     ((member c '(#\' #\")) (setf quote-char c) (unless word (setf word (list))))
+                     ((member c '(#\' #\")) (setf quote-char c) (unless word (setf word (cl:list))))
                      ((member c '(#\Space #\Tab)) (end-word))
                      (t (push c word))))
       (when quote-char (return-from sh-words :unbalanced))
@@ -414,7 +414,7 @@ known so far, the unpriced rounds, all rounds."
           (let ((from (utc-stamp (- now 86400))) (to (utc-stamp now))
                 (known 0d0) (unpriced 0) (rounds 0) (cut nil))
             (dolist (id (wake-session-tree session))
-              (let ((events (nlk:events :session-id id :kind (list nlk::+kind-turn-usage+)
+              (let ((events (nlk:events :session-id id :kind (cl:list nlk::+kind-turn-usage+)
                                         :order :newest :limit +wake-spend-scan+ :as :instances)))
                 (dolist (event events (when (= (length events) +wake-spend-scan+) (setf cut t)))
                   (let ((at (nlk::event-occurred-at event)))

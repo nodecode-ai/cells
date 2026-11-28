@@ -3,10 +3,11 @@
 ;;;; SPDX-License-Identifier: MIT
 ;;;;
 ;;;; One package, nicknamed CRON so a EVAL form reads (cron:add ...). It
-;;;; is meant to be used QUALIFIED only: REMOVE shadows its CL namesake (the
-;;;; model's verb for taking a job away), and a package that (:use)d this one
-;;;; would inherit that clash. Inside this package, sequence removal spells
-;;;; CL:REMOVE.
+;;;; is meant to be used QUALIFIED only: REMOVE and LIST shadow their CL
+;;;; namesakes (the model's verbs for taking a job away and for listing the
+;;;; jobs), and a package that (:use)d this one would inherit that clash.
+;;;; Inside this package, sequence removal spells CL:REMOVE and consing a
+;;;; list spells CL:LIST.
 ;;;;
 ;;;; Every exported function returns a STRING -- the eval snippet prints the
 ;;;; value with ~S, so a string reads as text -- and every refusal is
@@ -16,10 +17,10 @@
 (defpackage #:nodecode-cron
   (:use #:cl)
   (:nicknames #:cron)
-  (:shadow #:remove)
+  (:shadow #:remove #:list)
   (:export
    ;; model-facing vocabulary (see the primer in cell.lisp)
-   #:add #:jobs #:show #:edit #:pause #:resume #:remove #:run #:runs
+   #:add #:jobs #:list #:show #:edit #:pause #:resume #:remove #:run #:runs
    ;; wake-ups of its own (wake.lisp)
    #:wake #:wake-next
    ;; the one condition

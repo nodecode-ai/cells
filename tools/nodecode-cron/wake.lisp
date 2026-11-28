@@ -43,7 +43,7 @@
 (defparameter +wake-id+ "wake"
   "The id, name and slug of the one wake job.")
 
-(defparameter +wake-defaults+ (list :min (* 15 60) :max (* 4 3600) :calls 40)
+(defparameter +wake-defaults+ (cl:list :min (* 15 60) :max (* 4 3600) :calls 40)
   "Bounds a first (cron:wake :on) takes for every one it does not name.")
 
 (defparameter *wake-prompt*
@@ -62,7 +62,7 @@ operator's bounds. Without it the gap doubles after a silent wake and resets aft
 spoke."
   "What every wake turn is asked. Data, so a layer can reword it.")
 
-(defparameter *wake-sources* (list 'wake-source-cron-outcomes)
+(defparameter *wake-sources* (cl:list 'wake-source-cron-outcomes)
   "Functions of one argument, the instant of the last admitted wake, each
 answering a list of one-line strings -- what it saw change since -- or
 :UNAVAILABLE. Called under the cron lock at each due instant; one that
@@ -156,7 +156,7 @@ turn's :FRAME publication takes, so no source runs under it."
                         (or (wake-get job :cursor) (job-created-at job)))))))
     (when since
       (multiple-value-bind (news gaps) (wake-news since)
-        (list since news gaps)))))
+        (cl:list since news gaps)))))
 
 (defun wake-news (since)
   "(values NEWS GAPS): the lines *WAKE-SOURCES* report since SINCE, and one
@@ -371,7 +371,7 @@ answers that refusal and does not run."
           (when timeout-minutes (setf (job-timeout job) (timeout-seconds-from-minutes timeout-minutes)))
           (when (and (or model provider) (nlk:store-open-p))
             (nlk:record-session-model-selection (job-session job) :provider provider :model model)))
-        (setf (job-wake job) (append (list :min min :max max :calls calls) (job-wake job)))
+        (setf (job-wake job) (append (cl:list :min min :max max :calls calls) (job-wake job)))
         (wake-put job :min min :max max :calls calls :allowance allowance
                       :gap (clamp-gap (or (getf old :gap) min) min max)
                       :off-by nil :off-at nil :asked nil :cause :timer)
@@ -477,7 +477,7 @@ switch -- the state it is in marked -- and a wake now."
          (on (and job (eq (job-state job) :active))))
     (nle:list-dialog
      :title "Wake" :summary (nlk:first-line (nlk:trimmed status) +line-limit+)
-     :rows (list (nle:run-row "On" "/wake on" :detail "wake-ups of its own, held to the section's bounds"
+     :rows (cl:list (nle:run-row "On" "/wake on" :detail "wake-ups of its own, held to the section's bounds"
                               :mark (if on "●" "") :mark-tone :accent)
                  (nle:run-row "Off" "/wake off" :detail "no wake until it is turned on again"
                               :mark (if on "" "●") :mark-tone :accent)

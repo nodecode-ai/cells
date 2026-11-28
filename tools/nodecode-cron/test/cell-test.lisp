@@ -74,6 +74,192 @@ session ORIGIN when given."
     (setf nodecode-cron::*jobs* '())
     (is (= 1 (nodecode-cron::load-jobs)) "the removal was written")))
 
+(deftest cron-cell-list-answers-what-jobs-does (with-cron-runtime (:store t))
+  (is (eq :external (nth-value 1 (find-symbol "LIST" '#:nodecode-cron))) "cron:list reads in any package")
+  (is (not (eq 'cron:list 'cl:list)) "and shadows CL:LIST inside the cell only")
+  (is (equal (cron:jobs) (cron:list)) "with no jobs")
+  (cron-add "every day at 9am" "Summarize the inbox" :name "Inbox digest")
+  (cron-add "30m" "Check the queue" :name "queue")
+  (with-stubbed-fdefinitions ((get-universal-time () +cron-now+))
+    (is (equal (cron:jobs) (cron:list)) "(cron:list) answers what (cron:jobs) does")
+    (is (equal (cron:jobs) (eval (read-from-string "(cron:list)"))) "as a model's eval form reads it")
+    (is (search "inbox-digest  active  every day at 9am" (cron:list)))))
+
+(defun cron-row (key)
+  "(values TEXT VER) of the registry row KEY."
+  (nlk:session-state-get "cron" key))
+
+(defun cron-row-ver (key)
+  (nth-value 1 (cron-row key)))
+
+(defun cron-row-jobs (key)
+  "The job objects the registry row KEY lists."
+  (coerce (nlk:json-array (nlk:decode-json (cron-row key)) "jobs") 'list))
+
+(defun cron-row-entry (id)
+  "Job ID's entry in the jobs row."
+  (find id (cron-row-jobs "jobs") :key (lambda (entry) (nlk:json-value entry :string "id")) :test #'equal))
+
+(defun cron-job-texts ()
+  "Every job as the JSON text it persists as, oldest first."
+  (mapcar (lambda (job) (nlk:encode-json-object (nodecode-cron::job-json job)))
+          (reverse nodecode-cron::*jobs*)))
+
+(deftest cron-cell-registry-keeps-each-job-in-rows-of-its-own (with-cron-runtime (:store t :submits t))
+  (let ((long (format nil "Summarize the inbox. ~a" (make-string 6000 :initial-element #\p))))
+    (cron-add "every day at 9am" long :name "Inbox digest")
+    (cron-add "30m" "Check the queue" :name "queue")
+    (let ((document (nlk:decode-json (cron-row "jobs"))))
+      (is (eql 2 (nlk:json-value document :integer "version")) "the jobs row says the jobs have rows of their own")
+      (is (equal '("inbox-digest" "queue")
+                 (mapcar (lambda (entry) (nlk:json-value entry :string "id")) (cron-row-jobs "jobs"))) "and holds every job whole, oldest first, for the cells that read it")
+      (is (equal long (nlk:json-value (cron-row-entry "inbox-digest") :string "prompt"))))
+    (is (equal '("inbox-digest" "queue")
+               (coerce (nlk:json-array (nlk:decode-json (cron-row "job-ids")) "ids") 'list)) "job-ids lists the ids oldest first")
+    (is (search long (cron-row "job:inbox-digest")) "the definition row holds the prompt")
+    (is (not (search "ppppp" (cron-row "run:inbox-digest"))) "the run row does not")
+    (is (< (length (cron-row "run:queue")) 300) "a run row is a few hundred bytes")
+    ;; A fire moves running fields only: one small row is written.
+    (let ((jobs (cron-row-ver "jobs"))
+          (definition (cron-row-ver "job:queue"))
+          (run (cron-row-ver "run:queue"))
+          (idle (cron-row-ver "run:inbox-digest")))
+      (is (= 1 (nodecode-cron::tick (+ +cron-now+ 1800))) "the queue job fires")
+      (is (> (cron-row-ver "run:queue") run) "its run row is written")
+      (is (= definition (cron-row-ver "job:queue")) "its definition row is not")
+      (is (= idle (cron-row-ver "run:inbox-digest")) "nor the row of a job the tick did not move")
+      (is (= jobs (cron-row-ver "jobs")) "nor every job's prompt again")
+      (is (nodecode-cron::snapshot-due-at) "the jobs row is owed later")
+      (is (= 0 (nlk:json-value (cron-row-entry "queue") :integer "fires")) "so it lags meanwhile")
+      ;; A reload reads the run rows over the lagging jobs row.
+      (setf nodecode-cron::*jobs* '())
+      (is (= 2 (nodecode-cron::load-jobs)))
+      (is (= 1 (nodecode-cron::job-fires (nodecode-cron::find-job "queue"))) "the fire survives a restart before the jobs row")
+      (is (equal long (nodecode-cron::job-prompt (nodecode-cron::find-job "inbox-digest"))))
+      (let ((jobs (cron-row-ver "jobs")))
+        (nodecode-cron::persist-jobs)
+        (is (> (cron-row-ver "jobs") jobs) "a loaded image writes the jobs row afresh once")))
+    ;; Lagged past +SNAPSHOT-SECONDS+, a quiet tick writes the jobs row.
+    (setf (nodecode-cron::job-fires (nodecode-cron::find-job "queue")) 5)
+    (let ((jobs (cron-row-ver "jobs")))
+      (nodecode-cron::persist-jobs)
+      (is (= jobs (cron-row-ver "jobs")) "a running field alone leaves the jobs row lagging")
+      (is (search "\"fires\":5" (cron-row "run:queue")))
+      (is (not (nodecode-cron::snapshot-due-p)) "not yet owed")
+      (setf nodecode-cron::*snapshot-at* (- (get-universal-time) nodecode-cron::+snapshot-seconds+ 1))
+      (is (nodecode-cron::snapshot-due-p))
+      (is (= 0 (nodecode-cron::tick (+ +cron-now+ 1900))) "nothing fires")
+      (is (> (cron-row-ver "jobs") jobs) "the lagging jobs row is written")
+      (is (= 5 (nlk:json-value (cron-row-entry "queue") :integer "fires")) "with the running fields in it")
+      (is (not (nodecode-cron::snapshot-due-p))))
+    ;; An edit, a pause and a removal reach the jobs row at once.
+    (let ((jobs (cron-row-ver "jobs")) (definition (cron-row-ver "job:queue")))
+      (cron:edit "queue" :prompt "Check the queue twice")
+      (is (> (cron-row-ver "job:queue") definition) "an edit writes the definition row")
+      (is (> (cron-row-ver "jobs") jobs) "and the jobs row")
+      (is (equal "Check the queue twice" (nlk:json-value (cron-row-entry "queue") :string "prompt"))))
+    (let ((jobs (cron-row-ver "jobs")))
+      (cron:pause "queue")
+      (is (> (cron-row-ver "jobs") jobs) "a pause reaches the jobs row at once")
+      (is (equal "paused" (nlk:json-value (cron-row-entry "queue") :string "state"))))
+    (cron:remove "queue")
+    (is (null (cron-row "job:queue")) "a removed job's definition row is deleted")
+    (is (null (cron-row "run:queue")) "and its run row")
+    (is (equal '("inbox-digest") (mapcar (lambda (entry) (nlk:json-value entry :string "id")) (cron-row-jobs "jobs"))))
+    (setf nodecode-cron::*jobs* '())
+    (is (= 1 (nodecode-cron::load-jobs)) "the removal was written")))
+
+(deftest cron-cell-registry-splits-a-single-row-registry-losing-nothing (with-cron-runtime (:store t))
+  (let ((digest (cron-add "every day at 9am" "Summarize the inbox" :name "digest" :timeout-minutes 3
+                                                                   :check "test -s inbox" :cwd "/tmp/"
+                                                                   :origin "s-origin"))
+        (queue (cron-add "30m" "Check the queue" :name "queue")))
+    ;; Every running field a tick or a wake writes.
+    (setf (nodecode-cron::job-last digest) (list :at +cron-now+ :status "error" :line "boom" :turn-id "t9")
+          (nodecode-cron::job-failures digest) 2
+          (nodecode-cron::job-fires digest) 7
+          (nodecode-cron::job-report digest) (list :input "digest at 09:00" :answer "the answer" :at +cron-now+)
+          (nodecode-cron::job-state queue) :paused
+          (nodecode-cron::job-wake queue) (list :min 900 :max 14400 :gap 1800 :calls 40 :allowance 2.5
+                                 :cursor +cron-now+ :fired-at +cron-now+ :why "quiet" :cause :asked))
+    (let ((texts (cron-job-texts)))
+      ;; As an older build leaves a store: one jobs row with no version, beside
+      ;; rows a split wrote before a downgrade.
+      (nlk:session-state-put "cron" "jobs"
+                             (nlk:encode-json-object
+                              (nlk:json-object "jobs" (coerce (mapcar #'nodecode-cron::job-json
+                                                                      (reverse nodecode-cron::*jobs*))
+                                                              'vector))))
+      (nlk:session-state-put "cron" "job-ids" "{\"ids\":[\"digest\",\"ghost\"]}")
+      (nlk:session-state-put "cron" "run:digest" "{\"id\":\"digest\",\"state\":\"active\",\"fires\":1}")
+      (nlk:session-state-put "cron" "job:ghost" "{\"id\":\"ghost\"}")
+      (nlk:session-state-put "cron" "run:ghost" "{\"id\":\"ghost\"}")
+      (setf nodecode-cron::*jobs* '())
+      (is (= 2 (nodecode-cron::load-jobs)))
+      (is (equal texts (cron-job-texts)) "every field of every job came back from the old row")
+      (is (= 7 (nodecode-cron::job-fires (nodecode-cron::find-job "digest"))) "the old row wins over a run row older than it")
+      (is (eql 2 (nlk:json-value (nlk:decode-json (cron-row "jobs")) :integer "version")) "split at once")
+      (is (search "\"fires\":7" (cron-row "run:digest")) "the stale run row is replaced")
+      (is (null (cron-row "job:ghost")) "a gone job's rows are deleted")
+      (is (null (cron-row "run:ghost")))
+      ;; The rows alone hold it all: with the jobs row gone, every field reads back.
+      (nlk:session-state-delete "cron" "jobs")
+      (setf nodecode-cron::*jobs* '())
+      (is (= 2 (nodecode-cron::load-jobs)))
+      (is (equal texts (cron-job-texts)) "every field of every job came back from the rows"))))
+
+(deftest cron-cell-registry-rows-skip-the-history-a-kernel-can-skip (with-cron-runtime (:store t))
+  ;; This kernel, whichever it is: the probe reads its lambda list, and the rows are written.
+  (is (eq (nodecode-cron::takes-history-p #'nlk:session-state-put)
+          (and (search "HISTORY" (prin1-to-string (sb-kernel:%fun-lambda-list #'nlk:session-state-put))) t)) "the probe reads the writer's lambda list")
+  (cron-add "30m" "Check the queue" :name "queue")
+  (is (cron-row "run:queue") "written through the real kernel call")
+  (flet ((exercise ()
+           (cron:edit "queue" :prompt "Check the queue twice")
+           (cron-add "every day at 9am" "Digest" :name "digest")
+           (cron:remove "digest")))
+    ;; A kernel whose writers take :HISTORY is passed :HISTORY NIL for every row.
+    (let ((calls '()))
+      (with-stubbed-fdefinitions
+          ((nlk:session-state-put (session key value &key (ws "main") (history t))
+             (when (equal session "cron") (push (cl:list :put key history) calls))
+             (funcall original session key value :ws ws))
+           (nlk:session-state-delete (session key &key (ws "main") (history t))
+             (when (equal session "cron") (push (cl:list :delete key history) calls))
+             (funcall original session key :ws ws)))
+        (is (nodecode-cron::takes-history-p #'nlk:session-state-put) "the probe sees :HISTORY")
+        (exercise))
+      (is (find "run:digest" calls :key #'second :test #'equal) "the new job's rows are written")
+      (is (find :delete calls :key #'first) "and deleted with it")
+      (is (notany #'third calls) "no registry row asks for a history row"))
+    ;; A kernel from before :HISTORY is never passed it: the keyword would be refused.
+    (let ((calls '()))
+      (with-stubbed-fdefinitions
+          ((nlk:session-state-put (session key value &key (ws "main"))
+             (when (equal session "cron") (push key calls))
+             (funcall original session key value :ws ws))
+           (nlk:session-state-delete (session key &key (ws "main"))
+             (when (equal session "cron") (push key calls))
+             (funcall original session key :ws ws)))
+        (is (not (nodecode-cron::takes-history-p #'nlk:session-state-put)))
+        (exercise))
+      (is (member "run:digest" calls :test #'equal) "the rows are written all the same")))
+  (is (equal "Check the queue twice" (nodecode-cron::job-prompt (nodecode-cron::find-job "queue")))))
+
+(deftest cron-cell-the-ticker-wakes-for-a-lagging-jobs-row (with-cron-runtime ())
+  (let ((now (get-universal-time)))
+    (is (= nodecode-cron::+longest-sleep-seconds+ (nodecode-cron::seconds-until-wake now)) "no jobs, nothing owed")
+    (setf nodecode-cron::*snapshot-stale* t
+          nodecode-cron::*snapshot-at* (- now (- nodecode-cron::+snapshot-seconds+ 10)))
+    (is (= 10 (nodecode-cron::seconds-until-wake now)) "the lagging jobs row is owed in ten seconds")))
+
+(deftest cron-cell-registry-holds-at-most-its-quota-of-jobs (with-cron-runtime ())
+  (let ((nodecode-cron::+most-jobs+ 2))
+    (cron-add "30m" "one")
+    (cron-add "30m" "two")
+    (is (signals-error cron:cron-error (cron-add "30m" "three")) "a third is refused")
+    (is (= 2 (length nodecode-cron::*jobs*)))))
+
 ;;; --- the fire ------------------------------------------------------------------------------
 
 (deftest cron-cell-tick-fires-a-due-job-once-and-settles-its-outcome ()

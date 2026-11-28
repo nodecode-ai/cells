@@ -34,7 +34,7 @@
 seconds as IN-WINDOW-P reads them: a fact stamped 12:00:00.400 falls in the
 second 12:00:00, so consecutive windows share no fact and drop none."
   (flet ((iso (universal) (nlk:iso-time (- universal nlk:+unix-epoch+))))
-    (list "occurred_at >= ? and occurred_at < ?" (iso (1+ since)) (iso (1+ now)))))
+    (cl:list "occurred_at >= ? and occurred_at < ?" (iso (1+ since)) (iso (1+ now)))))
 
 (defun clean-title (title)
   "TITLE without the adapter's [m.. u.. r.. time] bracket a channel session's
@@ -69,7 +69,7 @@ line calls it."
     (loop for (session kind count last) in rows
           when (counted-session-p session)
             do (let ((entry (or (gethash session sessions)
-                                (setf (gethash session sessions) (list 0 0 0 nil))))
+                                (setf (gethash session sessions) (cl:list 0 0 0 nil))))
                      (at (nlk:iso-universal last)))
                  (incf (first entry) count)
                  (cond ((equal kind "turn.failed") (incf (second entry) count))

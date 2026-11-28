@@ -157,11 +157,11 @@ schedule, the delivery rule, the limit. Data, so a layer can reword it.")
   (nlk:if-let (job (with-cron-lock
                      (find (getf turn :session-id) *jobs* :key #'job-session :test #'equal)))
     (list* :seconds (job-timeout-seconds job)
-           (and (job-wake job) (list :calls (getf (job-wake job) :calls))))
+           (and (job-wake job) (cl:list :calls (getf (job-wake job) :calls))))
     (funcall next turn)))
 
 (defun set-last (job now status &optional line turn-id)
-  (setf job.last (list :at now :status status :line line :turn-id turn-id)))
+  (setf job.last (cl:list :at now :status status :line line :turn-id turn-id)))
 
 (defun post (job level control &rest args)
   "Say something about JOB on the board under its key."
@@ -205,7 +205,7 @@ turns taken back, oldest first."
       (loop for turn = (nlk:session-head-turn-id session) then (gethash turn parents)
             while (and turn
                        (member (nlk:turn-terminal-kind turn)
-                               (list nlk::+kind-turn-failed+ nlk::+kind-turn-cancelled+)
+                               (cl:list nlk::+kind-turn-failed+ nlk::+kind-turn-cancelled+)
                                :test #'equal)
                        (cron-fire-turn-p turn))
             do (push turn taken)
@@ -274,7 +274,7 @@ session."
                 (submit-prompt job.session
                                (format nil "~?~%~%~a~@[~%~%Run context: ~a~]"
                                        *fire-preamble*
-                                       (list job.name job.fires (local-text now)
+                                       (cl:list job.name job.fires (local-text now)
                                              (schedule-display job.schedule)
                                              (duration-text (job-timeout-seconds job)))
                                        job.prompt extra)
@@ -504,11 +504,11 @@ it, say why on the board, and owe its origin one report."
         ;; after it in the same request, so neither is lost.
         (setf job.report
               (if pending
-                  (list :input (getf pending :input)
+                  (cl:list :input (getf pending :input)
                         :answer (format nil "~a~%~%~?" (getf pending :answer)
-                                        *report-message* (list input answer))
+                                        *report-message* (cl:list input answer))
                         :at (getf pending :at))
-                  (list :input input :answer answer :at now)))))))
+                  (cl:list :input input :answer answer :at now)))))))
 
 ;;; --- settling -----------------------------------------------------------------------------
 
@@ -550,7 +550,7 @@ REPLY, trimmed and case-insensitive -- or no answer at all."
                ;; The report owed to the origin: none without one, or when it is the job's own.
                (when (and (plusp (length line)) (origin-to-tell job))
                  (setf job.report
-                       (list :input (format nil *report-input* job.name (local-text now)
+                       (cl:list :input (format nil *report-input* job.name (local-text now)
                                             (schedule-display job.schedule) job.session)
                              :answer fire.answer :at now)))
                (post job :info "cron ~a: ~a" id
@@ -638,7 +638,8 @@ miss every due job, write the row once."
               (t
                (when (fire-job job now)
                  (incf fired)))))))
-      (when changed
+      ;; A quiet tick still writes the jobs row once its running fields lagged.
+      (when (or changed (snapshot-due-p))
         (persist-jobs))
       fired))))
 
@@ -653,5 +654,7 @@ miss every due job, write the row once."
                                        collect job.next-at
                                      ;; A report the ingress refused for now is tried again soon.
                                      when job.report collect (+ now 60))
-                         :initial-value (+ now +longest-sleep-seconds+))
+                         ;; A lagging jobs row is written when it falls due.
+                         :initial-value (min (+ now +longest-sleep-seconds+)
+                                             (or (snapshot-due-at) (+ now +longest-sleep-seconds+))))
                  now))))

@@ -50,7 +50,7 @@
   (kind :interval :type keyword)
   (seconds nil :type (or null integer))
   (expr nil :type (or null string))
-  (fields nil :type list)
+  (fields nil :type cl:list)
   (at nil :type (or null integer))
   (display "" :type string))
 
@@ -173,12 +173,12 @@ INDEX: lists, ranges, steps (`*/15', `1-5', `1-30/5', `5/10'), names."
         (ppcre:register-groups-bind (range step) ("^([^/]+)(?:/(\\d+))?$" item)
           (let ((step (if step (parse-integer step) 1)))
             (destructuring-bind (from to)
-                (cond ((string= range "*") (list low high))
+                (cond ((string= range "*") (cl:list low high))
                       ((ppcre:scan "^[^-]+-[^-]+$" range)
                        (destructuring-bind (a b) (ppcre:split "-" range)
-                         (list (field-number a index) (field-number b index))))
+                         (cl:list (field-number a index) (field-number b index))))
                       (t (let ((one (field-number range index)))
-                           (list one (if (> step 1) high one)))))
+                           (cl:list one (if (> step 1) high one)))))
               (when (zerop step)
                 (fail "cron ~a field: step 0 in ~s" field item))
               (unless (and (<= low from high) (<= low to high) (<= from to))
@@ -240,7 +240,7 @@ a bare date is that day's midnight. No zone means local. NIL otherwise."
                (if minute (parse-integer minute) 0)
                (if hour (parse-integer hour) 0)
                (parse-integer day) (parse-integer month)
-               (parse-integer year) (and tz (list tz)))))))
+               (parse-integer year) (and tz (cl:list tz)))))))
 
 ;;; --- the parser -----------------------------------------------------------------------
 
