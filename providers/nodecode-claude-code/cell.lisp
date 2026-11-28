@@ -10,7 +10,9 @@
 ;;;;   WALK-PROVIDER-STREAM            a claude-code round hands its body to the
 ;;;;                                   CLI (cli.lisp) and sends back what it
 ;;;;                                   wrote, folding the stream with the tool
-;;;;                                   names turned back (wire.lisp)
+;;;;                                   names turned back (wire.lisp); a cache
+;;;;                                   refresh sends a round that answered
+;;;;                                   again, max_tokens 1, with no CLI
 ;;;;   :CREDENTIAL                     the provider's credential is the CLI's
 ;;;;                                   login, which this image never holds
 ;;;;   CONFIGURED-PROVIDER-INVENTORY   /models lists claude-code/<model>
@@ -54,36 +56,66 @@ names; the home directory outside a turn."
 CLI wrote for its body, and folds the answer with Nodecode's tool names.
 A request that fails, the CLI's fresh one or one sent again (AUTHOR-REQUEST),
 is forgotten, so the next round asks the CLI anew; one sent again that the
-API refuses for its login is written afresh by the CLI and sent once more."
-  (if (claude-code-config-p config)
-      (let* ((body (nlk:decode-json request-json))
-             (turn (nle:turn))
-             (author (list :model (nle::effective-provider-config-model config)
-                           :window (nle::effective-provider-config-context-tokens config)
-                           :directory (round-directory)
-                           :session (and turn (getf turn :session-id))))
-             (rest (alexandria:remove-from-plist keys :request-json :headers :endpoint)))
-        (flet ((send (key headers endpoint octets)
-                 (handler-bind ((nle::provider-error
-                                  (lambda (condition)
-                                    (declare (ignore condition))
-                                    (forget-authored key))))
-                   (apply next (unprefixed-fold fold)
-                          :request-json octets :headers headers :endpoint endpoint rest))))
-          (multiple-value-bind (headers endpoint octets reused key) (apply #'author-request body author)
-            (block round
-              (handler-bind
-                  ((nle::provider-error
+API refuses for its login is written afresh by the CLI and sent once more.
+A round that answered is kept for the cache refreshes that repeat it, and a
+refresh sends it again (REFRESH)."
+  (cond
+    ((not (claude-code-config-p config)) (apply next fold keys))
+    ((replay-octets) (apply #'refresh next fold keys))
+    (t
+     (let* ((body (nlk:decode-json request-json))
+            (turn (nle:turn))
+            (author (list :model (nle::effective-provider-config-model config)
+                          :window (nle::effective-provider-config-context-tokens config)
+                          :directory (round-directory)
+                          :session (and turn (getf turn :session-id))))
+            (rest (alexandria:remove-from-plist keys :request-json :headers :endpoint)))
+       (flet ((send (key headers endpoint octets request)
+                (multiple-value-prog1
+                    (handler-bind ((nle::provider-error
+                                     (lambda (condition)
+                                       (declare (ignore condition))
+                                       (forget-authored key))))
+                      (apply next (unprefixed-fold fold)
+                             :request-json octets :headers headers :endpoint endpoint rest))
+                  (keep-warm-round body headers endpoint request))))
+         (multiple-value-bind (headers endpoint octets reused key request)
+             (apply #'author-request body author)
+           (block round
+             (handler-bind
+                 ((nle::provider-error
+                    (lambda (condition)
+                      ;; refused before a byte of answer, so nothing was folded
+                      (when (and reused (member (nle::provider-error-status condition) '(401 403)))
+                        (return-from round
+                          (multiple-value-bind (headers endpoint octets reused key request)
+                              (apply #'author-request body :fresh t author)
+                            (declare (ignore reused))
+                            (send key headers endpoint octets request)))))))
+               (send key headers endpoint octets request)))))))))
+
+(defun refresh (next fold &rest keys)
+  "WALK under a cache refresh (REPLAY-OCTETS): the round whose body the
+refresh repeats is sent again as the CLI wrote it, max_tokens 1, with the
+headers and endpoint it had; no CLI starts, and no turn is asked for. A
+refresh of no round kept is refused, and a round the API refuses again is
+forgotten, so the next real round keeps a fresh one."
+  (let* ((body (nlk:decode-json (replay-octets)))
+         (key (warm-key body))
+         (round (or (kept-warm-round key)
+                    (error "claude-code: a cache refresh of no round this image sent")))
+         (octets (warm-round-octets round body))
+         (rest (alexandria:remove-from-plist keys :request-json :headers :endpoint)))
+    (handler-bind ((nle::provider-error
                      (lambda (condition)
-                       ;; refused before a byte of answer, so nothing was folded
-                       (when (and reused (member (nle::provider-error-status condition) '(401 403)))
-                         (return-from round
-                           (multiple-value-bind (headers endpoint octets reused key)
-                               (apply #'author-request body :fresh t author)
-                             (declare (ignore reused))
-                             (send key headers endpoint octets)))))))
-                (send key headers endpoint octets))))))
-      (apply next fold keys)))
+                       (declare (ignore condition))
+                       (forget-warm-round key))))
+      ;; The kernel's walk posts the bytes bound there in place of the ones it
+      ;; is handed: these, the CLI's.
+      (progv (list (replay-variable)) (list octets)
+        (apply next (unprefixed-fold fold)
+               :request-json octets :headers (copy-alist (warm-round-headers round))
+               :endpoint (warm-round-endpoint round) rest)))))
 
 (defun credential (op next)
   "The :CREDENTIAL answer for claude-code: a placeholder key, since the login
