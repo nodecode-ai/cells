@@ -382,6 +382,141 @@ started."
       (cc-round)
       (is (plusp (length (uiop:read-file-string record))) "so the next round asks the CLI again, an updated one after `claude update'"))))
 
+;;; --- a cache refresh ---------------------------------------------------------
+
+(defun cc-replay-variable ()
+  "NLE::*REPLAY-REQUEST-JSON*, interned too on a kernel from before cache
+warming, so a refresh runs the same on every kernel."
+  (intern "*REPLAY-REQUEST-JSON*" (find-package '#:nle)))
+
+(defun cc-warming-body (octets)
+  "OCTETS, a round's body, as the kernel's refresh repeats it: max_tokens 1,
+the kernel's own splice where it has one."
+  (let ((splice (find-symbol "WARMING-REQUEST" (find-package '#:nle))))
+    (if (and splice (fboundp splice))
+        (funcall splice octets)
+        (nlk:encode-json-octets (nlk:copy-json-object (nlk:decode-json octets) "max_tokens" 1)))))
+
+(defun cc-content-text (content)
+  (if (stringp content) content (sb-ext:octets-to-string content :external-format :utf-8)))
+
+(defun cc-lane-round (&key replay (text "read notes"))
+  "One claude-code round of a user TEXT through the Anthropic lane, dex:post
+stubbed to stream a read call, under a cache refresh of the bytes REPLAY when
+given, as the kernel's timer runs one, outside any turn:
+(values BODY URL HEADERS CONTENT), BODY the lane's own octets."
+  (let ((url nil) (headers nil) (content nil))
+    (with-stubbed-fdefinition
+        (dex:post (asked &rest args)
+         (setf url asked headers (getf args :headers) content (getf args :content))
+         (values (apply #'cc-sse +cc-tool-stream+) 200))
+      (let ((nle::*provider* "claude-code")
+            (nle::*model* "claude-haiku-4-5")
+            (nle::*api-key* nil))
+        (progv (and replay (list (cc-replay-variable))) (and replay (list replay))
+          (values (nth-value 3 (nle::call-anthropic-streaming (user-context text)))
+                  url headers content))))))
+
+(defun cc-record-empty (record)
+  (with-open-file (out record :direction :output :if-exists :supersede)
+    (write-string "" out)))
+
+(deftest claude-code-cell-a-cache-refresh-sends-the-round-again ()
+  ;; Nodecode's cache warming repeats a round with max_tokens 1 on a timer,
+  ;; outside any turn. It must send what the round sent, the CLI's request
+  ;; under the CLI's login, with no CLI started: not Nodecode's own body, and
+  ;; not a request a CLI started in the home folder wrote.
+  (cc-replay-variable)
+  (with-temp-file (record :contents "")
+    (with-cc-round (:record (uiop:native-namestring record))
+      (is (null (nle:turn)) "no turn, as on the timer's thread")
+      (nlk:bind (((body url headers content) (cc-lane-round)))
+        (is (plusp (length (uiop:read-file-string record))) "the round's request is the CLI's")
+        (cc-record-empty record)
+        (nlk:bind (((_ url2 headers2 content2) (cc-lane-round :replay (cc-warming-body body))))
+          (is (zerop (length (uiop:read-file-string record))) "the refresh starts no CLI")
+          (is (equal url url2) "it goes where the round went")
+          (is (equal headers headers2) "with the round's headers")
+          (is (equal "Bearer fake-oauth-token" (cc-header headers2 "authorization")) "the CLI's login among them")
+          (is (null (cc-header headers2 "x-api-key")) "and no key of Nodecode's")
+          (let ((sent (nlk:decode-json content)) (again (nlk:decode-json content2)))
+            (is (= 1 (nlk:json-value again :integer "max_tokens")) "one output token")
+            (is (/= 1 (nlk:json-value sent :integer "max_tokens")) "where the round asked for more")
+            (is (search "cc_entrypoint" (nlk:json-value (aref (nlk:json-value again :array "system") 0) :string "text")) "the CLI's request, not Nodecode's body")
+            (is (equal (loop for k being the hash-keys of sent collect k)
+                       (loop for k being the hash-keys of again collect k)) "member for member in the CLI's order")
+            (loop for member being the hash-keys of sent
+                  unless (equal member "max_tokens")
+                    do (is (equal (cc-text (gethash member sent)) (cc-text (gethash member again)))
+                           (format nil "~a as the round sent it" member)))
+            (is (equal (cc-content-text content)
+                       (cl-ppcre:regex-replace "\"max_tokens\":1([,}])" (cc-content-text content2)
+                                               (format nil "\"max_tokens\":~d\\1"
+                                                       (nlk:json-value sent :integer "max_tokens")))) "byte for byte, but for max_tokens")))
+        ;; A second refresh of the same round goes the same way.
+        (nlk:bind (((_ _ _ content3) (cc-lane-round :replay (cc-warming-body body))))
+          (is (zerop (length (uiop:read-file-string record))) "still no CLI")
+          (is (= 1 (nlk:json-value (nlk:decode-json content3) :integer "max_tokens"))))
+        ;; A refresh of a body no round sent is refused, and starts no CLI.
+        (is (signals-error error (cc-lane-round :replay (cc-warming-body
+                                                         (nlk:encode-json-octets
+                                                          (nlk:copy-json-object (nlk:decode-json body) "system" "changed"))))) "a body no round sent")
+        (is (zerop (length (uiop:read-file-string record))) "and no CLI started for it")
+        ;; A refresh the API refuses forgets the round: the next real round keeps a fresh one.
+        (with-stubbed-fdefinition
+            (dex:post (asked &rest args)
+             (error 'dex:http-request-failed :status 401 :body "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"no\"}}"
+                                             :headers (make-hash-table :test #'equal) :uri "https://api.anthropic.com/v1/messages" :method :post))
+          (is (handler-case (let ((nle::*provider* "claude-code") (nle::*model* "claude-haiku-4-5") (nle::*api-key* nil))
+                              (progv (list (cc-replay-variable)) (list (cc-warming-body body))
+                                (nle::call-anthropic-streaming (user-context "read notes")))
+                              nil)
+                (nle::provider-error () t)) "the refusal stands"))
+        (is (signals-error error (cc-lane-round :replay (cc-warming-body body))) "and the round is forgotten")
+        (is (zerop (length (uiop:read-file-string record))) "with no CLI started on the way")))))
+
+(deftest claude-code-cell-a-refresh-never-repeats-a-thinking-budget ()
+  (let ((body (cc-json +cc-round+)))
+    (flet ((warm (thinking)
+             (nodecode-claude-code::make-warm-round
+              :request (cc-json (format nil "{\"model\":\"m\",\"max_tokens\":4000,~@[\"thinking\":~a,~]\"messages\":[]}" thinking)))))
+      (is (signals-error error (nodecode-claude-code::warm-round-octets
+                                (warm "{\"type\":\"enabled\",\"budget_tokens\":2000}") body)) "a budget must stay under max_tokens")
+      (let ((again (nlk:decode-json (nodecode-claude-code::warm-round-octets (warm "{\"type\":\"adaptive\"}") body))))
+        (is (= 1 (nlk:json-value again :integer "max_tokens")) "adaptive thinking goes with one token")
+        (is (equal (cc-text (nodecode-claude-code::request-messages body)) (cc-text (gethash "messages" again))) "around the refreshed body's own messages"))
+      (is (= 1 (nlk:json-value (nlk:decode-json (nodecode-claude-code::warm-round-octets (warm nil) body))
+                               :integer "max_tokens")) "and so does a request that does not think"))))
+
+(deftest claude-code-cell-the-kernels-cache-warming-records-its-refresh (with-temp-store ())
+  ;; The kernel's own refresh (REFRESH-PROMPT-CACHE), where it has one: the
+  ;; side call it records is what shows cache_warming fired on claude-code.
+  (let ((make (find-symbol "MAKE-CACHE-WARMER" (find-package '#:nle)))
+        (refresh (find-symbol "REFRESH-PROMPT-CACHE" (find-package '#:nle))))
+    (if (not (and make (fboundp make) refresh (fboundp refresh)))
+        (is t "this kernel has no cache warming to drive")
+        (with-temp-file (record :contents "")
+          (with-cc-round (:record (uiop:native-namestring record))
+            (nlk:create-session :id "cc-warm" :cwd "/tmp/")
+            (let* ((context (let ((nle::*provider* "claude-code") (nle::*model* "claude-haiku-4-5") (nle::*api-key* nil))
+                              (user-context "read notes")))
+                   (body (cc-lane-round))
+                   (warmer (funcall make :session-id "cc-warm" :lane 'nle::call-anthropic-streaming
+                                         :context context :body (cc-warming-body body)
+                                         :provider "claude-code" :model "claude-haiku-4-5"))
+                   (sent nil))
+              (cc-record-empty record)
+              (with-stubbed-fdefinition
+                  (dex:post (asked &rest args)
+                   (setf sent (getf args :content))
+                   (values (apply #'cc-sse +cc-tool-stream+) 200))
+                (let ((nle::*provider* "claude-code") (nle::*model* "claude-haiku-4-5") (nle::*api-key* nil))
+                  (funcall refresh warmer)))
+              (is (zerop (length (uiop:read-file-string record))) "the kernel's refresh starts no CLI")
+              (is (= 1 (nlk:json-value (nlk:decode-json sent) :integer "max_tokens")) "and sends one output token")
+              (is (search "cc_entrypoint" (cc-content-text sent)) "of the CLI's request")
+              (is (plusp (length (nlk:events :session-id "cc-warm"))) "its side call is recorded")))))))
+
 (deftest claude-code-cell-relay-keeps-a-header-value-whole ()
   (nlk:bind (((method target headers)
               (nodecode-claude-code::parse-head

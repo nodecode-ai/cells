@@ -363,6 +363,20 @@ MODEL on WINDOW's route; REQUEST decoded, its messages still the CLI's."
 (defparameter +authored-limit+ 64
   "The most requests kept at once; the oldest goes first.")
 
+;;; A round that answered, kept for the cache refreshes that repeat it
+;;; (WARM-ROUND-OCTETS, and REFRESH in cell.lisp).
+(defstruct (warm-round (:copier nil))
+  headers endpoint request (at 0 :type integer))
+
+(defvar *warm-rounds* (make-hash-table :test #'equal)
+  "WARM-KEY of a round's body -> the WARM-ROUND it sent.")
+
+(defvar *warm-rounds-lock* (bt2:make-lock :name "claude-code warm rounds"))
+
+(defparameter +warm-round-seconds+ 7200
+  "How long a round is kept for its refreshes: past the hour after a round
+  that the kernel stops warming it, a refresh included.")
+
 (defparameter +plain-block-types+ '("text" "tool_use" "tool_result" "thinking" "redacted_thinking")
   "The block types every session carries: a history of them gets the request
 a history of text alone gets (2.1.316, but its session id).")
@@ -438,16 +452,22 @@ is past REUSE-SECONDS or past +AUTHORED-LIMIT+."
                   do (remhash k *authored*))))))))
 
 (defun forget-authored (&optional key)
-  "Drop the request kept under KEY, or every one."
+  "Drop the request kept under KEY, or every one, the rounds kept for a cache
+refresh among them."
   (bt2:with-lock-held (*authored-lock*)
-    (if key (remhash key *authored*) (clrhash *authored*))))
+    (if key (remhash key *authored*) (clrhash *authored*)))
+  (unless key
+    (bt2:with-lock-held (*warm-rounds-lock*)
+      (clrhash *warm-rounds*))))
 
 (defun author-request (body &key model window directory session fresh)
-  "(values HEADERS ENDPOINT OCTETS REUSED KEY): the round's Messages request,
-the claude CLI's for BODY with BODY's own messages, run in DIRECTORY, MODEL
-on WINDOW's route. A request the CLI wrote for the same inputs in SESSION is
-sent again (REUSED names it, NIL when the CLI ran) unless FRESH; KEY is what
-the request is kept under either way, for FORGET-AUTHORED when it fails."
+  "(values HEADERS ENDPOINT OCTETS REUSED KEY REQUEST): the round's Messages
+request, the claude CLI's for BODY with BODY's own messages, run in
+DIRECTORY, MODEL on WINDOW's route. A request the CLI wrote for the same
+inputs in SESSION is sent again (REUSED names it, NIL when the CLI ran)
+unless FRESH; KEY is what the request is kept under either way, for
+FORGET-AUTHORED when it fails; REQUEST is what the CLI wrote, decoded, for
+KEEP-WARM-ROUND."
   (let* ((key (authoring-key body :model model :window window :directory directory :session session))
          (kept (and (not fresh) (kept-authored key))))
     (multiple-value-bind (headers endpoint request)
@@ -460,4 +480,85 @@ the request is kept under either way, for FORGET-AUTHORED when it fails."
       (values headers endpoint
               (nlk:encode-json-octets (nlk:copy-json-object request "messages" (request-messages body)))
               (and kept key)
-              key))))
+              key
+              request))))
+
+;;; --- a cache refresh, sent again ------------------------------------------------
+
+;;; Nodecode keeps a round's cache entry warm by sending the round again with
+;;; max_tokens 1: a timer, outside any turn, calls the round's lane with
+;;; NLE::*REPLAY-REQUEST-JSON* bound to the round's own body at max_tokens 1,
+;;; and WALK-PROVIDER-STREAM posts those bytes in place of the ones the lane
+;;; built. A claude-code round's cache entry is the CLI's request, though, not
+;;; Nodecode's body: a refresh that asked the CLI again would start it with no
+;;; turn, in the home folder and in no session, so under another authoring key,
+;;; and the bytes then posted under the CLI's login would be Nodecode's own,
+;;; which the API refuses for that login and which share no cached prefix with
+;;; the round. So a round that answered is kept under its body's WARM-KEY,
+;;; max_tokens set aside: the CLI's headers, endpoint and request around the
+;;; messages. A refresh whose body has the same key sends that request again
+;;; around the body's own messages, max_tokens 1, and starts no CLI.
+
+(defun replay-variable ()
+  "The kernel's NLE::*REPLAY-REQUEST-JSON*, or NIL for a kernel without cache
+warming."
+  (find-symbol "*REPLAY-REQUEST-JSON*" (find-package '#:nle)))
+
+(defun replay-octets ()
+  "The body a cache refresh repeats while one runs, else NIL."
+  (let ((symbol (replay-variable)))
+    (and symbol (boundp symbol) (symbol-value symbol))))
+
+(defun warm-key (body)
+  "What a round's BODY and the body of its refresh share: its digest at
+max_tokens 1, the one member a refresh changes."
+  (nlk:sha256-text
+   (sb-ext:octets-to-string (nlk:encode-json-octets (nlk:copy-json-object body "max_tokens" 1))
+                            :external-format :utf-8)))
+
+(defun keep-warm-round (body headers endpoint request)
+  "Keep the round BODY sent as HEADERS, ENDPOINT and REQUEST for the cache
+refreshes that repeat it, and drop what is past +WARM-ROUND-SECONDS+ or past
++AUTHORED-LIMIT+; nothing on a kernel without cache warming."
+  (when (and (replay-variable) request)
+    (let ((key (warm-key body))
+          (now (get-universal-time)))
+      (bt2:with-lock-held (*warm-rounds-lock*)
+        (setf (gethash key *warm-rounds*)
+              (make-warm-round :headers (copy-alist headers) :endpoint endpoint
+                               ;; the messages are each refresh's own body's
+                               :request (nlk:copy-json-object request "messages" #())
+                               :at now))
+        (let ((entries nil))
+          (maphash (lambda (k v)
+                     (if (>= (- now (warm-round-at v)) +warm-round-seconds+)
+                         (remhash k *warm-rounds*)
+                         (push (cons k v) entries)))
+                   *warm-rounds*)
+          (when (> (length entries) +authored-limit+)
+            (loop for (k . nil) in (nthcdr +authored-limit+
+                                           (sort entries #'> :key (lambda (e) (warm-round-at (cdr e)))))
+                  do (remhash k *warm-rounds*))))
+        key))))
+
+(defun kept-warm-round (key)
+  "The WARM-ROUND kept under KEY while it is younger than
++WARM-ROUND-SECONDS+, else NIL."
+  (bt2:with-lock-held (*warm-rounds-lock*)
+    (let ((kept (gethash key *warm-rounds*)))
+      (and kept (< (- (get-universal-time) (warm-round-at kept)) +warm-round-seconds+)
+           kept))))
+
+(defun forget-warm-round (key)
+  (bt2:with-lock-held (*warm-rounds-lock*)
+    (remhash key *warm-rounds*)))
+
+(defun warm-round-octets (round body)
+  "ROUND's request around BODY's own messages, max_tokens 1, as octets: what
+the round sent but for the one output token. A request that thinks on a
+token budget cannot go with one, and is refused."
+  (let ((request (warm-round-request round)))
+    (when (nlk:json-value request :integer "thinking" "budget_tokens")
+      (error "claude-code: a request that thinks on a token budget cannot be repeated with one output token"))
+    (nlk:encode-json-octets
+     (nlk:copy-json-object request "messages" (request-messages body) "max_tokens" 1))))
