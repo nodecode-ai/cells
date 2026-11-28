@@ -797,7 +797,7 @@ row that asks for its text first (NLE:ASK-ROW's, ASK-FOR-TEXT)."
       (setf (gethash id *presses*) action)
       (when (nlk:store-open-p)
         ;; the slot carries its press's id, so a press it displaced reads as none
-        (nlk:session-state-put +press-state+ (press-slot id)
+        (working-state-put +press-state+ (press-slot id)
                                (nlk:encode-json-object (nlk:json-object "id" id "action" action)))))
     (concatenate 'string +press-prefix+ id)))
 
@@ -4629,9 +4629,9 @@ queue and at the stop, so a crash keeps them waiting as a stop does."
                                                            (and lane.digest
                                                                 (turn-digest-status-id lane.digest))))))))
         (if entries
-            (nlk:session-state-put session +queued-key+
+            (working-state-put session +queued-key+
                                    (nlk:encode-json-object (coerce entries 'vector)))
-            (nlk:session-state-delete session +queued-key+))))))
+            (working-state-delete session +queued-key+))))))
 
 (defun take-back-queued (host &aux (session (handoff-session host))
                                    (now (get-universal-time)))
@@ -4643,7 +4643,7 @@ many wait again."
     (if (null json)
         0
         (progn
-          (nlk:session-state-delete session +queued-key+)
+          (working-state-delete session +queued-key+)
           (loop for entry across (nlk:decode-json json)
                 count (nlk:with-handlers ((error (condition)
                                             (warn "~a: an ask a stop left waiting was not taken back: ~a"
@@ -4699,9 +4699,11 @@ the line it had, or, stale, that line saying so. => whether it waits again."
                    ;; keeps it, not the ask's first words again.
                    "task" digest.task
                    "calls" digest.tool-calls
-                   ;; Elapsed, not the start: NOW-MS counts from the image's own
-                   ;; start, and the next one's is another clock.
-                   "elapsed" (- (now-ms) digest.started-at-ms)
+                   ;; The start on the wall clock, not the time run so far:
+                   ;; NOW-MS counts from the image's own start, and the next
+                   ;; one's is another clock, while an elapsed time would make
+                   ;; the record read new on every tick a turn runs on.
+                   "started_at" (wall-start-ms digest.started-at-ms)
                    "reactions" (map 'vector (lambda (mark) (vector (car mark) (cdr mark)))
                                     lane.reactions)))
 
@@ -4713,10 +4715,22 @@ dies with the image, and its wake with it, so the turn keeps its line."
   (when (and (eq digest.phase :running) lane.active-turn-id (not digest.background-pending))
     (lane-handoff lane digest)))
 
-(defparameter +handoff-beat+ 5000
-  "How stale, in ms, the elapsed time a running lane is written down with may
-grow (SAVE-RUNNING-LANES): the record is rewritten when its lanes change, and
-once a beat while they run.")
+(defvar *wall-offset-ms* nil
+  "WALL-MS less NOW-MS, read once by the image: a turn's start on the wall
+clock, fixed for as long as the turn runs.")
+
+(defun wall-start-ms (started-at-ms)
+  "STARTED-AT-MS, a NOW-MS instant, as Unix milliseconds."
+  (+ (or *wall-offset-ms* (setf *wall-offset-ms* (- (wall-ms) (now-ms))))
+     started-at-ms))
+
+(defun handoff-elapsed-ms (entry)
+  "How long the turn of ENTRY, a LANE-HANDOFF, has run: from the wall-clock
+start it holds, or the elapsed time a kit from before the start wrote."
+  (let ((started (nlk:json-value entry :integer "started_at")))
+    (if started
+        (max 0 (- (wall-start-ms (now-ms)) started))
+        (or (nlk:json-value entry :integer "elapsed") 0))))
 
 (defun save-running-lanes (host previous &aux (entries '()))
   "Write HOST's running lanes down as a stop does (HAND-OFF-LANES), so a death
@@ -4725,25 +4739,24 @@ next start takes them back (TAKE-BACK-LANES) and each resumed turn answers on
 the line it had. PREVIOUS is what the last call wrote; the same text is not
 written twice. => the text this call stands on, NIL for no running lane."
   ;; The tick calls this, once the start took back what the last image left.
-  ;; Each elapsed is floored to the beat, so a lane that only ran on rewrites
-  ;; the record once a beat, not every tick; sorted by turn, since the lanes'
-  ;; table walks in no fixed order and an unchanged record must read the same.
-  ;; A turn that ends is gone from the record at the next tick: a death
-  ;; inside that half second can answer it twice, or not at all.
+  ;; Each entry holds its turn's start, not the time run so far, so a lane
+  ;; that only runs on reads the same and is not written again; sorted by
+  ;; turn, since the lanes' table walks in no fixed order and an unchanged
+  ;; record must read the same. A turn that ends is gone from the record at
+  ;; the next tick: a death inside that half second can answer it twice, or
+  ;; not at all.
   (map-lanes host.lanes
              (lambda (lane)
                (with-lane-digest (digest lane)
                  (nlk:when-let (entry (running-handoff lane digest))
-                   (setf (gethash "elapsed" entry)
-                         (* +handoff-beat+ (floor (gethash "elapsed" entry) +handoff-beat+)))
                    (push entry entries)))))
   (let ((text (and entries
                    (nlk:encode-json-object
                     (coerce (sort entries #'string< :key (lambda (entry) (or (gethash "turn" entry) "")))
                             'vector)))))
     (cond ((or (equal text previous) (not (nlk:store-open-p))) previous)
-          (text (nlk:session-state-put (handoff-session host) +handoff-key+ text) text)
-          (t (nlk:session-state-delete (handoff-session host) +handoff-key+) nil))))
+          (text (working-state-put (handoff-session host) +handoff-key+ text) text)
+          (t (working-state-delete (handoff-session host) +handoff-key+) nil))))
 
 (defun hand-off-lanes (host &aux (now (now-ms)) (entries '()))
   "Stopping: settle every live line of HOST, and write down the lanes whose
@@ -4768,9 +4781,9 @@ turns the next boot resumes, and the asks still waiting (SAVE-QUEUED-ASKS)."
   ;; may name a turn that has ended since.
   (when (nlk:store-open-p)
     (if entries
-        (nlk:session-state-put (handoff-session host) +handoff-key+
+        (working-state-put (handoff-session host) +handoff-key+
                                (nlk:encode-json-object (coerce entries 'vector)))
-        (nlk:session-state-delete (handoff-session host) +handoff-key+)))
+        (working-state-delete (handoff-session host) +handoff-key+)))
   ;; The queue as it stands, each ask with the line just settled.
   (save-queued-asks host))
 
@@ -4781,7 +4794,7 @@ watching the turn the boot resumed. => how many were taken back."
     (if (null json)
         0
         (progn
-          (nlk:session-state-delete session +handoff-key+)
+          (working-state-delete session +handoff-key+)
           (loop for entry across (nlk:decode-json json)
                 count (nlk:with-handlers ((error (condition)
                                             (warn "~a: a lane a stop handed on was not taken back: ~a"
@@ -4806,7 +4819,7 @@ watching the turn TURN."
     (nlk:when-let (origin (nlk:json-plist (nlk:json-value entry :object "origin")))
       (setf (lane-origin lane) origin))
     (bt2:with-lock-held ((lane-lock lane))
-      (let ((digest (lane-open-digest lane (- (now-ms) (or (nlk:json-value entry :integer "elapsed") 0)))))
+      (let ((digest (lane-open-digest lane (- (now-ms) (handoff-elapsed-ms entry)))))
         (setf digest.turn-id turn
               digest.status-id status-id
               digest.ask-id (nlk:json-value entry :string "ask")

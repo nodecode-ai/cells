@@ -69,6 +69,8 @@ it over any platform, and the /channels status surface.")
    #:bind-lane-address #:lane-for-address #:remove-lane #:lane-count #:map-lanes
    #:lane-origin #:lane-thread-origin #:lane-reference
    #:forget-thread-origin #:now-ms
+   ;; working state: no history row where the kernel can skip one
+   #:working-state-put #:working-state-delete
    ;; digest.lisp
    #:+digest-thinking-cap+ #:lane-turn-digest #:lane-open-digest
    #:digest-note-tool-call #:digest-note-thinking #:digest-note-round

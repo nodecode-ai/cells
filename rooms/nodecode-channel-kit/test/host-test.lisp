@@ -2476,6 +2476,88 @@ it would have done on the way out (STOP-HOST's hand-off)."
       (nck:stop-host host))
     (is (null (nlk:session-state-get "channel-test" nck::+handoff-key+)) "a stop with nothing running leaves nothing to take back")))
 
+(deftest channel-host-a-running-lane-is-written-down-once-not-every-beat (with-temp-store ())
+  ;; The record holds the turn's start, not the time run so far: a turn that
+  ;; only runs on reads the same, so the tick does not write it again, and the
+  ;; next start still counts the card from where the turn began.
+  (let* ((executor (nck:make-recording-executor :responses (replies "s1")))
+         (host (test-host :executor executor :name "beat"))
+         (lane (nck:intern-lane (nck:host-lanes host) "chat-123-m1"
+                                :target '(:channel-id "123") :trigger-message-id "m1"
+                                :owner-id "u8")))
+    (nck:start-host host)
+    (fold-fact host "chat-123-m1" "turn.started" (nlk:json-object))
+    (fold-fact host "chat-123-m1" "turn.tool_call_started" (nlk:json-object "tool-name" "eval"))
+    (bt2:with-lock-held ((nck::lane-lock lane))
+      (setf (nck::turn-digest-started-at-ms (nck:lane-digest lane)) (- (nck:now-ms) 9000)))
+    (nck:flush-now host lane)
+    (is (loop repeat 40
+              thereis (let ((json (nlk:session-state-get "channel-test" nck::+handoff-key+)))
+                        (and json (search "\"s1\"" json)))
+              do (sleep 0.1)) "written down while it runs")
+    (multiple-value-bind (text ver) (nlk:session-state-get "channel-test" nck::+handoff-key+)
+      (let ((entry (aref (nlk:decode-json text) 0)))
+        (is (integerp (nlk:json-value entry :integer "started_at")) "with the turn's start on the wall clock")
+        (is (null (gethash "elapsed" entry)) "and no time run so far")
+        (is (<= 9000 (nck::handoff-elapsed-ms entry) 30000) "which reads back as the time run"))
+      ;; The clock is moved only once no thread of the host runs on it.
+      (crash-host host)
+      ;; A minute on, then an hour: the record reads the same and is not written again.
+      (let ((later (+ (nck:now-ms) 60000)))
+        (with-stubbed-fdefinitions ((nck:now-ms () later))
+          (is (equal text (nck::save-running-lanes host text)) "a minute on it reads the same")
+          (setf later (+ later 3600000))
+          (is (equal text (nck::save-running-lanes host text)) "and an hour on")))
+      (is (= ver (nth-value 1 (nlk:session-state-get "channel-test" nck::+handoff-key+))) "nothing was written again")))
+  (let* ((executor (nck:make-recording-executor))
+         (host (test-host :executor executor :name "beat-2")))
+    (nck:start-host host)
+    (unwind-protect
+         (is-present (lane (nck:find-lane (nck:host-lanes host) "chat-123-m1"))
+           "the running lane is taken back"
+           (let ((digest (nck:lane-digest lane)))
+             (is (eq :running (nck:turn-digest-phase digest)))
+             (is (<= 9000 (- (nck:now-ms) (nck::turn-digest-started-at-ms digest)) 30000) "its card counts from the turn's start")))
+      (nck:stop-host host))))
+
+(deftest channel-host-reads-the-elapsed-an-older-kit-wrote ()
+  (is (= 42000 (nck::handoff-elapsed-ms (nlk:json-object "elapsed" 42000))) "a record from before the start")
+  (is (= 0 (nck::handoff-elapsed-ms (nlk:json-object))) "a record with neither")
+  (is (<= 5000 (nck::handoff-elapsed-ms (nlk:json-object "started_at" (- (nck::wall-start-ms (nck:now-ms)) 5000)))
+          6000) "a start five seconds ago")
+  (is (= 0 (nck::handoff-elapsed-ms (nlk:json-object "started_at" (+ (nck::wall-start-ms (nck:now-ms)) 60000)))) "a start ahead of this clock is no time at all"))
+
+(deftest channel-working-state-skips-the-history-a-kernel-can-skip (with-temp-store ())
+  ;; This kernel, whichever it is: the row is written and deleted.
+  (nck:working-state-put "channel-test" "probe" "{\"a\":1}")
+  (is (equal "{\"a\":1}" (nlk:session-state-get "channel-test" "probe")))
+  (nck:working-state-delete "channel-test" "probe")
+  (is (null (nlk:session-state-get "channel-test" "probe")))
+  ;; A kernel whose writers take :HISTORY is passed :HISTORY NIL.
+  (let ((calls '()))
+    (with-stubbed-fdefinitions
+        ((nlk:session-state-put (session key value &key (ws "main") (history t))
+           (push (list :put key history) calls)
+           (funcall original session key value :ws ws))
+         (nlk:session-state-delete (session key &key (ws "main") (history t))
+           (push (list :delete key history) calls)
+           (funcall original session key :ws ws)))
+      (nck:working-state-put "channel-test" nck::+handoff-key+ "[]")
+      (nck:working-state-delete "channel-test" nck::+handoff-key+))
+    (is (equal '((:delete "interrupted-lanes" nil) (:put "interrupted-lanes" nil)) calls) "no history row asked for"))
+  ;; A kernel from before :HISTORY is never passed it: the keyword would be refused.
+  (let ((calls '()))
+    (with-stubbed-fdefinitions
+        ((nlk:session-state-put (session key value &key (ws "main"))
+           (push key calls)
+           (funcall original session key value :ws ws))
+         (nlk:session-state-delete (session key &key (ws "main"))
+           (push key calls)
+           (funcall original session key :ws ws)))
+      (nck:working-state-put "channel-test" nck::+queued-key+ "[]")
+      (nck:working-state-delete "channel-test" nck::+queued-key+))
+    (is (equal '("queued-asks" "queued-asks") calls) "written all the same")))
+
 (deftest channel-host-an-ask-that-waited-too-long-is-dropped-on-its-line (with-temp-store ())
   ;; A downtime past the horizon must not resurrect yesterday's backlog: the
   ;; ask is not run, and its line says to ask again.
