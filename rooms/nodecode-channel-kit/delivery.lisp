@@ -15,6 +15,41 @@
   (truncate (* (get-internal-real-time) 1000)
             internal-time-units-per-second))
 
+(defun wall-ms ()
+  "Milliseconds since the Unix epoch, now: the clock a restart keeps, where
+NOW-MS counts from the image's own start."
+  (multiple-value-bind (seconds microseconds) (sb-ext:get-time-of-day)
+    (+ (* seconds 1000) (floor microseconds 1000))))
+
+;;; --- working state -------------------------------------------------------------
+;;;
+;;; A host's hand-off record, its waiting asks, its press ring and an adapter's
+;;; last-heard mark are working state: rewritten as they move, read back by
+;;; the next start, never asked for as they were. A kernel whose state writer
+;;; takes :HISTORY skips the history row for them; an older one is never
+;;; passed the keyword it would refuse.
+
+(defun takes-history-p (function)
+  "Whether FUNCTION, a kernel state writer, takes :HISTORY."
+  (let ((lambda-list (ignore-errors (sb-kernel:%fun-lambda-list function))))
+    (and (listp lambda-list)
+         (loop for parameter in (rest (member '&key lambda-list))
+               until (member parameter lambda-list-keywords)
+               thereis (let ((name (if (consp parameter) (first parameter) parameter)))
+                         (string= "HISTORY" (if (consp name) (first name) name)))))))
+
+(defun working-state-put (session key value-json)
+  "NLK:SESSION-STATE-PUT for working state: no history row where the kernel
+can skip one."
+  (apply #'nlk:session-state-put session key value-json
+         (and (takes-history-p #'nlk:session-state-put) '(:history nil))))
+
+(defun working-state-delete (session key)
+  "NLK:SESSION-STATE-DELETE for working state: no history row where the
+kernel can skip one."
+  (apply #'nlk:session-state-delete session key
+         (and (takes-history-p #'nlk:session-state-delete) '(:history nil))))
+
 ;;; --- bounded work queue ---------------------------------------------------
 
 (defstruct (work-queue (:copier nil)
@@ -559,7 +594,7 @@ person it answers, on QUESTION -- or, with none, on its own last line."
                           (warn "~a could not mark ~a waiting: ~a" (host-id host) room condition)))
       (let ((json (nlk:encode-json-object (nlk:json-object "question" (or question "")))))
         (dolist (id message-ids)
-          (nlk:session-state-put (format nil "channel-~a" (host-id host)) (waiting-key room id) json))))))
+          (working-state-put (format nil "channel-~a" (host-id host)) (waiting-key room id) json))))))
 
 (defun answer-waiting (host room message-id)
   "What the answer HOST posted in ROOM as MESSAGE-ID waits on: the question
