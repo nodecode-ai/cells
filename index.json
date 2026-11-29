@@ -2628,7 +2628,7 @@
     {
       "name": "nodecode-claude-code",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "3101ba91a92e30d1cf15a4e5d1c72119960baf2c",
+      "commit": "ac2bfe50ee503e2f8b95f9a5e1493140d215be5f",
       "path": "providers/nodecode-claude-code",
       "description": "Claude Code's own login as a provider lane: the claude CLI writes each request, Nodecode sends it",
       "license": "MIT",
