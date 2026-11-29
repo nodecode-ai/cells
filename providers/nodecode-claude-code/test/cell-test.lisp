@@ -182,6 +182,72 @@ call: (values MESSAGE URL HEADERS CONTENT)."
                                             2)
                                       :string "name")) "and the round's own body is untouched")))
 
+(deftest claude-code-cell-keeps-cache-markers-within-anthropics-limit ()
+  ;; Nodecode places up to three cache_control markers in messages across turn
+  ;; boundaries, while the real claude CLI marks two system blocks (its SDK
+  ;; line and Nodecode's prompt). Combining them naively yields five markers,
+  ;; which Anthropic rejects with 400. Keeping only the CLI's last marked
+  ;; system block leaves room for all three message markers; any further
+  ;; overflow (e.g. a marked tool or four message markers) drops the earliest
+  ;; message markers so the tail and newest turn boundary stay marked.
+  (let* ((body (cc-json
+                (concatenate
+                 'string
+                 "{\"model\":\"claude-haiku-4-5\",\"max_tokens\":4000,"
+                 "\"system\":[{\"type\":\"text\",\"text\":\"You are Nodecode.\",\"cache_control\":{\"type\":\"ephemeral\"}}],"
+                 "\"tools\":[{\"name\":\"read\",\"description\":\"Read\",\"input_schema\":{\"type\":\"object\"}}],"
+                 "\"messages\":["
+                 "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"turn 1\"}]},"
+                 "{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"read\",\"input\":{\"path\":\"a\"},\"cache_control\":{\"type\":\"ephemeral\"}}]},"
+                 "{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"}]},"
+                 "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"done\",\"cache_control\":{\"type\":\"ephemeral\"}}]},"
+                 "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"turn 2\",\"cache_control\":{\"type\":\"ephemeral\"}}]}]}")))
+         (cli-request (cc-json
+                       (concatenate
+                        'string
+                        "{\"model\":\"claude-haiku-4-5\",\"max_tokens\":4000,"
+                        "\"system\":["
+                        "{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.323;\"},"
+                        "{\"type\":\"text\",\"text\":\"You are a Claude agent.\",\"cache_control\":{\"type\":\"ephemeral\",\"ttl\":\"1h\"}},"
+                        "{\"type\":\"text\",\"text\":\"You are Nodecode.\",\"cache_control\":{\"type\":\"ephemeral\",\"ttl\":\"1h\"}}],"
+                        "\"tools\":[{\"name\":\"mcp__nodecode__read\",\"description\":\"Read\",\"input_schema\":{\"type\":\"object\"}}],"
+                        "\"messages\":[]}")))
+         (assembled (nodecode-claude-code::assembled-request cli-request body))
+         (system (nlk:json-value assembled :array "system")))
+    (is (= 1 (nodecode-claude-code::count-cache-markers system)) "only the last marked system block keeps its marker")
+    (is (null (gethash "cache_control" (aref system 1))) "the earlier SDK line drops its redundant marker")
+    (is (equal "1h" (nlk:json-value (aref system 2) :string "cache_control" "ttl")) "the system prompt keeps its marker")
+    (is (equal '((1 0) (3 0) (4 0)) (cc-marked assembled)) "all three cross-turn message markers survive")
+    (is (= 4 (+ (nodecode-claude-code::count-cache-markers system) (length (cc-marked assembled)))) "total stays at Anthropic's four-marker ceiling")
+    (is (not (null (gethash "cache_control" (aref (nlk:json-value cli-request :array "system") 1)))) "the CLI template is untouched")
+    ;; When tools also carry a marker (2 static markers left), drop the
+    ;; earliest message marker (a tool_use) while keeping its prefixed name.
+    (let* ((marked-tools (nlk:copy-json-object
+                          cli-request
+                          "tools" (vector (nlk:copy-json-object
+                                           (aref (nlk:json-value cli-request :array "tools") 0)
+                                           "cache_control" (nlk:json-object "type" "ephemeral")))))
+           (capped (nodecode-claude-code::assembled-request marked-tools body))
+           (tool-block (aref (nlk:json-value (aref (nlk:json-value capped :array "messages") 1) :array "content") 0)))
+      (is (equal '((3 0) (4 0)) (cc-marked capped)) "earliest message marker drops when static markers take two slots")
+      (is (equal "mcp__nodecode__read" (nlk:json-value tool-block :string "name")) "stripped tool_use keeps its prefixed name")
+      (is (= 4 (+ (nodecode-claude-code::count-cache-markers (nlk:json-value capped :array "tools"))
+                  (nodecode-claude-code::count-cache-markers (nlk:json-value capped :array "system"))
+                  (length (cc-marked capped)))) "still within four markers")
+      (is (equal '((1 0) (3 0) (4 0)) (cc-marked body)) "the round's own body is untouched"))
+    ;; End-to-end against the stand-in CLI (which marks two system blocks, as
+    ;; the real CLI does): both author-request and warm-round-octets stay at 4.
+    (with-temp-file (record :contents "")
+      (with-cc-round (:record (uiop:native-namestring record))
+        (nlk:bind (((_ _ sent) (cc-author record body)))
+          (is (= 1 (nodecode-claude-code::count-cache-markers (nlk:json-value sent :array "system"))) "authored request trims duplicate system marker")
+          (is (equal '((1 0) (3 0) (4 0)) (cc-marked sent)) "authored request preserves all three message markers"))
+        (let* ((warm (nodecode-claude-code::make-warm-round :request cli-request))
+               (refreshed (nlk:decode-json (nodecode-claude-code::warm-round-octets warm body))))
+          (is (= 1 (nlk:json-value refreshed :integer "max_tokens")) "cache refresh keeps max_tokens 1")
+          (is (= 1 (nodecode-claude-code::count-cache-markers (nlk:json-value refreshed :array "system"))) "cache refresh trims duplicate system marker too")
+          (is (equal '((1 0) (3 0) (4 0)) (cc-marked refreshed)) "cache refresh matches the round's message markers"))))))
+
 (deftest claude-code-cell-folds-a-call-back-to-its-tool ()
   (let ((seen nil)
         (frame (cc-json (second +cc-tool-stream+))))

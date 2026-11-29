@@ -146,20 +146,80 @@ Nodecode sized the round to is past +LONG-CONTEXT-FLOOR+."
 
 ;;; --- the request the CLI wrote ------------------------------------------------
 
-(defun request-messages (body)
+(defparameter +cache-breakpoint-limit+ 4
+  "The most cache_control markers Anthropic accepts in one Messages request.")
+
+(defun count-cache-markers (blocks)
+  "How many blocks in BLOCKS carry a cache_control marker."
+  (if (vectorp blocks)
+      (count-if (lambda (block) (nlk:json-value block :any "cache_control")) blocks)
+      0))
+
+(defun trimmed-system (system)
+  "SYSTEM with at most one cache_control marker, on its last marked block.
+The claude CLI marks both its SDK identity line and Nodecode's system prompt,
+leaving room for only two markers in messages when Nodecode places up to three
+across turn boundaries. Dropping the earlier system marker(s) keeps the static
+prefix identical on every turn while covering tools and the whole system prompt."
+  (if (<= (count-cache-markers system) 1)
+      system
+      (let ((keep (loop for index from (1- (length system)) downto 0
+                        when (nlk:json-value (aref system index) :any "cache_control")
+                          return index)))
+        (coerce (loop for block across system
+                      for index from 0
+                      collect (if (and (/= index keep) (nlk:json-value block :any "cache_control"))
+                                  (plain-block block)
+                                  block))
+                'vector))))
+
+(defun request-messages (body &optional budget)
   "BODY's messages as the request sends them: every tool call under the name
 the request advertises it by, every other block, Nodecode's cache markers
-among them, as Nodecode built it."
-  (map 'vector (lambda (message)
-                 (nlk:copy-json-object
-                  message
-                  "content" (map 'vector (lambda (block)
-                                           (if (equal (block-type block) "tool_use")
-                                               (nlk:copy-json-object block "name" (concatenate 'string +tool-prefix+
-                                                                                               (nlk:json-value block :string "name")))
-                                               block))
-                                 (content-blocks (gethash "content" message)))))
-       (or (nlk:json-value body :array "messages") #())))
+among them, as Nodecode built it. When BUDGET is non-NIL, excess cache_control
+markers past BUDGET are stripped from earliest to latest so the newest
+boundaries and the tail stay marked."
+  (let* ((messages (or (nlk:json-value body :array "messages") #()))
+         (drop (if budget
+                   (max 0 (- (loop for message across messages
+                                   sum (count-cache-markers (content-blocks (gethash "content" message))))
+                             (max 0 budget)))
+                   0)))
+    (map 'vector
+         (lambda (message)
+           (nlk:copy-json-object
+            message
+            "content" (map 'vector
+                           (lambda (block)
+                             (let ((strip-p (and (plusp drop) (nlk:json-value block :any "cache_control")))
+                                   (tool-use-p (equal (block-type block) "tool_use")))
+                               (when strip-p (decf drop))
+                               (cond ((and strip-p tool-use-p)
+                                      (plain-block block "name" (concatenate 'string +tool-prefix+
+                                                                             (nlk:json-value block :string "name"))))
+                                     (strip-p (plain-block block))
+                                     (tool-use-p
+                                      (nlk:copy-json-object block "name" (concatenate 'string +tool-prefix+
+                                                                                      (nlk:json-value block :string "name"))))
+                                     (t block))))
+                           (content-blocks (gethash "content" message)))))
+         messages)))
+
+(defun assembled-request (request body &key max-tokens)
+  "REQUEST, the CLI's authored body, around BODY's own messages (and MAX-TOKENS
+when given), kept within Anthropic's +CACHE-BREAKPOINT-LIMIT+."
+  (let* ((orig-system (gethash "system" request))
+         (system (trimmed-system orig-system))
+         (static (+ (if (nlk:json-value request :any "cache_control") 1 0)
+                    (count-cache-markers (gethash "tools" request))
+                    (count-cache-markers system)))
+         (budget (max 0 (- +cache-breakpoint-limit+ static)))
+         (pairs (list "messages" (request-messages body budget))))
+    (unless (eq system orig-system)
+      (setf pairs (list* "system" system pairs)))
+    (when max-tokens
+      (setf pairs (append pairs (list "max_tokens" max-tokens))))
+    (apply #'nlk:copy-json-object request pairs)))
 
 (defun unprefixed-fold (fold)
   "FOLD, handed every frame with the tool call a content_block_start opens

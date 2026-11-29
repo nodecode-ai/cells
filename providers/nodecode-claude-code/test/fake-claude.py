@@ -53,6 +53,7 @@ def request(frames):
     body = {"model": flag("--model").replace("[1m]", ""),
             "messages": messages,
             "system": [{"type": "text", "text": "x-anthropic-billing-header: cc_version=0.0.0; cc_entrypoint=sdk-cli;"},
+                       {"type": "text", "text": "You are a Claude agent, built on Anthropic's Claude Agent SDK.", "cache_control": marker},
                        {"type": "text", "text": system, "cache_control": marker}],
             "metadata": {"user_id": "fake"},
             "stream": True}

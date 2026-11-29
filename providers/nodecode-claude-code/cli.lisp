@@ -478,7 +478,7 @@ KEEP-WARM-ROUND."
               (keep-authored key headers endpoint request)
               (values headers endpoint request)))
       (values headers endpoint
-              (nlk:encode-json-octets (nlk:copy-json-object request "messages" (request-messages body)))
+              (nlk:encode-json-octets (assembled-request request body))
               (and kept key)
               key
               request))))
@@ -560,5 +560,4 @@ token budget cannot go with one, and is refused."
   (let ((request (warm-round-request round)))
     (when (nlk:json-value request :integer "thinking" "budget_tokens")
       (error "claude-code: a request that thinks on a token budget cannot be repeated with one output token"))
-    (nlk:encode-json-octets
-     (nlk:copy-json-object request "messages" (request-messages body) "max_tokens" 1))))
+    (nlk:encode-json-octets (assembled-request request body :max-tokens 1))))
