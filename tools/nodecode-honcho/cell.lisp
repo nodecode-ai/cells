@@ -39,7 +39,7 @@
   "Honcho keeps reasoning-first peer memory across sessions, projects, and rooms.
 Finished turns are redacted and uploaded in the background; Honcho derives peer cards,
 representations, and conclusions asynchronously. (help :honcho) is this page.
-  honcho_search {query, limit?}              search raw messages and derived conclusions
+  honcho_search {query, peer?, limit?}       search raw messages and derived conclusions
   honcho_chat {query, peer?, reasoning?}     ask Honcho a dialectic judgment question
   honcho_remember {content, peer?}           save a durable fact or preference explicitly
   honcho_context {peer?, query?}             fetch peer card, session summary, and context
@@ -733,15 +733,19 @@ Uses NLK:RECORD-TURN-CONTEXT-PROMPT (turn tail) so the static system prefix cach
               (when text
                 (format out "~%- ~@[~a: ~]~a" peer (clip-text text 300)))))))))
 
-(defun honcho-search (query &key (limit 5) session-id)
-  "Search Honcho messages and derived conclusions for QUERY, degrading per-source."
+(defun honcho-search (query &key (limit 5) peer session-id)
+  "Search Honcho messages and derived conclusions for QUERY, degrading per-source.
+Conclusions are scoped to one observer and observed pair, as Honcho's semantic
+query requires: the pair HONCHO-REMEMBER writes and HONCHO-CHAT asks about."
   (let* ((cfg (current-config))
          (q (non-empty query)))
     (unless q
       (fail "honcho_search requires a non-empty query"))
     (let* ((cap (max 1 (min 20 (or limit 5))))
-           (target (resolve-target cfg (or session-id (safe-current-session-id))))
+           (target (resolve-target cfg (or session-id (safe-current-session-id))
+                                   :peer-override peer))
            (ws (getf target :workspace))
+           (user-peer (getf target :user-peer))
            (messages nil)
            (conclusions nil)
            (errors '()))
@@ -750,10 +754,15 @@ Uses NLK:RECORD-TURN-CONTEXT-PROMPT (turn tail) so the static system prefix cach
         ((or error sb-sys:deadline-timeout) (c)
           (push (format nil "messages: ~a" c) errors)))
       (handler-case
-          (setf conclusions (response-items
-                             (api-conclusions-query cfg ws q
-                                                    :top-k cap
-                                                    :max-distance (honcho-config-search-max-distance cfg))))
+          (multiple-value-bind (observer observed)
+              (active-peer-and-target user-peer (getf target :ai-peer) (getf target :obs-mode))
+            (setf conclusions (response-items
+                               (api-conclusions-query cfg ws q
+                                                      :top-k cap
+                                                      :max-distance (honcho-config-search-max-distance cfg)
+                                                      :filters (nlk:json-object
+                                                                "observer" observer
+                                                                "observed" (or observed user-peer))))))
         ((or error sb-sys:deadline-timeout) (c)
           (push (format nil "conclusions: ~a" c) errors)))
       (when (and (= (length errors) 2) (null messages) (null conclusions))
@@ -930,6 +939,7 @@ Uses NLK:RECORD-TURN-CONTEXT-PROMPT (turn tail) so the static system prefix cach
 (nlk:define-contract honcho-search-call
   (:doc "Search Honcho raw messages and derived conclusions for facts, decisions, or prior context.")
   ("query" :text :required t :doc "natural-language search query")
+  ("peer" :text :doc "optional peer id whose conclusions to search (defaults to active speaker/operator)")
   ("limit" :integer :doc "maximum results per source (1 to 20, default 5)"))
 
 (nlk:define-contract honcho-chat-call
@@ -960,6 +970,7 @@ Uses NLK:RECORD-TURN-CONTEXT-PROMPT (turn tail) so the static system prefix cach
   "Tool handler for honcho_search."
   (answering-tool
     (honcho-search (honcho-search-call-query call)
+                   :peer (honcho-search-call-peer call)
                    :limit (honcho-search-call-limit call))))
 
 (defun tool-chat (call)
