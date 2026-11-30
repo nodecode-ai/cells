@@ -6545,6 +6545,18 @@
       "category": "tools"
     },
     {
+      "name": "nodecode-honcho",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "8ca409b4252f3c48f85c7075106f1a9461a9b008",
+      "path": "tools/nodecode-honcho",
+      "description": "Honcho: reasoning-first peer memory, session context, dialectic chat, and per-turn capture through Honcho Cloud or a self-hosted v3 server",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "memory"
+    },
+    {
       "name": "nodecode-hopper",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "4add9c66846eee9a125feaf93374eef65c6418b4",
