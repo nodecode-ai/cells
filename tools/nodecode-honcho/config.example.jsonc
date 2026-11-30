@@ -1,0 +1,63 @@
+// Example `honcho` section for ~/.nodecode/config.jsonc.
+// Documentation only - never commit real API keys into a cell repository.
+// A present section is enabled unless `"enabled": false` turns it off.
+//
+// ---------------------------------------------------------------------------
+// Option 1: Honcho Cloud (https://api.honcho.dev)
+// ---------------------------------------------------------------------------
+// Set HONCHO_API_KEY in your environment, reference it via api_key_env, or
+// let `use_shared_config` read ~/.honcho/config.json shared with Claude Code,
+// Cursor, Hermes, OpenCode, and honcho-cli.
+{
+  "honcho": {
+    "enabled": true,
+    "base_url": "https://api.honcho.dev",
+    "api_key_env": "HONCHO_API_KEY",
+    "workspace": "nodecode",
+    "peer_name": "alice",
+    "ai_peer": "nodecode",
+    "observation_mode": "unified",
+    "session_strategy": "per-directory",
+    "injection_mode": "session-start",
+    "context_tokens": 1500,
+    "dialectic_cadence": 5,
+    "dialectic_reasoning": "low",
+    "capture_enabled": true,
+    "use_shared_config": true,
+    "read_timeout": 5,
+    "write_timeout": 15
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Option 2: Self-hosted local or EU Honcho server (zero external cloud)
+// ---------------------------------------------------------------------------
+// Run locally with `uv tool install honcho-cli && honcho start --setup` or
+// self-host with Docker Compose (FastAPI + PostgreSQL/pgvector). When the
+// server runs with USE_AUTH=False, api_key can be omitted completely.
+// For multi-speaker Discord/Telegram rooms, switch observation_mode to
+// "directional" so the AI peer models each speaker separately.
+//
+// {
+//   "honcho": {
+//     "enabled": true,
+//     "base_url": "http://localhost:8000",
+//     "workspace": "nodecode",
+//     "ai_peer": "nodecode",
+//     "observation_mode": "directional",
+//     "session_strategy": "per-session",
+//     "injection_mode": "per-turn",
+//     "search_top_k": 10,
+//     "search_max_distance": "0.6",
+//     "max_conclusions": 15,
+//     "max_rendered_conclusions": 4,
+//     "context_tokens": 1500,
+//     "dialectic_cadence": 5,
+//     "dialectic_reasoning": "low",
+//     "dialectic_max_chars": 600,
+//     "capture_enabled": true,
+//     "use_shared_config": true,
+//     "read_timeout": 5,
+//     "write_timeout": 20
+//   }
+// }
