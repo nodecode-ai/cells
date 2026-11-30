@@ -96,6 +96,9 @@ The cell registers four tools for the model:
 
 - `honcho_search` - Semantic search across workspace messages and derived
   conclusions (runs both endpoints and degrades gracefully if one fails).
+  Conclusions are those about the active speaker, or the optional `peer`, as
+  seen by the observer `honcho_remember` writes for: the speaker itself in
+  unified mode, the AI peer in directional mode.
 - `honcho_chat` - Natural-language dialectic question answered by Honcho from
   accumulated peer and session history.
 - `honcho_remember` - Store an explicit durable preference, fact, or decision

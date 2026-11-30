@@ -357,6 +357,48 @@
       (is-carrying (text (honcho-tool "honcho_search" (nlk:json-object "query" "lisp")))
         ("ERROR: honcho:" "returns tool repair when both sources fail")))))
 
+(defun honcho-scoped-conclusions-query (method url args)
+  "Answer conclusions/query as Honcho v3 does: 422 unless the filters name an observer and an observed."
+  (declare (ignore method url))
+  (let* ((raw (getf args :content))
+         (body (and raw (nlk:decode-json raw)))
+         (filters (and (hash-table-p body) (gethash "filters" body))))
+    (if (and (hash-table-p filters)
+             (or (gethash "observer" filters) (gethash "observer_id" filters))
+             (or (gethash "observed" filters) (gethash "observed_id" filters)))
+        (values "[{\"content\":\"Keeps a pet axolotl\",\"observed_id\":\"operator\"}]" 200)
+        (values "{\"detail\":\"observer and observed must be specified for semantic search.\"}" 422))))
+
+(defun honcho-conclusions-filters ()
+  "The filters object of the last recorded conclusions/query request."
+  (let ((req (find-if (lambda (r) (search "/conclusions/query" (second r))) *honcho-requests*)))
+    (and req (gethash "filters" (honcho-request-body req)))))
+
+(deftest honcho-cell-search-scopes-conclusions-to-an-observer-and-observed ()
+  (with-honcho-sync
+    (with-cell-stop ((honcho-start "api_key" "k-test" "base_url" "https://honcho.test" "use_shared_config" nil))
+      (honcho-route
+       (list :post "/v3/workspaces/nodecode/search" "[]")
+       (list :post "/v3/workspaces/nodecode/conclusions/query" #'honcho-scoped-conclusions-query))
+      (is-carrying (text (honcho-tool "honcho_search" (nlk:json-object "query" "axolotl")))
+        ("Keeps a pet axolotl" "finds a conclusion Honcho serves only to a scoped query"))
+      (is-carrying (text (nodecode-honcho::run-command "search axolotl" nil))
+        ("Keeps a pet axolotl" "/honcho search finds it too"))
+      (let ((filters (honcho-conclusions-filters)))
+        (is (equal "operator" (and filters (gethash "observer" filters))) "unified: the peer observes itself")
+        (is (equal "operator" (and filters (gethash "observed" filters))) "unified: the peer is the one observed")))
+    (with-cell-stop ((honcho-start "api_key" "k-test" "base_url" "https://honcho.test" "use_shared_config" nil
+                                   "observation_mode" "directional"))
+      (honcho-clear-requests)
+      (honcho-route
+       (list :post "/v3/workspaces/nodecode/search" "[]")
+       (list :post "/v3/workspaces/nodecode/conclusions/query" #'honcho-scoped-conclusions-query))
+      (is-carrying (text (honcho-tool "honcho_search" (nlk:json-object "query" "axolotl" "peer" "alice")))
+        ("Keeps a pet axolotl" "a directional search for one speaker finds it"))
+      (let ((filters (honcho-conclusions-filters)))
+        (is (equal "nodecode" (and filters (gethash "observer" filters))) "directional: the AI peer is the observer")
+        (is (equal "alice" (and filters (gethash "observed" filters))) "directional: the named speaker is the one observed")))))
+
 (deftest honcho-cell-chat-tool-sends-stream-false-and-reasoning-level ()
   (with-honcho-sync
     (with-cell-stop ((honcho-start "api_key" "k-test" "base_url" "https://honcho.test" "use_shared_config" nil))
