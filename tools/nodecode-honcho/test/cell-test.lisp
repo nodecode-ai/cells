@@ -756,6 +756,59 @@
       (nodecode-honcho::worker-step)
       (is (null (honcho-asked)) "drops failed, cancelled, and noise-only turns"))))
 
+(deftest honcho-cell-capture-skips-a-turn-a-cron-or-a-goal-admitted ()
+  ;; A cron's answer comes back as the next request of the lane that scheduled
+  ;; it, and a goal's next try the same way: turns of source `cron' and `goal'
+  ;; on a `channel' session. Their input is the agent's own text, never a
+  ;; speaker's, so capture must not file it under the room's person peer.
+  (with-honcho-sync
+    (with-session-store ("discord-lane-cron")
+      (flet ((admitted (source input)
+               (let* ((command (nlk::make-durable-id "command"))
+                      (turn (nlk:admit-turn "discord-lane-cron" command input
+                                            :invocation (nlk:default-invocation
+                                                         "turn.start" command :source source))))
+                 (nlk:complete-turn turn nil)
+                 (nlk:durable-turn-turn-id turn)))
+             (captured (turn input)
+               (cell-publish "nodecode-honcho"
+                             (cell-frame-op "turn.input_committed" :session "discord-lane-cron" :turn turn
+                                            :payload (nlk:json-object "message" input)))
+               (cell-publish "nodecode-honcho"
+                             (cell-frame-op "turn.assistant_message_completed" :session "discord-lane-cron" :turn turn
+                                            :payload (nlk:json-object "message" "Noted.")))
+               (cell-publish "nodecode-honcho"
+                             (cell-frame-op "turn.completed" :session "discord-lane-cron" :turn turn))))
+        (let* ((spoken "peasantry1833 (operator) [m9 u4 Sun]: ship the cell")
+               (fired "[cron \"rollout-check\" fired 2026-11-30 22:31, schedule once, in 25m; its session is cron-rollout-check]: Honcho rollout: 4 of the 9 Discord bots are saving to memory so far.")
+               (goal "[goal] Keep going until the check passes: the release builds.")
+               (spoken-turn (admitted "channel" spoken))
+               (fired-turn (admitted "cron" fired))
+               (goal-turn (admitted "goal" goal)))
+          (with-cell-stop ((honcho-start "api_key" "k-test"
+                                         "base_url" "https://honcho.test"
+                                         "use_shared_config" nil))
+            (honcho-route
+             (list :post "/messages" "[{\"id\":\"m1\"},{\"id\":\"m2\"}]")
+             (list :post "/v3/workspaces" "{\"id\":\"ok\"}"))
+            (captured spoken-turn spoken)
+            (captured fired-turn fired)
+            (captured goal-turn goal)
+            (nodecode-honcho::worker-step)
+            (let* ((posts (remove-if-not (lambda (r) (search "/messages" (second r))) (honcho-asked)))
+                   (messages (loop for post in posts
+                                   append (coerce (nlk:json-value (honcho-request-body post) :array "messages")
+                                                  'list)))
+                   (texts (mapcar (lambda (m) (nlk:json-value m :string "content")) messages)))
+              (is (= 1 (length posts)) "only the speaker's turn is uploaded")
+              (is (member "ship the cell" texts :test #'equal) "the speaker's words are captured")
+              (let ((peer (nlk:json-value (first messages) :string "peer_id"))
+                    (cron-filed (find-if (lambda (text) (search "Honcho rollout" text)) texts))
+                    (goal-filed (find-if (lambda (text) (search "Keep going" text)) texts)))
+                (is (equal "peasantry1833" peer) "under the speaker's peer")
+                (is (null cron-filed) "a cron's answer is never filed as a person's words")
+                (is (null goal-filed) "nor is a goal's prompt")))))))))
+
 (deftest honcho-cell-circuit-breaker-opens-after-five-failures ()
   (with-honcho-sync
     (with-cell-stop ((honcho-start "api_key" "k-test" "base_url" "https://honcho.test" "use_shared_config" nil))
