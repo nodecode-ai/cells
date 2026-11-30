@@ -1,0 +1,26 @@
+nodecode-honcho is a native Common Lisp Nodecode cell integrating Plastic Labs'
+Honcho v3 memory service and cross-harness integration conventions:
+
+  https://github.com/plastic-labs/honcho
+  https://github.com/plastic-labs/dsh-honcho
+
+Honcho server is open source under AGPL-3.0, and this cell speaks only Honcho's
+public v3 HTTP REST API over Nodecode's built-in nlk:http transport (no Honcho
+server source code is bundled or linked).
+
+Integration conventions adapted from plastic-labs/dsh-honcho (MIT) and reimplemented
+from scratch in Common Lisp for Nodecode's cell contract:
+
+- Shared ~/.honcho/config.json discovery and precedence (baseUrl, apiKey, workspace,
+  peerName, aiPeer, observationMode, sessionStrategy, per-directory session pins)
+  so Nodecode can share a memory graph with Claude Code, Cursor, Hermes, OpenCode,
+  and honcho-cli.
+- Secret redaction patterns applied to captured turns before upload (environment
+  assignments, CLI flags, Authorization/Cookie headers, URL credentials, known API
+  token prefixes, PEM private keys, JWTs, JSON/YAML secret fields, and custom noise
+  regexes).
+- Cache-safe recall formatting: single-call session context recall, low/medium
+  pattern noise filtering, provenance stripping, <honcho-memory> fence defanging,
+  token-budgeted section assembly, and non-blocking background dialectic refresh.
+- Multi-peer observation modes ("unified" for 1:1 sessions and "directional" for
+  multi-speaker rooms and channels).
