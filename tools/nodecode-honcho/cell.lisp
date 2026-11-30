@@ -193,6 +193,32 @@ per-turn. Use /honcho for status, search, ask, remember, card, pause, resume, or
          nil)
         (t t)))))
 
+(defun turn-source-kind (turn-id)
+  "The invocation source kind of TURN-ID's own TURN.STARTED fact, downcased,
+or NIL when the store is closed or holds no such turn."
+  ;; What admitted this one turn, which need not be what began its session:
+  ;; a cron's answer comes back as the next request of the lane that scheduled
+  ;; it, a turn of source `cron' on a `channel' session, and a goal's next try
+  ;; arrives the same way as `goal'.
+  (when (and (stringp turn-id) (nlk:store-open-p))
+    (ignore-errors
+     (let* ((raw (nlk:events :turn-id turn-id :kind "turn.started"
+                             :as :value :columns '("invocation_json")))
+            (kind (and (stringp raw)
+                       (nlk:json-value (nlk:decode-json raw) :string "source" "kind"))))
+       (and (stringp kind) (string-downcase (nlk:trimmed kind)))))))
+
+(defun turn-source-allowed-p (cfg turn-id)
+  "True unless TURN-ID was admitted by an internal source kind
+(+EXCLUDED-CAPTURE-SOURCES+) that CFG's capture_sources does not name."
+  ;; Such a turn's input is the harness's or the agent's own text -- a cron's
+  ;; answer, a goal's prompt -- and capture would file it as the speaker's
+  ;; words, so Honcho would derive conclusions about a person from it.
+  (let ((kind (turn-source-kind turn-id)))
+    (or (null kind)
+        (member kind (honcho-config-capture-sources cfg) :test #'string-equal)
+        (not (member kind +excluded-capture-sources+ :test #'string=)))))
+
 (defun cwd-basename (cwd)
   "Extract the final directory name from path string CWD, or NIL."
   (let ((trimmed (and (stringp cwd)
@@ -621,7 +647,8 @@ Uses NLK:RECORD-TURN-CONTEXT-PROMPT (turn tail) so the static system prefix cach
     (cond
       ((with-honcho-lock (and turn-id (gethash turn-id *uploaded-turns*)))
        t)
-      ((not (source-allowed-p cfg session-id))
+      ((not (and (source-allowed-p cfg session-id)
+                 (turn-source-allowed-p cfg turn-id)))
        (mark-uploaded turn-id)
        t)
       (t

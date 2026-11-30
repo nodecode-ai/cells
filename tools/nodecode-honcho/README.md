@@ -135,7 +135,10 @@ The cell registers four tools for the model:
   are queued in memory on the publishing thread with zero I/O and uploaded by a
   background worker in batches of up to 50 messages, truncated under Honcho's
   25,000-character message limit. Internal cron, wake, and reflection sessions
-  plus injected harness reminders are skipped to prevent feedback loops. Every
+  plus injected harness reminders are skipped to prevent feedback loops, and so
+  is any turn one of those sources starts in another session (a cron's answer
+  delivered to the lane that scheduled it, a goal's next try), so the agent's
+  own text is never filed as a person's words. Every
   captured message is scrubbed for secrets before upload: environment variable
   assignments, CLI auth flags, `Authorization` and `Cookie` headers, URL
   credentials, known API token prefixes (`hch_`, `sk-`, `ghp_`, `AKIA`, Slack,
