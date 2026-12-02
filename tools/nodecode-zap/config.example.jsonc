@@ -1,0 +1,31 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The API key belongs in the environment, not in this file.
+{
+  "zap": {
+    "enabled": true,
+
+    // Where ZAP's API listens. http:// only on a loopback address; a remote
+    // ZAP is reached over https:// or an SSH tunnel, so the key never
+    // crosses a network in clear.
+    "base_url": "http://127.0.0.1:8080",
+
+    // The environment variable holding the key ZAP was started with
+    // (zap.sh -daemon -config api.key=...). "api_key" may hold it instead.
+    "api_key_env": "ZAP_API_KEY",
+
+    // What a spider or active scan may reach: hosts, *.domains (subdomains,
+    // not the apex), addresses and IPv4 blocks. Only what you are authorized
+    // to test. Empty refuses every spider and scan.
+    "scope": ["app.example.com", "*.staging.example.com"],
+
+    // One API call's ceiling, in seconds.
+    "timeout": 60,
+
+    // How many alert kinds an answer lists, how many instances it reads,
+    // and how many URLs a finished spider's status lists.
+    "max_alerts": 100,
+    "max_alert_instances": 5000,
+    "max_urls": 200
+  }
+}

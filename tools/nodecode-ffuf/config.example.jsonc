@@ -1,0 +1,33 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. Nothing here is a secret.
+{
+  "ffuf": {
+    "enabled": true,
+
+    // The argv prefix that runs ffuf: an install on PATH, or its absolute path.
+    "command": ["ffuf"],
+
+    // What a run may reach: hosts, *.domains (subdomains, not the apex),
+    // addresses and IPv4 blocks. Only what you are authorized to test.
+    // Empty refuses every run. A private or loopback target needs an entry
+    // that names it or its block; a wildcard never reaches one.
+    "scope": ["app.example.com", "*.staging.example.com"],
+
+    // One run's hard ceiling; past it ffuf's whole process tree is killed.
+    "timeout_seconds": 900,
+
+    // Ceilings a call may lower: ffuf's own running time (seconds),
+    // requests per second, concurrent requests.
+    "max_time": 600,
+    "rate": 50,
+    "threads": 10,
+
+    // How much one tool answer carries, and how many result lines it lists.
+    "max_output_chars": 20000,
+    "max_results": 300,
+
+    // How many words a call may pass inline instead of a wordlist file.
+    "max_inline_words": 500
+  }
+}

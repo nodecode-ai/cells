@@ -1,0 +1,24 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. API keys stay in subfinder's own provider config, never here.
+{
+  "subfinder": {
+    "enabled": true,
+
+    // The argv prefix that runs subfinder: an install on PATH, or its absolute path.
+    "command": ["subfinder"],
+
+    // One run's ceiling; past it subfinder's whole process tree is killed.
+    "timeout_seconds": 900,
+
+    // How much one tool answer carries, and how many host lines it lists.
+    "max_output_chars": 20000,
+    "max_hosts": 500,
+
+    // Requests per second across all sources; 0 leaves subfinder's own pacing.
+    "rate_limit": 0,
+
+    // The absolute path of subfinder's provider-config.yaml, when not the default.
+    "provider_config": ""
+  }
+}
