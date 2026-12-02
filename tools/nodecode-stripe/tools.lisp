@@ -40,8 +40,10 @@ answer OBJECT says it is in; live when either says live, NIL with no key."
           (t nil))))
 
 (defun whole (text)
-  "TEXT cut at the section's max_chars, saying so when it is."
-  (let ((limit (setting :max-chars)))
+  "TEXT scrubbed, then cut at the section's max_chars, saying so when it is:
+scrubbed first, so a secret the cut would split is gone before the cut."
+  (let ((limit (setting :max-chars))
+        (text (scrub text)))
     (if (> (length text) limit)
         (format nil "~a~%[clipped at ~d of ~d characters: narrow the call, or ask for fewer]" (subseq text 0 limit) limit (length text))
         text)))
@@ -371,8 +373,9 @@ NIL when the call left it out."
 (defun metadata (value)
   "VALUE, an object of string keys and string values, as one to send: at
 most 50 keys, each 1 to 40 characters without [ or ], each value at most 500
-characters (a number is sent as its digits, an empty string or null unsets
-the key); NIL when the call left it out."
+characters (a whole number is sent as its digits, true and false as those
+words; an empty string or null unsets the key); NIL when the call left it
+out."
   (cond ((null value) nil)
         ((not (hash-table-p value))
          (fail "metadata is an object of string keys and values, e.g. {\"order_id\": \"6735\"}; got ~s" value))
@@ -383,10 +386,14 @@ the key); NIL when the call left it out."
                         (unless (and (stringp key) (<= 1 (length key) 40)
                                      (notany (lambda (c) (or (find c "[]") (< (char-code c) 32))) key))
                           (fail "a metadata key is 1 to 40 characters without [ ] or control characters, got ~s" key))
-                        (let ((text (cond ((or (null item) (eq item :null)) "")
+                        ;; JSON null decodes to :NULL and false to NIL: only null
+                        ;; unsets a key; true and false are sent as the words
+                        (let ((text (cond ((eq item :null) "")
+                                          ((eq item t) "true")
+                                          ((null item) "false")
                                           ((stringp item) item)
                                           ((integerp item) (princ-to-string item))
-                                          (t (fail "metadata value for ~s is text, got ~s" key item)))))
+                                          (t (fail "metadata value for ~s is text, a whole number, true or false, got ~s" key item)))))
                           (when (> (length text) 500)
                             (fail "metadata value for ~s is at most 500 characters, got ~d" key (length text)))
                           (setf (gethash key sent) text)))
@@ -590,7 +597,7 @@ for a live key (or one whose mode is unknown) allow_live_writes on too."
   ("resource" :string :required t :options '("customers" "invoices" "subscriptions" "charges" "payment_intents") :doc "what the id names")
   ("id" :string :required t :doc "its id: cus_, in_, sub_, ch_ (or py_), or pi_")
   ("description" :string :doc "the new description; an empty string clears it")
-  ("metadata" :object :doc "keys to set, e.g. {\"tier\": \"gold\"}; a key with an empty string unsets it, keys left out stay")
+  ("metadata" :object :doc "keys to set, e.g. {\"tier\": \"gold\"}; a key with an empty string or null unsets it, true and false are sent as those words, keys left out stay")
   ("idempotency_key" :string :doc "repeat a call that may not have landed with the key its answer named"))
 
 (define-tool update-object (call)

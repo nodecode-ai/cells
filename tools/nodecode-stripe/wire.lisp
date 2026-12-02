@@ -37,22 +37,29 @@ for none."
 
 (defun scrub (text)
   "TEXT with the key and every secret of *SECRETS* (four characters or more)
-replaced by [redacted], the longest first. Each search resumes past its
-replacement, so a secret that [redacted] itself contains cannot loop."
+replaced by [redacted], in one pass: at each step the earliest match, the
+longest at a tie, is replaced and the search resumes past it, so a
+replacement is never searched again, and a secret that [redacted] itself
+contains can neither loop nor mangle an earlier mark."
   (let ((text (or text ""))
         (secrets (sort (remove-duplicates
                         (remove-if-not (lambda (secret) (and (stringp secret) (>= (length secret) 4)))
                                        (cons (api-key) (copy-list *secrets*)))
                         :test #'string=)
                        #'> :key #'length)))
-    (dolist (secret secrets text)
-      (setf text (with-output-to-string (stream)
-                   (loop with start = 0
-                         for at = (search secret text :start2 start)
-                         do (write-string text stream :start start :end (or at (length text)))
-                         while at
-                         do (write-string "[redacted]" stream)
-                            (setf start (+ at (length secret)))))))))
+    (if (null secrets)
+        text
+        (with-output-to-string (stream)
+          (loop with start = 0
+                for (at . secret) = (let ((best nil))
+                                      (dolist (secret secrets best)
+                                        (let ((at (search secret text :start2 start)))
+                                          (when (and at (or (null best) (< at (car best))))
+                                            (setf best (cons at secret))))))
+                do (write-string text stream :start start :end (or at (length text)))
+                while at
+                do (write-string "[redacted]" stream)
+                   (setf start (+ at (length secret))))))))
 
 (defun usable-key ()
   "The key, refused with words when there is none, or when it cannot be a
@@ -212,20 +219,41 @@ and its string pushed on *SECRETS*, at any depth."
   (and (stringp object) (plusp (length object)) object))
 
 (defun refusal (status body)
-  "Words for Stripe's answer STATUS with BODY when it is not a success."
-  (let* ((object (handler-case (nlk:decode-json body) (error () nil)))
+  "Words for Stripe's answer STATUS with BODY when it is not a success. An
+error's body can carry the object it failed on (a card_error carries the
+payment intent, client_secret and all), so its secrets are taken out and
+kept for SCRUB first, and a body shown raw is scrubbed before it is cut,
+so no secret the cut would split can show a part of itself."
+  (let* ((object (without-secrets (handler-case (nlk:decode-json body) (error () nil))))
          (type (text-at object "error" "type"))
          (code (text-at object "error" "code"))
          (param (text-at object "error" "param"))
          (message (or (text-at object "error" "message")
-                      (nlk:clip (nlk:one-line (or body "")) 300)))
+                      (nlk:clip (scrub (nlk:one-line (or body ""))) 300)))
          (tag (or code type)))
+    (when (<= 300 status 399)
+      (return-from refusal
+        (format nil "Stripe answered a redirect (HTTP ~d), which this cell does not follow with a key: check the stripe section's base_url" status)))
     (case status
       (401 (format nil "Stripe refused the API key (HTTP 401): ~a. Check the key in the environment variable the stripe section's api_key_env names (STRIPE_API_KEY)" message))
       (403 (format nil "Stripe refused this call for the key (HTTP 403~@[, ~a~]): ~a. A restricted key (rk_) needs the permission for this resource, granted at https://dashboard.stripe.com/apikeys" tag message))
       (404 (format nil "Stripe has no such object (HTTP 404~@[, ~a~]): ~a" tag message))
       (429 (format nil "Stripe is rate-limiting these calls (HTTP 429): ~a. Wait and retry" message))
       (t (format nil "Stripe refused the request (HTTP ~d~@[, ~a~]~@[, parameter ~a~]): ~a" status tag param message)))))
+
+(defun redirect-options ()
+  "(:max-redirects 0) when this Nodecode's NLK:HTTP takes that keyword, so no
+redirect is followed with the key and a 3xx comes back as words; NIL on an
+older Nodecode, whose client takes none."
+  (let ((lambda-list (ignore-errors (sb-kernel:%fun-lambda-list (fdefinition 'nlk:http)))))
+    (and (listp lambda-list)
+         (find "MAX-REDIRECTS" lambda-list
+               :key (lambda (item)
+                      (let ((name (if (consp item) (first item) item)))
+                        (when (consp name) (setf name (second name)))
+                        (and (symbolp name) (symbol-name name))))
+               :test #'equal)
+         (list :max-redirects 0))))
 
 (defun call-api (method path &key params idempotency-key)
   "METHOD (:get or :post) to Stripe's /v1/PATH with PARAMS, (name value
@@ -245,16 +273,17 @@ so the same call can be repeated safely."
                              idempotency-key))))
     (multiple-value-bind (text status)
         (handler-case
-            (nlk:http method url
-                      :headers (append (list (cons "accept" "application/json")
-                                             (cons "Authorization" (format nil "Bearer ~a" key)))
-                                       (and version (list (cons "Stripe-Version" version)))
-                                       (and (eq method :post)
-                                            (list (cons "content-type" "application/x-www-form-urlencoded")))
-                                       (and idempotency-key (list (cons "Idempotency-Key" idempotency-key))))
-                      :content (and (eq method :post) encoded)
-                      :timeout (setting :timeout)
-                      :connect-timeout (min 10 (setting :timeout)))
+            (apply #'nlk:http method url
+                   :headers (append (list (cons "accept" "application/json")
+                                          (cons "Authorization" (format nil "Bearer ~a" key)))
+                                    (and version (list (cons "Stripe-Version" version)))
+                                    (and (eq method :post)
+                                         (list (cons "content-type" "application/x-www-form-urlencoded")))
+                                    (and idempotency-key (list (cons "Idempotency-Key" idempotency-key))))
+                   :content (and (eq method :post) encoded)
+                   :timeout (setting :timeout)
+                   :connect-timeout (min 10 (setting :timeout))
+                   (redirect-options))
           (error (condition)
             (fail "Stripe at ~a did not answer within the stripe section's timeout (~d s) or at all: ~a~@[~a~]"
                   base (setting :timeout) (scrub (nlk:one-line (princ-to-string condition))) retry)))

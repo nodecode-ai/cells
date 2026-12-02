@@ -18,7 +18,7 @@ here. MIT licensed.
 | `stripe_get` | One object by `resource` and `id`, with its metadata; an invoice with its lines and hosted page. |
 | `stripe_search` | Stripe's [search query language](https://docs.stripe.com/search#search-query-language) over the same five resources, e.g. `email:'ann@example.com'`, `status:'past_due'`, `metadata['order_id']:'6735'`; `limit` and `page` page. |
 | `stripe_create_customer` | A write: a new customer from `email` and/or `name`, `description`, `metadata`. |
-| `stripe_update` | A write: the `description` and/or `metadata` of one customer, invoice, subscription, charge or payment intent, nothing else. An empty description clears it; a metadata key set to `""` is unset. |
+| `stripe_update` | A write: the `description` and/or `metadata` of one customer, invoice, subscription, charge or payment intent, nothing else. An empty description clears it; a metadata key set to `""` or `null` is unset, and `true` and `false` are sent as those words. |
 | `stripe_refund` | A write: refund one `charge` (ch_ or py_) or `payment_intent` (pi_), all of it or `amount` in the currency's smallest unit, with an optional `reason` (`duplicate`, `fraudulent`, `requested_by_customer`) and `metadata`. |
 
 Amounts read in currency units with their code: `10.50 USD`, `500 JPY`
@@ -80,9 +80,16 @@ test-mode key. A missing permission comes back as words naming it.
 
 - The key rides the `Authorization: Bearer` header only: never the URL, the
   body or an answer. It is sent only over `https`, or to this machine.
+- No redirect is followed with the key: on a Nodecode whose HTTP client takes
+  `:max-redirects`, it is set to 0 and a 3xx comes back as words naming
+  `base_url`. An older client follows redirects on its own terms.
 - Every answer and error has the key scrubbed out, and every `client_secret`
   (any `secret` or `*_secret` member, at any depth) is taken out of Stripe's
-  answer before it is read, and scrubbed from the answer too.
+  answer before it is read, and scrubbed from the answer too. An error's body
+  is read the same way, so a `card_error` that carries its payment intent
+  cannot show that intent's `client_secret`.
+- Secrets are scrubbed before an answer or error is cut to its length, so a
+  secret the cut would split cannot show a part of itself.
 - A key shorter than eight characters, or holding a blank or a character
   outside printable ASCII, is refused before any request.
 
