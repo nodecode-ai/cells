@@ -822,5 +822,5 @@ thinks with aside."
     (is (eql 1 (ncd::voice-hearing-windows floor 0 0)) "a full window that opened nothing")
     (is (eql 2 (ncd::voice-hearing-windows (* 2 floor) 0 1)) "and the next")
     (is (eql 0 (ncd::voice-hearing-windows floor 1 7)) "one word in it resets")
-    (is (eql 0 (ncd::voice-hearing-windows (1- floor) 0 0)) "a scrap is not a window")
+    (is (eql 0 (ncd::voice-hearing-windows (1- floor) 0 0)) "a gamma is not a window")
     (is (zerop ncd::*voice-deaf-windows*) "a fresh image has sat through nothing")))

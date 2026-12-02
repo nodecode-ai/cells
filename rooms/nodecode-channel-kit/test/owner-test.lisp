@@ -4,7 +4,7 @@
 
 (in-package #:nodecode.test)
 
-(defparameter *owner-bots* '(("999" . "scrap") ("777" . "elektra") ("555" . "hindsight"))
+(defparameter *owner-bots* '(("999" . "gamma") ("777" . "alpha") ("555" . "beta"))
   "Three bots that share role r1, as the owner tests' kits know them.")
 
 (defun owner-policy (self)
@@ -65,7 +65,7 @@ the message it answers."
           (is (null (rank "<@999> you take it")) "a line that names this bot is its own")
           (is (equal "555" (first (rank "what about this" :bots :none :reply "the plan" :reply-to "40"
                                                           :replied "555"))) "a line answering a bot's message is that bot's to own")
-          (is (equal "777" (first (rank "<@777> take this" :bots '(("777" . "elektra"))))) "and so is one that names a bot")
+          (is (equal "777" (first (rank "<@777> take this" :bots '(("777" . "alpha"))))) "and so is one that names a bot")
           (is (null (rank "<@777> <@555> compare notes")) "one that names several bots is a team's")
           (is (null (rank "<@&r1> all of you")) "and so is one that pings their role")
           (is (null (nck::ask-rank host (test-candidate :is-bot t :user "777" :thread "5" :parent "100"
@@ -121,7 +121,7 @@ not. That thread's peers stay noted: the caller forgets them."
         (is (eq :answer (nck:handle-candidate host line)))
         (is-present (lane (await-lane host (format nil "chat-100-t~a-m~a" thread message))) "the owner opened the ask's lane"
           (is (search "too, and it is yours: you own it. They read it and stay quiet" (nck::lane-where lane)) "and its lane is told the ask is its own")
-          (is (search "@elektra" (nck::lane-where lane)) "and who else read it")
+          (is (search "@alpha" (nck::lane-where lane)) "and who else read it")
           (is (null (nck::thread-slots host thread)) "an ask one bot owns opens no team's board"))
         (is (await-plan executor :content "owned") "the owner's answer posts"))))))
 
@@ -135,7 +135,7 @@ not. That thread's peers stay noted: the caller forgets them."
         (setf (nck:host-policy host) (owner-policy "999"))
         ;; A line answering another bot's message, in a channel every bot
         ;; reads; the reply pings that bot.
-        (let ((line (person-line "999" "what about this" :channel "100" :message "5" :bots '(("777" . "elektra"))
+        (let ((line (person-line "999" "what about this" :channel "100" :message "5" :bots '(("777" . "alpha"))
                                  :reply "the plan" :reply-to "40" :replied "777")))
           (is (equal "777" (first (nck::ask-rank host line))) "the bot whose message it answers owns it")
           (is (eq :observe (nck:handle-candidate host line)) "so this bot only reads it")
@@ -145,7 +145,7 @@ not. That thread's peers stay noted: the caller forgets them."
     (with-thread-peers ("6")
       (with-ask-host (host thread-ask-host :answers ("taken over") :responses (replies "6" "p1" "p2"))
         (setf (nck:host-policy host) (owner-policy "999"))
-        (let ((line (person-line "999" "what about this" :channel "100" :message "6" :bots '(("777" . "elektra"))
+        (let ((line (person-line "999" "what about this" :channel "100" :message "6" :bots '(("777" . "alpha"))
                                  :reply "the plan" :reply-to "40" :replied "777")))
           (is (eq :observe (nck:handle-candidate host line)))
           (is (equal '("777") (mapcar #'car (nck::thread-peers host "6"))) "the bots it reached are the thread's peers here too")
@@ -171,16 +171,16 @@ not. That thread's peers stay noted: the caller forgets them."
                      collect (first (nck::ask-rank host (person-line self "and the Mac?" :bots :none :thread "50"
                                                                               :parent "100" :message message))))))
         (loop for host in hosts
-              for peers in (list (others-of "999") '(("999" . "scrap")) '(("777" . "elektra")))
+              for peers in (list (others-of "999") '(("999" . "gamma")) '(("777" . "alpha")))
               do (setf (gethash (nck::peer-key host "50") nck::*thread-peers*) peers))
         ;; The posts all three kits saw -- the tests' kits share one table.
-        (nck:note-bot-presence (first hosts) '(:post "777" "elektra" "50" "98"))
-        (nck:note-bot-presence (first hosts) '(:post "555" "hindsight" "50" "102"))
+        (nck:note-bot-presence (first hosts) '(:post "777" "alpha" "50" "98"))
+        (nck:note-bot-presence (first hosts) '(:post "555" "beta" "50" "102"))
         (is (equal '("555" "555" "555") (owners "103")) "the bot that answered last owns the next line, in every kit")
-        (nck:note-bot-presence (first hosts) '(:post "999" "scrap" "50" "104"))
+        (nck:note-bot-presence (first hosts) '(:post "999" "gamma" "50" "104"))
         (is (equal '("555" "555" "555") (owners "103")) "a post after the line never moves its owner")
         (is (equal '("999" "999" "999") (owners "105")) "and the line after it goes to the bot that answered last")
-        (nck:note-bot-presence (first hosts) '(:post "999" "scrap" "50" "99"))
+        (nck:note-bot-presence (first hosts) '(:post "999" "gamma" "50" "99"))
         (is (equal "999" (first (first (list (owners "105"))))) "an older post never replaces a bot's latest")))))
 
 (defun steered-follow-up (thread message)
@@ -204,7 +204,7 @@ thread it takes part in."
                  (setf (nck:host-policy host) (owner-policy "999"))
                  (setf (gethash (nck::peer-key host thread) nck::*thread-peers*) (others-of "999"))
                  ;; The owner's card, posted when its turn began.
-                 (nck:note-bot-presence host (list :post "777" "elektra" thread "60"))
+                 (nck:note-bot-presence host (list :post "777" "alpha" thread "60"))
                  (sleep 0.1)
                  (let ((line (steered-follow-up thread "61")))
                    (is (equal "777" (first (nck::ask-rank host line))) "the bot that answered last owns the follow-up")

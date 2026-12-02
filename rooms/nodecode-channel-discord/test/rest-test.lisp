@@ -28,12 +28,12 @@ NAME, BOT its bot flag, holding ROLES."
              (ncd::discord-role-bots (cell-json "{\"guild_id\": \"g1\", \"content\": \"<@&500> go\"}")
                                      "999")))
       (is (eq :roster (read-roster (nck:make-scripted-response
-                                    200 (vector (roster-member "777" "Elektra" t "500")
-                                                (roster-member "999" "scrap" t "500"))))))
-      (is (equal '(("777" . "Elektra")) (role-bots)))
+                                    200 (vector (roster-member "777" "Alpha" t "500")
+                                                (roster-member "999" "gamma" t "500"))))))
+      (is (equal '(("777" . "Alpha")) (role-bots)))
       (is (equal '("500") (ncd:discord-self-role-ids)))
       (is (eq :roster (read-roster (nck:make-scripted-response
-                                    200 (vector (roster-member "999" "scrap" t "501"))))))
+                                    200 (vector (roster-member "999" "gamma" t "501"))))))
       (is (null (role-bots)) "a bot the whole list no longer names has left")
       (is (equal '("501") (ncd:discord-self-role-ids)) "and the bot's own roles are the list's")
       (is (eq :failed (read-roster (nck:make-scripted-response 403 "{}")
@@ -54,8 +54,8 @@ NAME, BOT its bot flag, holding ROLES."
                    ;; g1's member list: a person, another bot, the bot itself.
                    (nck:make-scripted-response
                     200 (vector (roster-member "42" "kim" nil "456")
-                                (roster-member "777" "Elektra" t "456")
-                                (roster-member "999" "scrap" t "456" "111")))
+                                (roster-member "777" "Alpha" t "456")
+                                (roster-member "999" "gamma" t "456" "111")))
                    ;; g2 grants no member list (no Server Members intent).
                    (nck:make-scripted-response 403 (nlk:json-object "code" 50001))
                    (reply 200 "roles" (vector "789")))))
@@ -65,7 +65,7 @@ NAME, BOT its bot flag, holding ROLES."
                      #'string<)))
     (is (equal '("111" "456" "789")
                (sort (ncd:discord-self-role-ids) #'string<)))
-    (is (equal '(("777" . "Elektra"))
+    (is (equal '(("777" . "Alpha"))
                (ncd::discord-role-bots (cell-json "{\"guild_id\": \"g1\", \"content\": \"<@&456> go\"}")
                                        "999")) "the member list says which roles reach which other bots")
     (is (equal '("/users/@me/guilds" "/guilds/g1/members?limit=1000&after=0"
@@ -384,7 +384,7 @@ then files[0] — carrying CONTENT and its one attachment; answers the payload."
   ;; Without this, a chunk cut to exactly 2000 would exceed the limit once the
   ;; mention is added, and the platform would reject the post. Lines of 99
   ;; put a cut at exactly 2000 when nothing is spelled.
-  (let* ((id "931708065319907338")
+  (let* ((id "100000000000000001")
          (executor (nck:make-recording-executor))
          (host (test-host :executor executor :platform (ncd:discord-platform :bot-user-id "999")))
          (text (format nil "~{~a~^~%~}"
@@ -447,11 +447,11 @@ then files[0] — carrying CONTENT and its one attachment; answers the payload."
 
 (defun discord-probe-executor (&rest tail)
   "A recording executor answering what a probe reads first — bot nodecode#4821,
-its one guild peas, whose channels are #general and #bots beside a voice room —
+its one guild alice, whose channels are #general and #bots beside a voice room —
 then TAIL."
   (nck:make-recording-executor
    :responses (list* (reply 200 "id" "1408" "username" "nodecode" "discriminator" "4821")
-                     (rooms-reply '("9931" "peas"))
+                     (rooms-reply '("9931" "alice"))
                      (nck:make-scripted-response
                       200 (vector (nlk:json-object "id" "993101" "name" "general" "type" 0)
                                   (nlk:json-object "id" "993107" "name" "bots" "type" 0)
@@ -459,8 +459,8 @@ then TAIL."
                      tail)))
 
 (defun discord-probe-app (&rest more)
-  "A scripted /applications/@me: app 1408, made by peas (user 77), then MORE pairs."
-  (apply #'reply 200 "id" "1408" "owner" (nlk:json-object "id" "77" "username" "peas") more))
+  "A scripted /applications/@me: app 1408, made by alice (user 77), then MORE pairs."
+  (apply #'reply 200 "id" "1408" "owner" (nlk:json-object "id" "77" "username" "alice") more))
 
 (defun discord-probe-roles ()
   "A scripted role listing of guild 9931: @everyone, a mods role holding
@@ -481,14 +481,14 @@ Manage Threads, the bot's own managed role holding nothing."
              (answer (multiple-value-list (ncd:probe-channel section :executor executor)))
              (text (first answer))
              (plans (nck:recording-executor-plans executor)))
-        (is (equal "nodecode, made by peas · message content switched on · in peas · can close threads" (second answer)))
-        (is (search "token: ok — bot nodecode#4821 (id 1408), made by peas" text) "the identity line, and who made it")
+        (is (equal "nodecode, made by alice · message content switched on · in alice · can close threads" (second answer)))
+        (is (search "token: ok — bot nodecode#4821 (id 1408), made by alice" text) "the identity line, and who made it")
         (is (search "intents: message content switched on (it was off)" text))
         (let ((invite (format nil "invite: https://discord.com/oauth2/authorize?client_id=1408&scope=bot%20applications.commands&permissions=~d"
                               ncd::+invite-permissions+)))
           (is (search invite text) "the invite link"))
-        (is (search "guild \"peas\" (id 9931): #general 993101, #bots 993107" text))
-        (is (search "threads: can close them in \"peas\"" text) "its mods role holds Manage Threads")
+        (is (search "guild \"alice\" (id 9931): #general 993101, #bots 993107" text))
+        (is (search "threads: can close them in \"alice\"" text) "its mods role holds Manage Threads")
         (is (not (search "voice" text)) "a voice channel is not a place for a message")
         (is (not (search "tok-secret-value" text)) "the token is never in the answer")
         (is (equal '(("GET" "/users/@me") ("GET" "/users/@me/guilds") ("GET" "/guilds/9931/channels")
@@ -503,8 +503,8 @@ Manage Threads, the bot's own managed role holding nothing."
                                                (discord-probe-roles)))
              (text (ncd:probe-channel section :executor executor)))
         (is (search "intents: message content granted" text))
-        (is (search "threads: cannot close them in \"peas\"" text))
-        (is (search "cannot close threads in peas"
+        (is (search "threads: cannot close them in \"alice\"" text))
+        (is (search "cannot close threads in alice"
                     (nth-value 1 (ncd:probe-channel section :executor (discord-probe-executor (discord-probe-app "flags" (ash 1 19))
                                                                                              (reply 200 "roles" (vector "56"))
                                                                                              (discord-probe-roles))))))
@@ -551,7 +551,7 @@ Manage Threads, the bot's own managed role holding nothing."
     (let ((section (nlk:json-object "bot_token_file" token-path)))
       (let* ((executor (discord-probe-executor))
              (choices (ncd:probe-channel-choices section :executor executor)))
-        (is (equal '(("993101" . "#general  peas") ("993107" . "#bots  peas")) choices))
+        (is (equal '(("993101" . "#general  alice") ("993107" . "#bots  alice")) choices))
         (is (equal '("/users/@me" "/users/@me/guilds" "/guilds/9931/channels")
                    (mapcar #'nck:request-plan-path (nck:recording-executor-plans executor)))))
       (let* ((executor (scripted-executor (reply 401 "message" "401: Unauthorized")))
@@ -583,12 +583,12 @@ Manage Threads, the bot's own managed role holding nothing."
           "https://discord.com/oauth2/authorize?client_id=1408&scope=bot%20applications.commands"))
       ;; In a server: its channels, and one line saying where the bot is.
       (let ((offer (nth-value 1 (ncd:probe-channel-choices section :executor (discord-probe-executor)))))
-        (is (equal "nodecode is in peas" (getf offer :found))))
+        (is (equal "nodecode is in alice" (getf offer :found))))
       ;; People by name: who made the app first, then who wrote lately, never a bot, each once.
-      (let ((people '(("77" . "peas  made the app") ("88" . "ada  peas") ("66" . "lin  peas"))))
+      (let ((people '(("77" . "alice  made the app") ("88" . "ada  alice") ("66" . "lin  alice"))))
         (flet ((executor ()
                  (discord-probe-executor (discord-probe-app)
-                                         (discord-probe-messages '("77" "peas") '("88" "ada") '("99" "hook" t))
+                                         (discord-probe-messages '("77" "alice") '("88" "ada") '("99" "hook" t))
                                          (discord-probe-messages '("88" "ada") '("66" "lin")))))
           (multiple-value-bind (choices offer) (ncd::probe-owner-choices section :executor (executor))
             (is (equal people choices))
@@ -597,7 +597,7 @@ Manage Threads, the bot's own managed role holding nothing."
             (is (equal people choices))
             (is (null (getf offer :default)) "nobody else is let in by an Enter"))))
       ;; Roles by name: never @everyone, never one an integration manages.
-      (is (equal '(("55" . "@mods  peas"))
+      (is (equal '(("55" . "@mods  alice"))
                  (ncd::probe-role-choices section :executor (discord-probe-executor (discord-probe-roles))))))))
 
 (deftest channel-discord-commands-plan ()

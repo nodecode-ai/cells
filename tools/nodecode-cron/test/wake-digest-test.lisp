@@ -36,8 +36,8 @@
                lines) "one line a session, newest first; the wake's own session and forks left out")))
 
 (deftest cron-cell-wake-digest-clean-title ()
-  (is (equal "peasantry (operator)"
-             (nodecode-cron::clean-title "peasantry (operator) [m1566895989359382701 u93170806531")))
+  (is (equal "alice (operator)"
+             (nodecode-cron::clean-title "alice (operator) [m1000000000000000001 u100000000000")))
   (is (equal "fix the lint" (nodecode-cron::clean-title "fix the lint")))
   (is (equal "" (nodecode-cron::clean-title nil))))
 

@@ -158,7 +158,7 @@ spend SPENT."
              (nodecode-cron::wake-call-refusal (list :name "eval" :arguments arguments)))))
     (dolist (read '("(sh \"git log -3 --oneline\")"
                     "(sh \"gh pr checks 178 --repo nodecode-ai/nodecode | head -20\")"
-                    "(sh \"rg -n wake /home/vise/Lab/nodecode\")"
+                    "(sh \"rg -n wake /tmp/project\")"
                     "(recall-log :match \"keep an eye\" :limit 20)"
                     "(cron:wake-next \"2h\" \"check CI\")"
                     "(cron:wake :status)"))

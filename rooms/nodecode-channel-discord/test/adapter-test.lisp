@@ -172,7 +172,7 @@ adapter and the fake gateway have stopped."
   ;; lane itself makes never becomes an ask.
   (let ((status-json (format nil "{\"op\":0,\"t\":\"MESSAGE_UPDATE\",\"s\":2,\"d\":~a}"
                              (dgw-d "87" "working round 2 <@999>" :channel "123" :author "999"
-                                    :user-name "scrap" :bot "true")))
+                                    :user-name "gamma" :bot "true")))
         (edit-json (format nil "{\"op\":0,\"t\":\"MESSAGE_UPDATE\",\"s\":3,\"d\":~a}"
                            (dgw-d "88" "is this possible <@999>" :channel "123" :author "42"
                                   :user-name "kim"
@@ -220,8 +220,8 @@ adapter and the fake gateway have stopped."
                   "999")))
       ;; Once a message has carried the bot's name, the lane knows the @name
       ;; a mention of it reads as.
-      (setf (gethash "999" ncd::*discord-user-names*) "scrap")
-      (is (equal "Discord guild g1, channel c1, thread t1 (thread). The bot's own user id is 999, its name @scrap."
+      (setf (gethash "999" ncd::*discord-user-names*) "gamma")
+      (is (equal "Discord guild g1, channel c1, thread t1 (thread). The bot's own user id is 999, its name @gamma."
                  (ncd:discord-where-text
                   (candidate :guild "g1" :thread "t1" :parent "c1" :kind "thread")
                   "999"))))
@@ -292,7 +292,7 @@ adapter and the fake gateway have stopped."
         (ncd:*guild-bots* (make-hash-table :test #'equal :synchronized t)))
     (setf (gethash "t2" ncd::*thread-owners*) "1512" (gethash "t2" ncd::*thread-guilds*) "g1"
           (gethash "t4" ncd::*thread-owners*) "42" (gethash "t4" ncd::*thread-guilds*) "g1")
-    (ncd::note-guild-member "g1" (nlk:json-object "id" "1512" "username" "scrap" "bot" t) #() "999")
+    (ncd::note-guild-member "g1" (nlk:json-object "id" "1512" "username" "gamma" "bot" t) #() "999")
     (let* ((platform (ncd:discord-platform :bot-user-id "999"))
            (refusal (nck:platform-close-refusal platform))
            (followup (nck:platform-plan-control-followup platform)))
@@ -319,12 +319,12 @@ adapter and the fake gateway have stopped."
   ;; yo!' would open by naming somebody else, the line the room contract
   ;; leaves to them. Every mention whose name a message carried reads @name.
   (let ((ncd::*discord-user-names* (make-hash-table :test #'equal)))
-    (setf (gethash "999" ncd::*discord-user-names*) "scrap"
-          (gethash "777" ncd::*discord-user-names*) "Elektra")
+    (setf (gethash "999" ncd::*discord-user-names*) "gamma"
+          (gethash "777" ncd::*discord-user-names*) "Alpha")
     (is (equal "fix it" (ncd:discord-strip-mention "<@999> fix it" "999")))
-    (is (equal "@scrap @Elektra yo!" (ncd:discord-strip-mention "<@999> <@777> yo!" "999")))
-    (is (equal "@Elektra @scrap yo!" (ncd:discord-strip-mention "<@!777> <@!999> yo!" "999")))
-    (is (equal "<@555> saw @Elektra" (ncd:discord-strip-mention "<@555> saw <@777>" "999")) "a name never carried stays an id")
+    (is (equal "@gamma @Alpha yo!" (ncd:discord-strip-mention "<@999> <@777> yo!" "999")))
+    (is (equal "@Alpha @gamma yo!" (ncd:discord-strip-mention "<@!777> <@!999> yo!" "999")))
+    (is (equal "<@555> saw @Alpha" (ncd:discord-strip-mention "<@555> saw <@777>" "999")) "a name never carried stays an id")
     (is (equal "<@&4> ping" (ncd:discord-strip-mention "<@999> <@&4> ping" "999")) "a role is nobody's name")))
 
 (deftest channel-discord-dispatch-hands-a-reaction-to-the-kit ()
@@ -363,15 +363,15 @@ adapter and the fake gateway have stopped."
   ;; bot's own too, and no person's: the latest first ranks its next line.
   (let ((executor (nck:make-recording-executor
                    :responses (list (nck:make-scripted-response
-                                     200 (vector (poster-message "60" "777" "elektra" t)
+                                     200 (vector (poster-message "60" "777" "alpha" t)
                                                  (poster-message "59" "u2" "kim")
-                                                 (poster-message "58" "999" "scrap" t))))))
+                                                 (poster-message "58" "999" "gamma" t))))))
         (host (test-host :platform (ncd:discord-platform :bot-user-id "999") :name "discord-thread-read")))
     (unwind-protect
          (progn
            (is (= 2 (ncd::read-thread-posters executor host "t40" "999" :timeout-seconds 5)) "it notes the two bots' posts")
            (is-plan (first (nck:recording-executor-plans executor)) :method "GET" :path "/channels/t40/messages?limit=50")
-           (is (equal '(("777" . "elektra") ("999" . "scrap")) (nck::thread-posters host "t40" "61")) "the latest poster first")
+           (is (equal '(("777" . "alpha") ("999" . "gamma")) (nck::thread-posters host "t40" "61")) "the latest poster first")
            (is (nck:thread-posts-known-p host "t40")))
       (remhash (nck::peer-key host "t40") nck::*thread-posters*))))
 
@@ -390,7 +390,7 @@ adapter and the fake gateway have stopped."
          (with-stubbed-fdefinition (ncd::read-thread-posters (executor host thread bot &key timeout-seconds)
                                      (push thread reads)
                                      (loop repeat 500 until released do (sleep 0.01))
-                                     (nck:note-thread-post host thread "777" "elektra" "60")
+                                     (nck:note-thread-post host thread "777" "alpha" "60")
                                      1)
            (with-stubbed-fdefinition (ncd::route-discord-dispatch (adapter payload)
                                        (push (nlk:json-value (gethash "d" payload) :string "id") routed)
@@ -409,7 +409,7 @@ adapter and the fake gateway have stopped."
                (is (equal "777" (car (first (nck::thread-posters host "t50" "61")))) "with the thread's posters known")
                (said "63" "t50" :author "u2")
                (is (equal "63" (first routed)) "a later line routes at once")
-               (nck:note-thread-post host "t51" "555" "hindsight" "70")
+               (nck:note-thread-post host "t51" "555" "beta" "70")
                (said "71" "t51" :author "u2")
                (is (equal "71" (first routed)) "a line in a thread whose posts were seen routes at once")
                (said "72" "t52" :author "u2")
@@ -474,12 +474,12 @@ adapter and the fake gateway have stopped."
   (let* ((host (nck:make-channel-host
                 :platform (ncd:discord-platform :bot-user-id "999")
                 :policy (ncd:discord-inbound-policy
-                         :mention-patterns '("hey scrap")
+                         :mention-patterns '("hey gamma")
                          :bot-user-id "999")))
          (involves (lambda (text)
                      (nck:mention-involves-p (nck:host-policy host) text))))
     (is (funcall involves "is this possible <@999>"))
-    (is (funcall involves "hey scrap, take a look"))
+    (is (funcall involves "hey gamma, take a look"))
     (is (not (funcall involves "just fixing a typo")))
     (is (not (funcall involves "<@111> look")))))
 
@@ -531,7 +531,7 @@ adapter and the fake gateway have stopped."
 
 (deftest channel-discord-request-names-the-threads-peers ()
   ;; A message the model posts or edits through the door names the thread's
-  ;; peers the way its answer there does: @Elektra goes out as Elektra's
+  ;; peers the way its answer there does: @Alpha goes out as Alpha's
   ;; mention -- in a plist, a json object or a multipart payload -- while a
   ;; room with no peers, a code span, an email, a longer name and a write that
   ;; is no message go out as written, and the caller's body stays its own.
@@ -546,21 +546,21 @@ adapter and the fake gateway have stopped."
                     (if (nck:multipart-body-p sent)
                         (gethash "content" (nlk:decode-json (cdr (assoc "payload_json" sent :test #'equal))))
                         (or (gethash "content" sent) (gethash "name" sent))))))
-           (nck::note-thread-peers host "77" '(("777" . "elektra") ("888" . "scrap")))
-           (let ((mine (list :content "@Elektra @scrap please don't start a branch" :flags 4)))
+           (nck::note-thread-peers host "77" '(("777" . "alpha") ("888" . "gamma")))
+           (let ((mine (list :content "@Alpha @gamma please don't start a branch" :flags 4)))
              (is (equal "<@777> <@888> please don't start a branch" (posted "POST" "/channels/77/messages" mine)) "a post names both peers")
-             (is (equal "@Elektra @scrap please don't start a branch" (getf mine :content)) "and the caller's plist is never changed"))
-           (is (equal "edited: <@888>, yours" (posted "PATCH" "/channels/77/messages/42" '(:content "edited: @Scrap, yours"))) "an edit names a peer too")
-           (is (equal "<@777> ping" (posted "POST" "/channels/77/messages" (nlk:json-object "content" "@elektra ping"))))
+             (is (equal "@Alpha @gamma please don't start a branch" (getf mine :content)) "and the caller's plist is never changed"))
+           (is (equal "edited: <@888>, yours" (posted "PATCH" "/channels/77/messages/42" '(:content "edited: @Gamma, yours"))) "an edit names a peer too")
+           (is (equal "<@777> ping" (posted "POST" "/channels/77/messages" (nlk:json-object "content" "@alpha ping"))))
            (with-temp-file (file :contents "png" :type "png")
              (is (equal "<@777> see the file"
                         (posted "POST" "/channels/77/messages"
-                                (list (cons "payload_json" "{\"content\": \"@elektra see the file\"}")
+                                (list (cons "payload_json" "{\"content\": \"@alpha see the file\"}")
                                       (cons "files[0]" file)))) "a file's caption names a peer"))
-           (is (equal "@elektra here" (posted "POST" "/channels/55/messages" '(:content "@elektra here"))) "a room with no peers stays as written")
-           (is (equal "`@elektra` a@elektra.io @elektrabot @elektra-x"
-                      (posted "POST" "/channels/77/messages" '(:content "`@elektra` a@elektra.io @elektrabot @elektra-x"))) "a code span, an email and a longer name stay")
-           (is (equal "@elektra notes" (posted "PATCH" "/channels/77" '(:name "@elektra notes"))) "a write that is no message stays")
+           (is (equal "@alpha here" (posted "POST" "/channels/55/messages" '(:content "@alpha here"))) "a room with no peers stays as written")
+           (is (equal "`@alpha` a@alpha.io @alphabot @alpha-x"
+                      (posted "POST" "/channels/77/messages" '(:content "`@alpha` a@alpha.io @alphabot @alpha-x"))) "a code span, an email and a longer name stay")
+           (is (equal "@alpha notes" (posted "PATCH" "/channels/77" '(:name "@alpha notes"))) "a write that is no message stays")
            (is (equal "<@777> again" (posted "POST" "/channels/77/messages" '(:content "<@777> again"))) "a mention already spelled stays one")
            (is (null (ncd::message-write-room "POST" "/channels/77/messages/42/crosspost")))
            (is (null (ncd::message-write-room "GET" "/channels/77/messages")))

@@ -196,7 +196,7 @@ halves a cut brings together may spell another NEEDLE, and it goes too."
 
 ;;; A participant writes only the text after a line's colon, and a line
 ;;; break in it would open a line of its own: a second line reading
-;;; "peasantry (operator) [m1 u2]: ..." is, byte for byte, the line the host
+;;; "alice (operator) [m1 u2]: ..." is, byte for byte, the line the host
 ;;; writes for the operator. So the room record knows every break a reader
 ;;; may split on -- the ones Python's str.splitlines knows, a superset of
 ;;; ppcre's \s, which leaves VT, NEL, U+2028 and U+2029 standing -- and

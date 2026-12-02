@@ -636,14 +636,14 @@ whose d object is D-JSON. KEYS reach the router as they are."
   ;; deed -- a thread renamed -- is no line at all; a reply is one.
   (let ((ncd::*discord-user-names* (make-hash-table :test #'equal)))
     (let ((candidate (dgw-said "m1" "<@999> <@777> <@42> yo!"
-                               :author "u2" :user-name "peas" :bot-user-id "999"
-                               :fields "\"mentions\": [{\"id\": \"999\", \"username\": \"scrap\", \"bot\": true},
-                                                    {\"id\": \"777\", \"username\": \"Elektra\", \"bot\": true},
+                               :author "u2" :user-name "alice" :bot-user-id "999"
+                               :fields "\"mentions\": [{\"id\": \"999\", \"username\": \"gamma\", \"bot\": true},
+                                                    {\"id\": \"777\", \"username\": \"Alpha\", \"bot\": true},
                                                     {\"id\": \"42\", \"username\": \"kim\"}],")))
-      (is (equal '(("777" . "Elektra")) (nck::candidate-mentioned-bots candidate)))
-      (is (equal "Elektra" (gethash "777" ncd::*discord-user-names*)) "a mention's name is learned")
-      (is (equal "scrap" (gethash "999" ncd::*discord-user-names*)))
-      (is (equal "peas" (gethash "u2" ncd::*discord-user-names*)) "and the author's"))
+      (is (equal '(("777" . "Alpha")) (nck::candidate-mentioned-bots candidate)))
+      (is (equal "Alpha" (gethash "777" ncd::*discord-user-names*)) "a mention's name is learned")
+      (is (equal "gamma" (gethash "999" ncd::*discord-user-names*)))
+      (is (equal "alice" (gethash "u2" ncd::*discord-user-names*)) "and the author's"))
     (is (null (nck::candidate-mentioned-bots (dgw-said "m2" "<@999> hi" :author "u2" :bot-user-id "999"))) "a message naming no other bot carries none")
     (is (null (dgw-said "m3" "compare notes" :author "999" :bot-user-id "999" :fields "\"type\": 4,")) "a thread renamed is no line")
     (is (dgw-said "m4" "and?" :author "u2" :bot-user-id "999" :fields "\"type\": 19,") "a reply is")))
@@ -667,7 +667,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
               (dgw-said "m6" text :author "42" :bot-user-id "999" :fields fields))))
       (is (not (involves "<@&500> look into X")) "a role made after the start is no address yet")
       (is (event "GUILD_MEMBER_UPDATE" "{\"guild_id\": \"g1\", \"roles\": [\"500\", \"456\"],
-                                         \"user\": {\"id\": \"999\", \"username\": \"scrap\", \"bot\": true}}"))
+                                         \"user\": {\"id\": \"999\", \"username\": \"gamma\", \"bot\": true}}"))
       (is (involves "<@&500> look into X") "the bot's own member update makes it one")
       (is-inbound policy (dgw-said "m1" "<@&500> look into X" :author "42") :answer nil
                   "and the ask answers")
@@ -678,19 +678,19 @@ whose d object is D-JSON. KEYS reach the router as they are."
       ;; Two other bots' roles: one as its own message showed them, one as
       ;; the guild did; a person holding the role is no bot.
       (event "MESSAGE_CREATE" "{\"id\": \"m5\", \"channel_id\": \"c1\", \"guild_id\": \"g1\", \"content\": \"done\",
-                               \"author\": {\"id\": \"7770\", \"username\": \"Elektra\", \"bot\": true},
+                               \"author\": {\"id\": \"7770\", \"username\": \"Alpha\", \"bot\": true},
                                \"member\": {\"roles\": [\"500\"]}}")
       (event "GUILD_CREATE" "{\"id\": \"g1\", \"members\": [
-                               {\"user\": {\"id\": \"1542\", \"username\": \"Hindsight\", \"bot\": true}, \"roles\": [\"500\", \"600\"]},
+                               {\"user\": {\"id\": \"1542\", \"username\": \"Beta\", \"bot\": true}, \"roles\": [\"500\", \"600\"]},
                                {\"user\": {\"id\": \"43\", \"username\": \"kim\"}, \"roles\": [\"500\"]},
-                               {\"user\": {\"id\": \"999\", \"username\": \"scrap\", \"bot\": true}, \"roles\": [\"500\"]}]}")
+                               {\"user\": {\"id\": \"999\", \"username\": \"gamma\", \"bot\": true}, \"roles\": [\"500\"]}]}")
       (is (involves "<@&500> oi") "GUILD_CREATE's own member object gives the role back")
-      (is (equal '(("1542" . "Hindsight") ("7770" . "Elektra")) (named "<@&500> look into X")) "the bots holding the role, oldest first, never this one or a person")
-      (is (equal '(("1542" . "Hindsight") ("7770" . "Elektra"))
+      (is (equal '(("1542" . "Beta") ("7770" . "Alpha")) (named "<@&500> look into X")) "the bots holding the role, oldest first, never this one or a person")
+      (is (equal '(("1542" . "Beta") ("7770" . "Alpha"))
                  (named "look into X" "\"mention_roles\": [\"500\"],")) "mention_roles names the role as the pill does")
-      (is (equal '(("7770" . "Elektra") ("1542" . "Hindsight"))
+      (is (equal '(("7770" . "Alpha") ("1542" . "Beta"))
                  (named "<@7770> <@&500>"
-                        "\"mentions\": [{\"id\": \"7770\", \"username\": \"Elektra\", \"bot\": true}],")) "a bot it @mentions keeps its place, and is named once")
+                        "\"mentions\": [{\"id\": \"7770\", \"username\": \"Alpha\", \"bot\": true}],")) "a bot it @mentions keeps its place, and is named once")
       (is (null (named "<@&600x> <@&456> hi")) "a role no other bot holds names none")
       (event "GUILD_ROLE_DELETE" "{\"guild_id\": \"g1\", \"role_id\": \"500\"}")
       (is (not (involves "<@&500> oi")) "a deleted role addresses nobody")
@@ -718,14 +718,14 @@ whose d object is D-JSON. KEYS reach the router as they are."
                                           :fields "\"message_reference\": {\"message_id\": \"a2\"},
                       \"referenced_message\": {\"id\": \"a2\",
                                                \"author\": {\"id\": \"999\",
-                                                            \"username\": \"scrap\",
+                                                            \"username\": \"gamma\",
                                                             \"bot\": true},
                                                \"content\": \"v0.1 of ours is running\"},"))))
-    (is-shape reply ("text" "v0.1 of ours is running") ("user_name" "scrap") ("id" "a2")))
+    (is-shape reply ("text" "v0.1 of ours is running") ("user_name" "gamma") ("id" "a2")))
   (is (null (gethash "reply" (dgw-said "m8" "plain" :author "u2" :bot-user-id "999")))))
 
 (deftest channel-discord-self-role-mentions-address-the-bot ()
-  ;; Operator report: asks typed with the @scrap the picker offers fell on the
+  ;; Operator report: asks typed with the @gamma the picker offers fell on the
   ;; floor and the room saw nothing at all. That pill was the role — Discord
   ;; gives every bot a managed role carrying its own name — and the mention
   ;; rule knew only the user's <@id>. The roles are what the bot's own member
@@ -830,7 +830,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
   ;; audio/ogg with the length it declares: it rides the candidate like an
   ;; image, its seconds with it, and its line stands at the colon where the
   ;; transcript is read in. A video beside it rides too.
-  (let ((candidate (dgw-said "m12" "" :user-name "v1se" :fields "\"flags\": 8192,
+  (let ((candidate (dgw-said "m12" "" :user-name "bob" :fields "\"flags\": 8192,
                       \"attachments\": [
                         {\"url\": \"https://cdn.discordapp.com/voice-message.ogg\",
                          \"content_type\": \"audio/ogg\",
@@ -845,7 +845,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
       (is-shape recording ("media_type" "audio/ogg") ("filename" "voice-message.ogg")
         ("size" = 22399))
       (is (< 5.51 (gethash "seconds" recording) 5.53)))
-    (is (equal "v1se [mm12 uu1]:"
+    (is (equal "bob [mm12 uu1]:"
                (nck:speaker-line candidate
                                  :attachments (nck:candidate-attachments candidate))))
     (is (null (gethash "id" (first (nck:candidate-attachments candidate))))))
@@ -854,7 +854,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
   (let ((candidate (dgw-said "m13" "do u hear this"
                             :fields "\"referenced_message\": {
                         \"id\": \"m12\", \"content\": \"\",
-                        \"author\": {\"id\": \"u1\", \"username\": \"peas\"},
+                        \"author\": {\"id\": \"u1\", \"username\": \"alice\"},
                         \"attachments\": [
                           {\"id\": \"1549867778293502102\",
                            \"url\": \"https://cdn.discordapp.com/qb8rzbq.ogg\",
@@ -878,7 +878,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
          (reply (dgw-said "m15" "what does this show"
                           :fields (format nil "\"referenced_message\": {
                         \"id\": \"m14\", \"content\": \"\", \"flags\": 4,
-                        \"author\": {\"id\": \"u1\", \"username\": \"peas\"},
+                        \"author\": {\"id\": \"u1\", \"username\": \"alice\"},
                         \"attachments\": [~a]}," video))))
     (dolist (entry (list (first (nck:candidate-attachments said))
                          (first (nck:candidate-attachments (gethash "reply" reply)))))
@@ -918,8 +918,8 @@ whose d object is D-JSON. KEYS reach the router as they are."
                                       "reply_to_message_id")))))
 
 (deftest channel-discord-close-only-where-the-bot-may ()
-  ;; Operator report, 2026-11-01: Peas pressed Close under Elektra's answer in
-  ;; a thread scrap had opened, and Discord answered 403 Missing Access --
+  ;; Operator report, 2026-11-01: Alice pressed Close under Alpha's answer in
+  ;; a thread gamma had opened, and Discord answered 403 Missing Access --
   ;; only a thread's opener, or a member holding Manage Threads, may archive
   ;; it -- so the thread stayed open under "did not close". An answer carries
   ;; Close only where its bot may close, as the guild's roles say now.
@@ -948,7 +948,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
           \"roles\": [{\"id\": \"g1\", \"permissions\": \"2248473465835073\"},
                       {\"id\": \"500\", \"permissions\": \"0\"},
                       {\"id\": \"700\", \"permissions\": \"17179869184\"}],
-          \"members\": [{\"user\": {\"id\": \"999\", \"username\": \"Elektra\", \"bot\": true},
+          \"members\": [{\"user\": {\"id\": \"999\", \"username\": \"Alpha\", \"bot\": true},
                          \"roles\": [\"500\"]}],
           \"threads\": [{\"id\": \"t1\", \"parent_id\": \"c1\", \"owner_id\": \"999\"},
                         {\"id\": \"t2\", \"parent_id\": \"c1\", \"owner_id\": \"1512\"}]}")
@@ -982,7 +982,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
   ;; What the bot may do in a thread is what it may do in the thread's channel:
   ;; the guild's roles, then that channel's overwrites -- @everyone's, the
   ;; bot's roles' together, the bot's own -- past all of which Administrator
-  ;; and the guild's owner may do anything (Elektra's review of the close fix,
+  ;; and the guild's owner may do anything (Alpha's review of the close fix,
   ;; 2026-11-01: a channel that grants Manage Threads keeps its Close).
   (let ((ncd::*thread-owners* (make-hash-table :test #'equal :synchronized t))
         (ncd::*thread-guilds* (make-hash-table :test #'equal :synchronized t))
