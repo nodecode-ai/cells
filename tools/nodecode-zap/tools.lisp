@@ -236,6 +236,8 @@ key or a JSON null."
          (output (nlk:trimmed (report-output call))))
     (unless (and (plusp (length output)) (char= #\/ (char output 0)))
       (fail "output must be an absolute path, got ~s" output))
+    (when (or (char= #\/ (char output (1- (length output)))) (uiop:directory-exists-p output))
+      (fail "output ~a is a folder: name the file to write, e.g. ~a/zap-report.html" output (string-right-trim "/" output)))
     (when (and (probe-file output) (not (eq (report-overwrite call) t)))
       (fail "~a already exists: pass overwrite true to replace it, or name another file" output))
     (unless (uiop:directory-exists-p (uiop:pathname-directory-pathname output))

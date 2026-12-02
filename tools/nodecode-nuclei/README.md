@@ -22,7 +22,7 @@ Then set the scope: the targets you are authorized to test. **An empty scope ref
 "nuclei": { "scope": ["app.example.com", "*.staging.example.com", "192.0.2.0/24"] }
 ```
 
-A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IPv6 address, or an IPv4 block. A loopback, private or link-local address, or `localhost`, is reached only through an entry that names it or its block; a wildcard never reaches one.
+A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IPv6 address, or an address block (`192.0.2.0/24`, `2001:db8::/32`). A loopback, private, link-local, multicast or reserved address (IPv4-mapped and NAT64 forms included), or `localhost`, is reached only through an entry that names it or its block; a wildcard never reaches one, and a zoned IPv6 address (`fe80::1%eth0`) is never reached. A target with userinfo (`user@`), a backslash, a control character or a space in its host is refused, so the host checked is the host reached.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IP
 
 | Tool | Runs | For |
 | --- | --- | --- |
-| `nuclei_scan` | `nuclei -u ... -jsonl` | Templates against targets in scope. Narrow with `templates`, `tags`, `exclude_tags`, `template_ids`, `exclude_ids`, `severity`, `exclude_severity`, `protocol_types`, `automatic_scan`; tune with `follow_redirects`, `headers`, `rate_limit`, `concurrency`, `timeout`, `retries`. |
+| `nuclei_scan` | `nuclei -u ... -jsonl` | Templates against targets in scope. Narrow with `templates`, `tags`, `exclude_tags`, `template_ids`, `exclude_ids`, `severity`, `exclude_severity`, `protocol_types`, `automatic_scan`; tune with `follow_redirects` (same host only), `headers`, `rate_limit`, `concurrency`, `timeout`, `retries`. |
 | `nuclei_templates` | `nuclei -tl` | The installed templates a filter selects, without scanning. |
 
 ```text
@@ -54,12 +54,14 @@ A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IP
 
 ## How a run is contained
 
-Every scan carries `-silent -nc -duc -or -ot` (no banner, no colour, no update check, no request/response bodies or template source in the output), `-ni` unless `interactsh` is on, and `-lna` unless a scoped target is itself a local or private address.
+Every scan carries `-silent -nc -duc -or -ot -ept=code,file,headless,javascript` (no banner, no colour, no update check, no request/response bodies or template source in the output, and no template that runs code, reads files or drives a browser on this machine, whatever the call asks), `-ni` unless `interactsh` is on, and `-lna` unless the scan's targets are local or private addresses the scope names. One scan never mixes local or private targets with public ones, so `-lna` is never dropped for a public host.
+
+- **A target is one host.** It is an `http://` or `https://` URL, or a bare `host` or `host:port`. A comma (Nuclei splits `-u` on it), a schemeless `host/NN` (Nuclei expands it to a whole network) and an `ASnnn` number (expanded to the AS's networks) are refused before the scope is checked. Redirects are followed only on the same host (`-fhr`).
 
 - **Scope.** Every target's host must be in the section's scope; the model cannot change it.
 - **Templates are local.** A template URL is refused, and so is a path that climbs out of the templates tree with `..`. `protocol_types` offers `http`, `dns`, `ssl`, `tcp`, `websocket` and `whois`: never `code`, `file`, `headless` or `javascript`.
 - **Ceilings.** A call may lower `rate_limit` and `concurrency`, never raise them; `exclude_tags` always apply.
-- **Secrets stay out of the answer.** A header's value (`Authorization: Bearer ...`, `Cookie: ...`) is redacted from the echoed command and from stderr. A finding's `curl-command`, `request` and `response` are never read. A template tagged as a credential hunt (`token`, `secret`, `exposure`, `key`, `password`, ...) has its extracted values counted, not shown.
+- **Secrets stay out of the answer.** Every header value but `Host`, `Accept`, `Content-Type`, `User-Agent`, `Origin` and `Referer` is masked in the echoed command and scrubbed from the output, a token too short to scrub included. A finding's `curl-command`, `request` and `response` are never read. A template tagged as a credential hunt (`token`, `secret`, `exposure`, `key`, `password`, ...) has its extracted values counted, not shown.
 - **No flag injection.** Every value rides its flag as one argument, and a value that opens with a dash is refused.
 
 ## Test
@@ -68,7 +70,7 @@ Every scan carries `-silent -nc -duc -or -ot` (no banner, no colour, no update c
 .github/test-cell.sh tools/nodecode-nuclei
 ```
 
-Fifteen tests, offline: every Nuclei run goes through one stubbed seam, so the scope, the argv and the findings read from `-jsonl` are asserted with no CLI, no templates and no network.
+Nineteen tests, offline: every Nuclei run goes through one stubbed seam, so the scope, the argv and the findings read from `-jsonl` are asserted with no CLI, no templates and no network.
 
 ## License
 

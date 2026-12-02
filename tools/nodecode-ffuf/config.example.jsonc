@@ -9,7 +9,7 @@
     "command": ["ffuf"],
 
     // What a run may reach: hosts, *.domains (subdomains, not the apex),
-    // addresses and IPv4 blocks. Only what you are authorized to test.
+    // addresses and address blocks. Only what you are authorized to test.
     // Empty refuses every run. A private or loopback target needs an entry
     // that names it or its block; a wildcard never reaches one.
     "scope": ["app.example.com", "*.staging.example.com"],

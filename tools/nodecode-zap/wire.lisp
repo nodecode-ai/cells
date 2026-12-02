@@ -18,29 +18,39 @@ api_key, else NIL."
   (setting :api-key))
 
 (defun scrub (text)
-  "TEXT with the API key, wherever it appears, replaced by [redacted]."
+  "TEXT with the API key, wherever it appears, replaced by [redacted]. The
+search resumes past each replacement, so a key that [redacted] itself
+contains cannot loop."
   (let ((key (api-key))
         (text (or text "")))
     (if (and (stringp key) (>= (length key) 4))
-        (loop for at = (search key text)
-              while at
-              do (setf text (concatenate 'string (subseq text 0 at) "[redacted]"
-                                         (subseq text (+ at (length key)))))
-              finally (return text))
+        (with-output-to-string (stream)
+          (loop with start = 0
+                for at = (search key text :start2 start)
+                do (write-string text stream :start start :end (or at (length text)))
+                while at
+                do (write-string "[redacted]" stream)
+                   (setf start (+ at (length key)))))
         text)))
 
 (defun base-url ()
   "The section's base_url without a trailing slash, refused when it would
 carry the key in clear past this machine."
-  (let* ((url (string-right-trim "/" (nlk:trimmed (or (setting :base-url) ""))))
-         (host (url-host url)))
-    (cond ((uiop:string-prefix-p "https://" url) url)
-          ((and (uiop:string-prefix-p "http://" url)
+  (let* ((raw (string-right-trim "/" (nlk:trimmed (or (setting :base-url) ""))))
+         (end (scheme-end raw))
+         (scheme (and end (string-downcase (subseq raw 0 (- end 3)))))
+         (url (if end (concatenate 'string scheme (subseq raw (- end 3))) raw))
+         (host (and end (not (find-if (lambda (c) (find c "?#")) raw)) (url-host url))))
+    (cond ((null host)
+           (fail "the zap section's base_url ~s is not a plain http(s)://host[:port] address: userinfo (user@), backslashes, spaces, a query and a fragment are refused, so the host checked is the host the key goes to"
+                 raw))
+          ((string= scheme "https") url)
+          ((and (string= scheme "http")
                 (or (string= host "localhost") (string= host "::1")
-                    (let ((v4 (ipv4 host))) (and v4 (in-block-p v4 (ipv4 "127.0.0.0") 8)))))
+                    (let ((v4 (ipv4 host))) (and v4 (in-block-p v4 (ipv4 "127.0.0.0") 8 32)))))
            url)
           (t (fail "the zap section's base_url ~s must be https://, or http:// on a loopback address (127.0.0.1, localhost, ::1): the API key is never sent in clear past this machine; reach a remote ZAP over https or an SSH tunnel"
-                   url)))))
+                   raw)))))
 
 (defun url-encode (text)
   "TEXT percent-encoded as a query value: UTF-8, every byte but the
@@ -75,7 +85,7 @@ scrubbed) when ZAP cannot be reached."
                       :connect-timeout (min 10 (setting :timeout)))
           (values (if (stringp body) body "") (if (integerp status) status 0)))
       (error (condition)
-        (fail "ZAP at ~a did not answer: ~a. Check that ZAP runs as a daemon (zap.sh -daemon -port 8080), that the zap section's base_url is its address, and that ~:[no API key is set: put the key ZAP was started with (-config api.key=...) in the environment variable api_key_env names~;the key in api_key_env is the one ZAP was started with~] - ZAP drops a request with a wrong or missing key without answering"
+        (fail "ZAP at ~a did not answer: ~a. Check that ZAP runs as a daemon (zap.sh -daemon -port 8080) and that the zap section's base_url is its address. ~:[No API key is set: put the key ZAP was started with (-config api.key=...) in the environment variable api_key_env names~;Check too that the key in api_key_env is the one ZAP was started with~], since ZAP drops a request with a wrong or missing key without answering"
               (base-url) (scrub (princ-to-string condition)) key)))))
 
 (defun call-api (path &rest params)
