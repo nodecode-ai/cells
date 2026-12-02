@@ -4003,6 +4003,18 @@
       "category": "dev"
     },
     {
+      "name": "nodecode-docker",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "c504079f2617971866959e58b0ab253cdb2769d2",
+      "path": "tools/nodecode-docker",
+      "description": "Docker, read-only: containers, logs, inspect with secrets redacted, stats, images and compose projects through the docker CLI",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "dev"
+    },
+    {
       "name": "nodecode-doctorpack",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "593478845517590b36e00ba40965159ef4379ace",
@@ -7637,6 +7649,18 @@
         "license": "MIT"
       },
       "category": "memory"
+    },
+    {
+      "name": "nodecode-kubectl",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "c504079f2617971866959e58b0ab253cdb2769d2",
+      "path": "tools/nodecode-kubectl",
+      "description": "Read-only Kubernetes through kubectl: get, describe, logs, events and top, Secrets always refused and env values redacted",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "dev"
     },
     {
       "name": "nodecode-kumiho-memory",
@@ -12216,6 +12240,18 @@
       "category": "dev"
     },
     {
+      "name": "nodecode-semgrep",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "c504079f2617971866959e58b0ab253cdb2769d2",
+      "path": "tools/nodecode-semgrep",
+      "description": "Semgrep static analysis of local code with registry or local rules; findings by rule, severity and line, matched code never shown",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
+    },
+    {
       "name": "nodecode-sentinel",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "074f4176dfcd9e2098d7d9c67089988dc6efd56c",
@@ -12885,6 +12921,18 @@
       "category": "models"
     },
     {
+      "name": "nodecode-stripe",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "c504079f2617971866959e58b0ab253cdb2769d2",
+      "path": "tools/nodecode-stripe",
+      "description": "Stripe balance, customers, invoices, subscriptions, charges and payments through its REST API; read-only unless the operator allows writes, live or test mode on every answer",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "apps"
+    },
+    {
       "name": "nodecode-structured-aux",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "0caf25cdb1f545c15058a55112eff08e0d06b148",
@@ -12913,6 +12961,18 @@
         "nodecode"
       ],
       "category": "security"
+    },
+    {
+      "name": "nodecode-supabase",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "c504079f2617971866959e58b0ab253cdb2769d2",
+      "path": "tools/nodecode-supabase",
+      "description": "Supabase projects, tables, read-only SQL, PostgREST selects, migrations and logs through the Management API",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "dev"
     },
     {
       "name": "nodecode-super-artifacts",
