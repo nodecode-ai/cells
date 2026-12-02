@@ -100,14 +100,40 @@ section's is the operator's ceiling."
 
 (defun scrub (text secrets)
   "TEXT with every one of SECRETS (strings of four characters or more)
-replaced by [redacted]."
+replaced by [redacted]. The search resumes past each replacement, so a secret
+that [redacted] itself contains cannot loop."
   (let ((text (or text "")))
     (dolist (secret secrets text)
       (when (and (stringp secret) (>= (length secret) 4))
-        (loop for at = (search secret text)
-              while at
-              do (setf text (concatenate 'string (subseq text 0 at) "[redacted]"
-                                         (subseq text (+ at (length secret))))))))))
+        (setf text (with-output-to-string (stream)
+                     (loop with start = 0
+                           for at = (search secret text :start2 start)
+                           do (write-string text stream :start start :end (or at (length text)))
+                           while at
+                           do (write-string "[redacted]" stream)
+                              (setf start (+ at (length secret))))))))))
+
+(defparameter +public-headers+
+  '("host" "accept" "accept-language" "accept-encoding" "content-type" "user-agent" "origin" "referer")
+  "Headers whose values carry no credential. Every other header's value is
+treated as a secret.")
+
+(defun public-header-p (name value)
+  "Whether a header NAME: VALUE may be shown as it is: a header of
++PUBLIC-HEADERS+, or a value that is the word FUZZ alone."
+  (or (member (string-downcase (nlk:trimmed name)) +public-headers+ :test #'string=)
+      (string= "FUZZ" (nlk:trimmed value))))
+
+(defun shown-argv (argv)
+  "ARGV as an answer shows it: every -H=Name: value has its value replaced by
+[redacted], whatever its length, unless PUBLIC-HEADER-P says it carries no
+secret."
+  (mapcar (lambda (word)
+            (let ((colon (and (uiop:string-prefix-p "-H=" word) (position #\: word))))
+              (if (and colon (not (public-header-p (subseq word 3 colon) (subseq word (1+ colon)))))
+                  (format nil "~a: [redacted]" (subseq word 0 colon))
+                  word)))
+          argv))
 
 (defun status-line (status)
   "How one run ended, in a line."
@@ -135,7 +161,7 @@ one of SECRETS is redacted from all of it."
     (scrub
      (with-output-to-string (stream)
        (when note (format stream "~a~%" note))
-       (format stream "$ ~{~a~^ ~}~%~a~%" argv (status-line status))
+       (format stream "$ ~{~a~^ ~}~%~a~%" (shown-argv argv) (status-line status))
        (let ((body (if (and report (plusp (length (nlk:trimmed out))))
                        (funcall report out)
                        out)))
@@ -178,6 +204,7 @@ key or a JSON null."
   "The JSON array at KEYS as a list, empty when there is none."
   (let ((found (apply #'field object keys)))
     (if (and (vectorp found) (not (stringp found))) (coerce found 'list) '())))
+
 (defun version-line (out err status)
   "The version a -version run reported, as one line, without the config and
 cache folders the same run prints beside it."

@@ -15,7 +15,7 @@
     "api_key_env": "ZAP_API_KEY",
 
     // What a spider or active scan may reach: hosts, *.domains (subdomains,
-    // not the apex), addresses and IPv4 blocks. Only what you are authorized
+    // not the apex), addresses and address blocks. Only what you are authorized
     // to test. Empty refuses every spider and scan.
     "scope": ["app.example.com", "*.staging.example.com"],
 

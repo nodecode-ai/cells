@@ -82,9 +82,13 @@ each one must be among them, compared without case, and is answered lower."
             items)))
 
 (defun option (flag value)
-  "FLAG=VALUE as one argument when VALUE is a non-empty string, else nothing."
+  "FLAG=VALUE as one argument when VALUE is a non-empty string, else nothing;
+a value that opens with a dash is refused, as a flag passed in its place."
   (unless (blank-p value)
-    (list (format nil "~a=~a" flag (nlk:trimmed value)))))
+    (let ((value (nlk:trimmed value)))
+      (when (char= #\- (char value 0))
+        (fail "~a takes a value that does not open with a dash, got ~s" flag value))
+      (list (format nil "~a=~a" flag value)))))
 
 (defun switch (flag value)
   "FLAG when VALUE is true, else nothing."

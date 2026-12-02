@@ -66,7 +66,7 @@ names first, a literal api_key second, NIL when neither holds one."
     ("api_key" :secret
      :doc "a key written here instead of named in api_key_env; the environment variable wins")
     ("scope" :list :default '()
-     :doc "the hosts (app.example.com), *.domains, addresses and IPv4 blocks a spider or active scan may reach; only what you are authorized to test")
+     :doc "the hosts (app.example.com), *.domains, addresses and address blocks (192.0.2.0/24, 2001:db8::/32) a spider or active scan may reach; only what you are authorized to test")
     ("timeout" :integer :default 60 :min 1
      :doc "how long one API call may take, in seconds")
     ("max_alerts" :integer :default 100 :min 1

@@ -25,7 +25,8 @@ section's scope, which the operator sets to what they are authorized to test; a 
 it is refused and you cannot widen it. Ask the operator before the first run of a session, and
 say which URL and wordlist you are about to use.
 The section's rate, threads and max_time are ceilings a call may only lower. A header's value
-(a token, a cookie) is redacted from every answer.
+(a token, a cookie) is redacted from every answer. FUZZ never stands in the URL's host:
+put it in a Host header for virtual hosts. Redirects are not followed.
 An answer counts the kept responses, then lists each: status, size, words, lines, the word
 that produced it, the URL, and a redirect's target.
 How to work: run a small list first and read the sizes; filter the not-found page by its size
@@ -46,7 +47,7 @@ operator has (SecLists is common), given by absolute path."
     ("command" :list :default '("ffuf")
      :doc "the argv prefix that runs ffuf: [\"ffuf\"] for an install on PATH, or the binary's absolute path")
     ("scope" :list :default '()
-     :doc "the hosts (app.example.com), *.domains, addresses and IPv4 blocks (192.0.2.0/24) a run may reach; only what you are authorized to test")
+     :doc "the hosts (app.example.com), *.domains, addresses and address blocks (192.0.2.0/24, 2001:db8::/32) a run may reach; only what you are authorized to test")
     ("timeout_seconds" :integer :default 900 :min 1
      :doc "one ffuf run's hard ceiling; its whole process tree is killed past it")
     ("max_time" :integer :default 600 :min 1

@@ -58,7 +58,7 @@ Enumeration is passive, but what it finds is a target list. The manual (`(help :
 .github/test-cell.sh tools/nodecode-subfinder
 ```
 
-Eleven tests, offline: every run goes through one stubbed seam, so the argv and the merged host list are asserted with no CLI and no network.
+Twelve tests, offline: every run goes through one stubbed seam, so the argv and the merged host list are asserted with no CLI and no network.
 
 ## License
 

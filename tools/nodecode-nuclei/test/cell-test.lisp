@@ -47,7 +47,7 @@ run answered by a stub that records the argv."
   "NAME called the way the model calls it, as the text the model reads back."
   (nle::message-content (execute-wire-call "nuclei-call" name arguments)))
 
-(defparameter +nuclei-contained+ '("-jsonl" "-silent" "-nc" "-duc" "-or" "-ot" "-ni")
+(defparameter +nuclei-contained+ '("-jsonl" "-silent" "-nc" "-duc" "-or" "-ot" "-ept=code,file,headless,javascript" "-ni")
   "The flags every run carries.")
 
 ;;; --- the scope ---------------------------------------------------------------
@@ -63,10 +63,11 @@ run answered by a stub that records the argv."
   (with-nuclei-cli ()
     (flet ((refused (target)
              (let ((answer (nuclei-call "nuclei_scan" (format nil "{\"targets\": [~s]}" target))))
-               (and (search "outside" answer) t))))
+               (and (or (search "outside" answer) (search "not a plain" answer)) t))))
       (is (not (refused "https://app.example.com/login")) "a scoped host, as a URL")
       (is (not (refused "app.example.com:8443")) "or host:port")
-      (is (not (refused "https://user:pw@APP.example.com.")) "case, a trailing dot and userinfo do not hide the host")
+      (is (not (refused "https://APP.example.com.")) "case and a trailing dot do not hide the host")
+      (is (refused "https://user:pw@app.example.com") "userinfo is refused, so the host checked is the host reached")
       (is (not (refused "https://api.staging.example.com")) "a wildcard covers a subdomain")
       (is (refused "https://staging.example.com") "but not the apex it is under")
       (is (refused "https://evilstaging.example.com") "nor a name that only ends the same way")
@@ -99,7 +100,7 @@ run answered by a stub that records the argv."
     (is (equal (append '("nuclei" "-u=https://app.example.com" "-u=api.staging.example.com") +nuclei-contained+
                        '("-lna" "-t=http/cves/2024/" "-tags=cve,panel" "-etags=dos,intrusive,wordpress"
                          "-id=git-config" "-eid=tech-detect" "-s=high,critical" "-es=info" "-pt=http"
-                         "-fr" "-rl=10" "-c=2" "-timeout=5" "-retries=0"))
+                         "-fhr" "-rl=10" "-c=2" "-timeout=5" "-retries=0"))
                (first *nuclei-calls*)) "every filter rides its flag as one argument, and the section's exclusions stay")
     (nuclei-call "nuclei_scan" "{\"targets\": [\"http://10.1.2.3\"]}")
     (is (not (member "-lna" (first *nuclei-calls*) :test #'equal)) "a private target the operator scoped is reached")))
@@ -121,7 +122,9 @@ run answered by a stub that records the argv."
 
 (deftest nuclei-cell-header-values-never-reach-the-answer ()
   (with-nuclei-cli (:err "could not connect with Authorization: Bearer tok-visible-7781")
-    (let ((answer (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com\"], \"headers\": [\"Authorization: Bearer tok-visible-7781\", \"Cookie: sid=abc123def\"]}")))
+    (let ((answer (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com\"], \"headers\": [\"Authorization: Bearer tok-visible-7781\", \"Cookie: sid=abc123def\", \"X-Token: q7z\", \"Host: app.example.com\"]}")))
+      (is (null (search "q7z" answer)) "a value too short to scrub is still masked where the command is shown")
+      (is (search "-H=Host: app.example.com" answer) "while a Host value is shown and never scrubbed out of the answer")
       (is (member "-H=Authorization: Bearer tok-visible-7781" (first *nuclei-calls*) :test #'equal) "Nuclei gets the header")
       (is (null (search "tok-visible-7781" answer)) "the answer never carries its value, in the command or in stderr")
       (is (null (search "abc123def" answer)) "nor a cookie's")
@@ -159,7 +162,7 @@ credential hunt; one log line between them.")
   (with-nuclei-cli (:out (format nil "http/cves/2021/CVE-2021-41773.yaml~%http/cves/2021/CVE-2021-42013.yaml~%"))
     (is (search "needs a filter" (nuclei-call "nuclei_templates" "{}")) "the whole tree is not listed")
     (let ((answer (nuclei-call "nuclei_templates" "{\"tags\": [\"apache\"], \"severity\": [\"critical\"]}")))
-      (is (equal '("nuclei" "-tl" "-silent" "-nc" "-duc" "-tags=apache" "-s=critical") (first *nuclei-calls*)) "nuclei -tl under the filters, no target")
+      (is (equal '("nuclei" "-tl" "-silent" "-nc" "-duc" "-ept=code,file,headless,javascript" "-tags=apache" "-s=critical") (first *nuclei-calls*)) "nuclei -tl under the filters, no target, no local-code types")
       (is (search "2 templates" answer) "counted")
       (is (search "CVE-2021-42013.yaml" answer) "and listed"))))
 
@@ -187,3 +190,42 @@ credential hunt; one log line between them.")
       (is (search "scope" text) "the scope rule")
       (is (search "authorized" text) "and whose targets")
       (is (search "never paste a found secret" text) "and the secret rule"))))
+
+;;; --- review hardening ---------------------------------------------------------
+
+(deftest nuclei-cell-a-target-is-one-host-never-a-network ()
+  (with-nuclei-cli ()
+    (is (search "comma" (nuclei-call "nuclei_scan" "{\"targets\": [\"api.staging.example.com,10.9.9.9\"]}")) "a comma cannot smuggle a second target past the scope")
+    (is (search "whole network" (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com/24\"]}")) "nor host/NN a network")
+    (is (search "autonomous system" (nuclei-call "nuclei_scan" "{\"targets\": [\"AS13335\"]}")) "nor an AS number its networks")
+    (is (search "http:// or https://" (nuclei-call "nuclei_scan" "{\"targets\": [\"ftp://app.example.com\"]}")) "a target URL is http or https")
+    (is (search "may not mix" (nuclei-call "nuclei_scan" "{\"targets\": [\"http://10.1.2.3\", \"app.example.com\"]}")) "a private target never rides with a public one, so -lna stays on")
+    (is (search "comma" (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com\"], \"templates\": [\"http/a.yaml,http/b.yaml\"]}")) "a template path holds no comma")
+    (is (search "line break" (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com\"], \"headers\": [\"X-A: 1\\r\\nX-B: 2\"]}")) "a header is one line")
+    (is (null *nuclei-calls*) "and Nuclei never ran")
+    (nuclei-call "nuclei_scan" "{\"targets\": [\"https://app.example.com\"], \"follow_redirects\": true}")
+    (is (member "-fhr" (first *nuclei-calls*) :test #'equal) "redirects are followed on the same host")
+    (is (not (member "-fr" (first *nuclei-calls*) :test #'equal)) "and never to another")))
+
+(deftest nuclei-cell-the-scope-reads-a-host-the-way-a-client-does ()
+  (is (null (nodecode-nuclei::url-host "https://app.example.com\\@evil.test/")) "a backslash is refused")
+  (is (null (nodecode-nuclei::url-host "https://user:pw@app.example.com/")) "and so is userinfo")
+  (is (equal "app.example.com" (nodecode-nuclei::url-host "app.example.com/x://y")) "a :// later in the path is no scheme")
+  (is (equal "app.example.com" (nodecode-nuclei::url-host "https://app.example.com/a b")) "a space in the path is left to the tool")
+  (is (null (nodecode-nuclei::url-host "https://app example.com/")) "but not in the host")
+  (is (null (nodecode-nuclei::url-host "https://app.example.com:99999/")) "a port past 65535 is refused")
+  (is (not (nodecode-nuclei::entry-matches-p "10.0.0.0/0" "8.8.8.8")) "a /0 block matches nothing")
+  (is (not (nodecode-nuclei::entry-matches-p "10.0.0.0/8junk" "10.1.1.1")) "nor a block with junk after its mask")
+  (is (nodecode-nuclei::entry-matches-p "2001:db8::/32" "2001:db8:0:0:0:0:0:7") "an IPv6 block matches an address in any spelling")
+  (dolist (host '("0:0:0:0:0:0:0:1" "::ffff:127.0.0.1" "::ffff:7f00:1" "64:ff9b::a00:1" "fe80::1%eth0" "ff02::1" "::"))
+    (is (nodecode-nuclei::internal-p host) (format nil "~a is internal" host))))
+
+(deftest nuclei-cell-tags-written-as-one-string-still-quiet-a-credential-hunt ()
+  (with-nuclei-cli (:out (format nil "~a~%" (substitute #\" #\' "{'template-id':'dotenv','info':{'name':'Env File','severity':'high','tags':'exposure,token'},'host':'app.example.com','matched-at':'https://app.example.com/.env','extracted-results':['EXTRACT-MARKER-3']}")))
+    (let ((answer (nuclei-call "nuclei_scan" "{\"targets\": [\"app.example.com\"]}")))
+      (is (search "dotenv" answer) "the finding is read")
+      (is (null (search "EXTRACT-MARKER-3" answer)) "and what it extracted stays out"))))
+
+(deftest nuclei-cell-scrub-ends-when-a-secret-is-inside-the-mark ()
+  (is (equal "x [redacted] y" (nodecode-nuclei::scrub "x redacted y" '("redacted"))) "a secret that is the mark itself is replaced once")
+  (is (equal "x r[redacted]ted" (nodecode-nuclei::scrub "x redacted" '("edac"))) "and one inside it does not loop"))

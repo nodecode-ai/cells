@@ -29,10 +29,12 @@ An answer counts the findings by severity, then lists each, worst first: severit
 and name, where it matched, the matcher, and the values it extracted. A template that hunts
 credentials (tags such as token, secret, exposure) has its extracted values counted, never
 shown: never paste a found secret into the conversation; tell the operator to rotate it.
-Every run is contained: no request or response bodies in the output, no out-of-band
-interaction server unless the section allows it, no update check, and no connections into
-a local or private network unless a scoped target is one. Templates are local: a template URL
-is refused. The section's rate_limit and concurrency are ceilings a call may only lower;
+Every run is contained: no request or response bodies in the output, no code, file,
+headless or javascript templates, no out-of-band interaction server unless the section
+allows it, no update check, redirects only on the same host, and no connections into a
+local or private network unless the scan's targets are scoped ones (never mixed with public
+targets). A target is one host: an http(s) URL, host or host:port, never a comma list, a
+host/NN network or an AS number. Templates are local: a template URL is refused. The section's rate_limit and concurrency are ceilings a call may only lower;
 exclude_tags (dos and intrusive by default) are always left out.
 How to work: start narrow (template_ids for a CVE, or tags like tech or panel with severity),
 read the findings, confirm one by hand before reporting it, then widen if asked.
@@ -56,7 +58,7 @@ The operator reads Nuclei's version with /nuclei and updates the templates with 
     ("command" :list :default '("nuclei")
      :doc "the argv prefix that runs Nuclei: [\"nuclei\"] for an install on PATH, or the binary's absolute path")
     ("scope" :list :default '()
-     :doc "the hosts (app.example.com), *.domains, addresses and IPv4 blocks (192.0.2.0/24) scans may reach; only what you are authorized to test")
+     :doc "the hosts (app.example.com), *.domains, addresses and address blocks (192.0.2.0/24, 2001:db8::/32) scans may reach; only what you are authorized to test")
     ("timeout_seconds" :integer :default 1800 :min 1
      :doc "one Nuclei run's ceiling; its whole process tree is killed past it")
     ("max_output_chars" :integer :default 20000 :min 500
