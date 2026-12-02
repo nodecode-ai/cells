@@ -26,6 +26,6 @@ The cell counts the requests Nodecode sends to the hosts you name and makes the 
 
 A 429 parks the rest of the window: the server has just said its counter is spent, so nothing goes out until the next minute.
 
-`/lightning-ai-rate-limit` reports this window's state: how many of the limit are used, the seconds to the next, and how many calls were gated, waited or parked. `/lightning-ai reset` clears the counts, `/lightning-ai help` says the rest.
+`/lightning-ai-rate-limit` reports this window's state: how many of the limit are used, the seconds to the next, and how many calls were gated, waited or parked. `/lightning-ai-rate-limit reset` clears the counts, `/lightning-ai-rate-limit help` says the rest.
 
 Everything stays in memory — counts and seconds, never a prompt or an answer. No network call of its own, no file, no process.
