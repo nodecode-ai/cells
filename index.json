@@ -4799,6 +4799,18 @@
       "category": "web"
     },
     {
+      "name": "nodecode-ffuf",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "path": "tools/nodecode-ffuf",
+      "description": "Web content discovery and fuzzing with ffuf, inside an operator-set scope, as a tool the model calls",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
+    },
+    {
       "name": "nodecode-field-notes",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "0caf25cdb1f545c15058a55112eff08e0d06b148",
@@ -9513,6 +9525,18 @@
       "category": "security"
     },
     {
+      "name": "nodecode-nuclei",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "path": "tools/nodecode-nuclei",
+      "description": "Template-based vulnerability scans with ProjectDiscovery's Nuclei, inside an operator-set scope, as tools the model calls",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
+    },
+    {
       "name": "nodecode-nvidia-app",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "0caf25cdb1f545c15058a55112eff08e0d06b148",
@@ -12819,6 +12843,18 @@
       "category": "models"
     },
     {
+      "name": "nodecode-subfinder",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "path": "tools/nodecode-subfinder",
+      "description": "Passive subdomain discovery with ProjectDiscovery's subfinder, as tools the model calls",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
+    },
+    {
       "name": "nodecode-super-artifacts",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "90c9a6a23b82811d30f97e4da4ac7d0858f8a9b0",
@@ -13473,6 +13509,18 @@
         "license": "MIT"
       },
       "category": "automation"
+    },
+    {
+      "name": "nodecode-trivy",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "path": "tools/nodecode-trivy",
+      "description": "Trivy scans of filesystems, container images, repositories, IaC and SBOMs, as tools the model calls",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
     },
     {
       "name": "nodecode-trove",
@@ -14538,6 +14586,18 @@
         "license": "MIT"
       },
       "category": "channels"
+    },
+    {
+      "name": "nodecode-zap",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "path": "tools/nodecode-zap",
+      "description": "OWASP ZAP spidering, active scans, alerts and reports through its REST API, inside an operator-set scope",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "security"
     },
     {
       "name": "nodecode-zatca",
