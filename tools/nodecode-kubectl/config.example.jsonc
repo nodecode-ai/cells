@@ -1,0 +1,33 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The cluster's credentials stay in the kubeconfig.
+{
+  "kubectl": {
+    "enabled": true,
+
+    // The argv prefix that runs kubectl: on PATH, or its absolute path.
+    "command": ["kubectl"],
+
+    // An absolute path of the kubeconfig to use; empty leaves kubectl's
+    // own choice (KUBECONFIG, then ~/.kube/config). A read-only identity
+    // (a ServiceAccount bound to the view ClusterRole) is the safest.
+    "kubeconfig": "",
+
+    // The contexts runs may use, the first by default. Empty: the
+    // kubeconfig's current context only, and a call may not name one.
+    "contexts": [],
+
+    // The namespaces runs may read, the first by default; all_namespaces
+    // is then refused. Empty: any namespace.
+    "namespaces": [],
+
+    // Seconds one API request may take, and one kubectl run's ceiling.
+    "request_timeout": 30,
+    "timeout_seconds": 60,
+
+    // How much one answer carries, and the most log lines kubectl_logs
+    // reads (its default tail).
+    "max_output_chars": 20000,
+    "max_log_lines": 500
+  }
+}

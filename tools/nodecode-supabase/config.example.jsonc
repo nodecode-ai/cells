@@ -1,0 +1,40 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The keys belong in the environment, not in this file.
+{
+  "supabase": {
+    "enabled": true,
+
+    // Where the Management API answers. https://, or http:// on this machine.
+    "base_url": "https://api.supabase.com",
+
+    // The environment variable holding a personal access token from
+    // https://supabase.com/dashboard/account/tokens. "access_token" may hold
+    // it instead.
+    "access_token_env": "SUPABASE_ACCESS_TOKEN",
+
+    // The default project: twenty lowercase letters, the id in
+    // https://supabase.com/dashboard/project/<ref>. supabase_select always
+    // reads this one.
+    "project_ref": "",
+
+    // Where the project's Data API answers; https://<project_ref>.supabase.co
+    // when empty. https://, or http:// on this machine (a local stack).
+    "project_url": "",
+
+    // The environment variable holding the project's API key for
+    // supabase_select. A publishable (or legacy anon) key keeps row level
+    // security on. "api_key" may hold it instead.
+    "api_key_env": "SUPABASE_KEY",
+
+    // Let supabase_query run a statement that changes anything when the call
+    // passes write: true. Off, every statement runs read-only.
+    "allow_writes": false,
+
+    // One API call's ceiling, in seconds; the most rows (or log entries, or
+    // migrations) one answer carries; how many characters one answer carries.
+    "timeout": 60,
+    "max_rows": 100,
+    "max_chars": 30000
+  }
+}
