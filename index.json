@@ -813,55 +813,6 @@
       "category": "security"
     },
     {
-      "name": "nodecode-antigravity-agy",
-      "git": "https://github.com/nodecode-ai/cells",
-      "commit": "6792ca67ba379586266bf49fe202e8c3f2f7187f",
-      "path": "providers/nodecode-antigravity-agy",
-      "description": "Antigravity (agy CLI): your Google Antigravity subscription as a Nodecode provider, answered by agy",
-      "license": "MIT",
-      "depends_on": [
-        "nodecode"
-      ],
-      "credits": {
-        "author": "Realtyxxx",
-        "repo": "Realtyxxx/hermes-plugin-antigravity-agy",
-        "commit": "f85003d3ce0de3844e2d5c23174d630ff3586e5d",
-        "license": "MIT"
-      },
-      "serves": [
-        {
-          "name": "Antigravity (agy CLI)",
-          "provider": "antigravity-agy"
-        }
-      ],
-      "category": "models"
-    },
-    {
-      "name": "nodecode-antigravity-cli",
-      "git": "https://github.com/nodecode-ai/cells",
-      "commit": "0caf25cdb1f545c15058a55112eff08e0d06b148",
-      "path": "providers/nodecode-antigravity-cli",
-      "description": "Antigravity CLI: Gemini and Claude models through the agy CLI on an Antigravity subscription",
-      "license": "MIT",
-      "depends_on": [
-        "nodecode"
-      ],
-      "credits": {
-        "author": "soyelmismo",
-        "repo": "soyelmismo/hermes-antigravity-subscription",
-        "commit": "0d5a3160f69f0c3302e3f49d9d2820093a544116",
-        "license": "MIT"
-      },
-      "serves": [
-        {
-          "name": "Antigravity CLI",
-          "provider": "antigravity-cli",
-          "sign_in": "cli"
-        }
-      ],
-      "category": "models"
-    },
-    {
       "name": "nodecode-anyapi",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "4add9c66846eee9a125feaf93374eef65c6418b4",
@@ -5965,25 +5916,6 @@
         "license": "MIT"
       },
       "category": "apps"
-    },
-    {
-      "name": "nodecode-google-antigravity",
-      "git": "https://github.com/nodecode-ai/cells",
-      "commit": "211fc1c1da184157337f78e0b1e9a95a7c48f5f3",
-      "path": "providers/nodecode-google-antigravity",
-      "description": "Antigravity: a Google sign-in, and Antigravity's Cloud Code Assist wire as a lane of its own",
-      "license": "MIT",
-      "depends_on": [
-        "nodecode"
-      ],
-      "serves": [
-        {
-          "provider": "google-antigravity",
-          "name": "Google Antigravity",
-          "sign_in": "/google-antigravity login"
-        }
-      ],
-      "category": "models"
     },
     {
       "name": "nodecode-google-gemini-cli",

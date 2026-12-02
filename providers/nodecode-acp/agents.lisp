@@ -2,10 +2,11 @@
 ;;;;
 ;;;; SPDX-License-Identifier: MIT
 ;;;;
-;;;; An agent is a command that speaks ACP on stdio. Three come named --
+;;;; An agent is a command that speaks ACP on stdio. Four come named --
 ;;;; Claude Code and Codex through their ACP adapters (npx fetches each on
-;;;; first use), Gemini CLI through its own flag -- and the section's `agents'
-;;;; object adds any other, or changes a preset, by name. A Nodecode session on
+;;;; first use), Gemini CLI through its own flag, Google Antigravity through
+;;;; its own CLI's `agy acp' -- and the section's `agents' object adds any
+;;;; other, or changes a preset, by name. A Nodecode session on
 ;;;; acp/<agent> keeps one agent process, started in the session's folder at
 ;;;; its first turn and kept for the next; the agent's own session id is kept
 ;;;; in the home, so after a restart the next turn loads that session again
@@ -13,21 +14,28 @@
 
 (in-package #:nodecode-acp)
 
-(defstruct (agent (:constructor make-agent (name title command args &key environment mode)))
+(defstruct (agent (:constructor make-agent (name title command args &key environment mode system-prompt-append)))
   "One agent /models lists as acp/NAME."
   (name "" :type string)
   (title "" :type string)
   (command "" :type string)
   (args '() :type list)
   (environment '() :type list)
-  (mode nil))
+  (mode nil)
+  ;; Text the agent adds to its own system prompt, sent with session/new as
+  ;; _meta.antigravity.systemPrompt.append (Antigravity reads it; an agent
+  ;; that does not know the key ignores it, as ACP asks of _meta). NIL or
+  ;; empty: no _meta goes.
+  (system-prompt-append nil :type (or null string)))
 
 (defparameter +presets+
   (list (make-agent "claude-code" "Claude Code" "npx" '("-y" "@agentclientprotocol/claude-agent-acp"))
         (make-agent "codex" "Codex" "npx" '("-y" "@agentclientprotocol/codex-acp"))
-        (make-agent "gemini" "Gemini CLI" "gemini" '("--experimental-acp")))
+        (make-agent "gemini" "Gemini CLI" "gemini" '("--experimental-acp"))
+        (make-agent "antigravity" "Google Antigravity" "agy" '("acp" "--disable-telemetry")))
   "The agents offered with no config: each is the agent's own ACP entry,
-run with the login its CLI already has.")
+run with the login its CLI already has. Antigravity runs with its telemetry
+off; it reads the session folder's AGENTS.md and GEMINI.md itself.")
 
 (defun refuse (control &rest arguments)
   "Refuse the section: a config refusal saying CONTROL with ARGUMENTS."
@@ -41,8 +49,9 @@ run with the login its CLI already has.")
 
 (defun configured-agents (table)
   "The presets with the section's `agents' object TABLE laid over them:
-each member names an agent, its object the command, args, env, title and
-mode, or `\"enabled\": false' to take a preset off."
+each member names an agent, its object the command, args, env, title,
+mode and system_prompt_append, or `\"enabled\": false' to take a preset off.
+What a member does not name it keeps from the preset it changes."
   (let ((agents (mapcar #'copy-agent +presets+)))
     (when (hash-table-p table)
       (maphash
@@ -55,7 +64,8 @@ mode, or `\"enabled\": false' to take a preset off."
                 (command (gethash "command" spec))
                 (title (gethash "title" spec))
                 (mode (gethash "mode" spec))
-                (env (gethash "env" spec)))
+                (env (gethash "env" spec))
+                (prompt-append (gethash "system_prompt_append" spec)))
            (setf agents (remove name agents :key #'agent-name :test #'string=))
            (unless (multiple-value-bind (enabled present) (gethash "enabled" spec)
                      (and present (null enabled)))
@@ -63,6 +73,8 @@ mode, or `\"enabled\": false' to take a preset off."
                (refuse "acp: agents.~a needs a command" name))
              (when (and env (not (hash-table-p env)))
                (refuse "acp: agents.~a.env must be an object of strings" name))
+             (unless (or (null prompt-append) (eq prompt-append :null) (stringp prompt-append))
+               (refuse "acp: agents.~a.system_prompt_append must be a string" name))
              (push (make-agent name
                                (if (stringp title) title (if old (agent-title old) name))
                                (if (stringp command) command (agent-command old))
@@ -77,7 +89,10 @@ mode, or `\"enabled\": false' to take a preset off."
                                                            (push (format nil "~a=~a" key value) pairs))
                                                          env))
                                               (sort pairs #'string<))
-                               :mode (if (stringp mode) mode (and old (agent-mode old))))
+                               :mode (if (stringp mode) mode (and old (agent-mode old)))
+                               :system-prompt-append (if (stringp prompt-append)
+                                                         prompt-append
+                                                         (and old (agent-system-prompt-append old))))
                    agents))))
        table))
     (sort agents #'string< :key #'agent-name)))
@@ -153,6 +168,19 @@ AGENT's env laid over it; NIL, the process's own as it is, when it adds none."
                 (agent-title agent) detail)
         detail)))
 
+(defun new-session-params (agent directory)
+  "What session/new asks AGENT for: a session in DIRECTORY with no MCP
+servers, and, when AGENT has a system_prompt_append, Antigravity's
+_meta.antigravity.systemPrompt.append carrying it. No _meta at all without one."
+  (let ((empty (vector))
+        (text (agent-system-prompt-append agent)))
+    (if (plusp (length text))
+        (nle::json-object "cwd" directory "mcpServers" empty
+                          "_meta" (nle::json-object
+                                   "antigravity" (nle::json-object
+                                                  "systemPrompt" (nle::json-object "append" text))))
+        (nle::json-object "cwd" directory "mcpServers" empty))))
+
 (defun start-session (conn agent session-id directory)
   "The agent session SESSION-ID runs in CONN: the kept one loaded again where
 the agent offers session/load, else a new one in DIRECTORY."
@@ -169,7 +197,7 @@ the agent offers session/load, else a new one in DIRECTORY."
             (acp-error () nil))))
         (let* ((result (handler-case
                            (call conn "session/new"
-                                 (nle::json-object "cwd" directory "mcpServers" empty)
+                                 (new-session-params agent directory)
                                  :seconds (setting :start-seconds))
                          (acp-error (condition)
                            (error 'acp-error :detail (refusal-words agent condition)))))

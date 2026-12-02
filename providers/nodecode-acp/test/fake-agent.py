@@ -12,6 +12,8 @@ What it does is read off the prompt's first word:
                     file, so session/load after a restart continues it)
   crash             exits mid-turn
   look              says how many images the prompt carried
+  meta              says the _meta its session/new carried, as JSON, or
+                    "No _meta." when that request had none
   anything else     says it back
 """
 import json, os, subprocess, sys, threading, time, uuid
@@ -21,6 +23,7 @@ out_lock = threading.Lock()
 pending = {}
 next_id = [100]
 sessions = {}
+metas = {}
 cancelled = set()
 
 
@@ -154,6 +157,8 @@ def prompt(rid, params):
         os._exit(3)
     elif head == "look":
         say(sid, "I see %d image(s)." % images)
+    elif head == "meta":
+        say(sid, json.dumps(metas[sid]) if sid in metas else "No _meta.")
     else:
         say(sid, "You said: " + text)
     update(sid, {"sessionUpdate": "usage_update", "used": 1200, "size": 200000,
@@ -183,6 +188,8 @@ def main():
         elif method == "session/new":
             sid = "fake-" + uuid.uuid4().hex[:10]
             sessions[sid] = params.get("cwd")
+            if "_meta" in params:
+                metas[sid] = params["_meta"]
             send({"jsonrpc": "2.0", "id": rid, "result": {"sessionId": sid}})
         elif method == "session/load":
             sid = params.get("sessionId")
