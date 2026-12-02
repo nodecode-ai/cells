@@ -7310,7 +7310,7 @@
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "fce59eea38843f4c7d9e90ec1ad57a53b38823a5",
       "path": "tools/nodecode-jp-corporate",
-      "description": "Japanese corporate lookup in gBizINFO: find a corporation by name or \u6cd5\u4eba\u756a\u53f7, and read its registry, subsidy, contract, award, certification, finance, patent and workplace record",
+      "description": "Japanese corporate lookup in gBizINFO: find a corporation by name or 法人番号, and read its registry, subsidy, contract, award, certification, finance, patent and workplace record",
       "license": "MIT",
       "depends_on": [
         "nodecode"
