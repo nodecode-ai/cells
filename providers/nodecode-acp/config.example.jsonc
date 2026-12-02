@@ -1,6 +1,7 @@
 // The section ~/.nodecode/config.jsonc may carry for this cell --
 // documentation, not config. Every member is optional: with no section the
-// presets (claude-code, codex, gemini) are offered as acp/<name>.
+// presets (claude-code, codex, gemini, antigravity) are offered as
+// acp/<name>.
 {
   "acp": {
     "agents": {
@@ -12,6 +13,19 @@
       // its question cards say ("OpenCode wants to edit x"); env is added to
       // the environment it starts in.
       "opencode": { "command": "opencode", "args": ["acp"], "title": "OpenCode", "env": {} },
+
+      // Google Antigravity, run as `agy acp --disable-telemetry` on the login
+      // agy already has (sign in with `agy`, or `agy acp --login`). agy reads
+      // the session folder's AGENTS.md and GEMINI.md itself.
+      // system_prompt_append (a string) is added to its system prompt: it
+      // goes with session/new as _meta.antigravity.systemPrompt.append, and
+      // no _meta goes when it is unset or empty. A changed args replaces the
+      // preset's, so keep "acp" and "--disable-telemetry"; --agent picks one
+      // of the agents set up in Antigravity.
+      "antigravity": {
+        "args": ["acp", "--disable-telemetry", "--agent", "reviewer"],
+        "system_prompt_append": "Answer in British English."
+      },
 
       // A preset taken off.
       "gemini": { "enabled": false }
