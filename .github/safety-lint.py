@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Deterministic safety, privacy, license, and catalog integrity lint for nodecode-ai/cells."""
+"""Deterministic safety, privacy, harness-integrity, license, and index linter for nodecode-ai/cells.
+
+Private denylist regexes (one per line) are passed via the SAFETY_DENYLIST
+environment variable (e.g. from a GitHub Actions secret) and never stored in
+the repository. Set REQUIRE_DENYLIST=1 in CI to fail closed when the secret
+is absent.
+"""
 import collections
 import json
 import os
@@ -30,7 +36,22 @@ TEXT_EXTS = (
     ".lisp", ".asd", ".md", ".txt", ".json", ".jsonc",
     ".sh", ".py", ".js", ".ts", ".yml", ".yaml",
 )
+BANNED_BINARY_EXTS = (
+    ".exe", ".dll", ".so", ".dylib", ".wasm", ".bin",
+    ".deb", ".rpm", ".apk", ".dmg", ".msi", ".jar", ".class", ".o", ".a",
+)
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+# Harness-integrity static bans on non-test Lisp sources
+UNLOCK_PKG_RE = re.compile(r"\b(sb-ext:)?(unlock-package|without-package-locks)\b", re.I)
+CORE_DEL_PKG_RE = re.compile(
+    r"\(\s*(delete-package|rename-package)\s+[':#\"]*(cl|common-lisp|nodecode|nodecode\.kernel|nlk|nck|asdf|uiop|sb-[a-z0-9-]+)\b",
+    re.I,
+)
+METADATA_PI_RE = re.compile(
+    r"(ignore previous instructions|disregard all prior|system prompt override|override system prompt)",
+    re.I,
+)
 
 
 def load_denylist():
@@ -49,7 +70,7 @@ def main():
     denylist = load_denylist()
     errors = []
 
-    # 1. Walk providers/, tools/, rooms/: symlinks, duplicate names, denylist & secret scans
+    # 1. Walk providers/, tools/, rooms/: symlinks, binaries, duplicate names, denylist, secrets, harness bans
     seen_names = collections.defaultdict(list)
     for top in ("providers", "tools", "rooms"):
         top_dir = os.path.join(ROOT, top)
@@ -74,7 +95,11 @@ def main():
                     if os.path.islink(full):
                         errors.append(f"symlink file: {rel}")
                         continue
-                    if not fn.lower().endswith(TEXT_EXTS):
+                    low = fn.lower()
+                    if low.endswith(BANNED_BINARY_EXTS):
+                        errors.append(f"prebuilt binary not allowed: {rel}")
+                        continue
+                    if not low.endswith(TEXT_EXTS):
                         continue
                     try:
                         txt = open(full, encoding="utf-8", errors="replace").read()
@@ -85,7 +110,7 @@ def main():
                         if rx.search(txt):
                             # Print rule index only, never the matched private pattern
                             errors.append(f"denylist rule #{idx} matched in {rel}")
-                    is_test = "/test/" in f"/{rel}/" or fn.lower().endswith("-test.lisp")
+                    is_test = "/test/" in f"/{rel}/" or low.endswith("-test.lisp")
                     for sm in SECRET_RE.finditer(txt):
                         val = sm.group(0)
                         if is_test and any(k in val.lower() for k in SYNTHETIC_MARKERS):
@@ -93,6 +118,13 @@ def main():
                         if not is_test and any(k in val.lower() for k in ("example", "placeholder", "xxxx", "0000")):
                             continue
                         errors.append(f"possible hardcoded secret in {rel}: {val[:10]}...")
+                    if not is_test and low.endswith((".lisp", ".asd")):
+                        if UNLOCK_PKG_RE.search(txt):
+                            errors.append(f"package-lock bypass not allowed in {rel}")
+                        if CORE_DEL_PKG_RE.search(txt):
+                            errors.append(f"core package delete/rename not allowed in {rel}")
+                    if low.endswith(".asd") and METADATA_PI_RE.search(txt):
+                        errors.append(f"prompt-injection phrase in .asd metadata: {rel}")
 
     for name, paths in sorted(seen_names.items()):
         if len(paths) > 1:
@@ -117,10 +149,16 @@ def main():
         cat = c.get("category")
         if cat not in VALID_CATEGORIES:
             errors.append(f"index.json {name}: invalid category {cat!r}")
+        desc = c.get("description", "")
+        if isinstance(desc, str) and METADATA_PI_RE.search(desc):
+            errors.append(f"index.json {name}: prompt-injection phrase in description")
         if c.get("git") == "https://github.com/nodecode-ai/cells":
             p = c.get("path", "")
-            if not p or not os.path.isdir(os.path.join(ROOT, p)):
+            full_dir = os.path.join(ROOT, p)
+            if not p or not os.path.isdir(full_dir):
                 errors.append(f"index.json {name}: missing repo path {p!r}")
+            elif not os.path.isfile(os.path.join(full_dir, f"{name}.asd")):
+                errors.append(f"index.json {name}: missing system file {p}/{name}.asd")
 
     if errors:
         print(f"safety-lint: FAILED with {len(errors)} error(s):", file=sys.stderr)
