@@ -4801,7 +4801,7 @@
     {
       "name": "nodecode-ffuf",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "commit": "245fa9c5fd3fc1b8179b9948c7e2e6c79ef4e232",
       "path": "tools/nodecode-ffuf",
       "description": "Web content discovery and fuzzing with ffuf, inside an operator-set scope, as a tool the model calls",
       "license": "MIT",
@@ -9527,7 +9527,7 @@
     {
       "name": "nodecode-nuclei",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "commit": "245fa9c5fd3fc1b8179b9948c7e2e6c79ef4e232",
       "path": "tools/nodecode-nuclei",
       "description": "Template-based vulnerability scans with ProjectDiscovery's Nuclei, inside an operator-set scope, as tools the model calls",
       "license": "MIT",
@@ -12845,7 +12845,7 @@
     {
       "name": "nodecode-subfinder",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "commit": "245fa9c5fd3fc1b8179b9948c7e2e6c79ef4e232",
       "path": "tools/nodecode-subfinder",
       "description": "Passive subdomain discovery with ProjectDiscovery's subfinder, as tools the model calls",
       "license": "MIT",
@@ -13513,7 +13513,7 @@
     {
       "name": "nodecode-trivy",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "commit": "245fa9c5fd3fc1b8179b9948c7e2e6c79ef4e232",
       "path": "tools/nodecode-trivy",
       "description": "Trivy scans of filesystems, container images, repositories, IaC and SBOMs, as tools the model calls",
       "license": "MIT",
@@ -14590,7 +14590,7 @@
     {
       "name": "nodecode-zap",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "57307d2849ad882f0b3a439e4f0fe19e5b86b8ee",
+      "commit": "245fa9c5fd3fc1b8179b9948c7e2e6c79ef4e232",
       "path": "tools/nodecode-zap",
       "description": "OWASP ZAP spidering, active scans, alerts and reports through its REST API, inside an operator-set scope",
       "license": "MIT",
