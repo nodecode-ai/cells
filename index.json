@@ -7885,7 +7885,14 @@
         "commit": "e4350ca278f8994322fc3b79a55a52e83388b7da",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "models",
+      "serves": [
+        {
+          "provider": "lightningai",
+          "name": "Lightning AI",
+          "sign_in": "key"
+        }
+      ]
     },
     {
       "name": "nodecode-linear-digest",
