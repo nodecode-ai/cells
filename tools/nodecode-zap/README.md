@@ -23,7 +23,7 @@ Then set the scope: the targets you are authorized to test. **An empty scope ref
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `base_url` | `"http://127.0.0.1:8080"` | Where ZAP's API listens: `http://` on a loopback address, or `https://`. |
+| `base_url` | `"http://127.0.0.1:8080"` | Where ZAP's API listens: `http://` on a loopback address, or `https://`. A plain address: userinfo, a backslash, a query or a fragment is refused. |
 | `api_key_env` | `"ZAP_API_KEY"` | The environment variable holding the key. |
 | `api_key` | none | A key written here instead; the environment variable wins. |
 | `scope` | `[]` | What a spider or active scan may reach. Only the operator sets it. |
@@ -32,7 +32,7 @@ Then set the scope: the targets you are authorized to test. **An empty scope ref
 | `max_alert_instances` | `5000` | How many alert instances `zap_alerts` reads before grouping. |
 | `max_urls` | `200` | How many URLs a finished spider's status lists. |
 
-A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IPv6 address, or an IPv4 block. A loopback, private or link-local address, or `localhost`, is reached only through an entry that names it or its block; a wildcard never reaches one.
+A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IPv6 address, or an address block (`192.0.2.0/24`, `2001:db8::/32`). A loopback, private, link-local, multicast or reserved address (IPv4-mapped and NAT64 forms included), or `localhost`, is reached only through an entry that names it or its block; a wildcard never reaches one, and a zoned IPv6 address (`fe80::1%eth0`) is never reached. A target with userinfo (`user@`), a backslash, a control character or a space in its host is refused, so the host checked is the host reached.
 
 ## Use it
 
@@ -44,7 +44,7 @@ A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IP
 | `zap_status` | `spider/view/status`, `ascan/view/status`, `pscan/view/recordsToScan` | Progress and the passive queue; a finished spider lists its URLs. |
 | `zap_stop` | `spider/action/stop`, `ascan/action/stop` | Stop one scan. |
 | `zap_alerts` | `core/view/alerts` | Alerts grouped by kind, worst risk first; `base_url`, `risk` floor. |
-| `zap_report` | `OTHER/core/other/{html,json,xml,md}report` | Write ZAP's full report to an absolute path; `overwrite` to replace one. |
+| `zap_report` | `OTHER/core/other/{html,json,xml,md}report` | Write ZAP's full report to an absolute file path (never a folder); `overwrite` to replace one. |
 
 ```text
 3 alert kinds in 7 instances: Medium 2, Low 1
@@ -69,7 +69,7 @@ A scope entry is a host, `*.domain` (any subdomain, not the apex), an IPv4 or IP
 .github/test-cell.sh tools/nodecode-zap
 ```
 
-Fourteen tests, offline: `nlk:http` is stubbed to answer by URL, so the scope, each tool's API call and parameters, the key's header and its scrubbing, and the alert grouping are asserted with no ZAP and no network.
+Eighteen tests, offline: `nlk:http` is stubbed to answer by URL, so the scope, each tool's API call and parameters, the key's header and its scrubbing, and the alert grouping are asserted with no ZAP and no network.
 
 ## License
 

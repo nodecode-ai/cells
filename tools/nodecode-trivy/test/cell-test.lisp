@@ -231,3 +231,8 @@ clean target.")
         (is (search tool text) tool))
       (is (search "absolute" text) "with the path rule")
       (is (search "never" text) "and the secret rule"))))
+
+(deftest trivy-cell-an-option-value-never-opens-with-a-dash ()
+  (with-trivy-cli ()
+    (is (search "dash" (trivy-call "trivy_repo" "{\"repo\": \"https://github.com/example/app\", \"branch\": \"--config=/tmp/x\"}")) "a branch that opens with a dash is refused")
+    (is (search "dash" (trivy-call "trivy_image" "{\"image\": \"alpine:3.20\", \"platform\": \"-x\"}")) "and so is a platform")))

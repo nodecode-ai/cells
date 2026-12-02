@@ -60,7 +60,7 @@ An answer is the command it ran, how it ended, a summary line, then each target 
 ## What it never does
 
 - Show a secret. A secret finding is its rule, title and line; Trivy's `Match` and `Code` fields, which hold the matched text, are never read.
-- Let the model write a flag. Every value rides its flag as one argument (`--flag=value`), and a target or list value that opens with a dash is refused.
+- Let the model write a flag. Every value rides its flag as one argument (`--flag=value`), and any value that opens with a dash is refused.
 - Read a relative path. Trivy would resolve it against its own working directory; the cell asks for an absolute one.
 - Overwrite a file. `trivy_sbom` refuses an existing `output` unless the call passes `overwrite`.
 
@@ -70,7 +70,7 @@ An answer is the command it ran, how it ended, a summary line, then each target 
 .github/test-cell.sh tools/nodecode-trivy
 ```
 
-Sixteen tests, offline: every Trivy run goes through one stubbed seam, so the command line each tool builds and the report it reads from Trivy's JSON are asserted with no CLI, no database and no network.
+Seventeen tests, offline: every Trivy run goes through one stubbed seam, so the command line each tool builds and the report it reads from Trivy's JSON are asserted with no CLI, no database and no network.
 
 ## License
 

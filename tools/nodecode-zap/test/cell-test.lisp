@@ -196,3 +196,34 @@ are (FRAGMENT FORM), tried in order, FORM answering (values TEXT STATUS)."
       (is (search "scope" text) "the scope rule")
       (is (search "authorized" text) "whose targets")
       (is (search "never shown" text) "and that the key is never shown"))))
+
+;;; --- review hardening ---------------------------------------------------------
+
+(deftest zap-cell-base-url-is-read-strictly ()
+  (with-zap (:start (zap-start "api_key" +zap-key+ "base_url" "HTTP://127.0.0.1:8080/"))
+      (("core/view/version" (values "{\"version\":\"2.16.1\"}" 200)))
+    (is (search "2.16.1" (zap-call "zap_version" "{}")) "an upper-case scheme is read")
+    (is (equal "http://127.0.0.1:8080/JSON/core/view/version/" (first (first *zap-requests*))) "and sent lower-case"))
+  (dolist (url '("https://user@zap.example.net" "https://zap.example.net\\x" "https://zap.example.net/?a=1"))
+    (with-zap (:start (zap-start "api_key" +zap-key+ "base_url" url))
+        (("core/view/version" (values "{\"version\":\"2.16.1\"}" 200)))
+      (is (search "not a plain" (zap-call "zap_version" "{}")) (format nil "~a is refused" url))
+      (is (null *zap-requests*) "before any request"))))
+
+(deftest zap-cell-a-key-inside-the-mark-is-scrubbed-without-looping ()
+  (with-zap (:start (zap-start "api_key" "redacted"))
+      (("core/view/version" (values "{\"code\":\"bad_api_key\",\"message\":\"key redacted rejected\"}" 400)))
+    (let ((answer (zap-call "zap_version" "{}")))
+      (is (search "bad_api_key" answer) "the answer comes back")
+      (is (null (search "key redacted" answer)) "with the key replaced"))))
+
+(deftest zap-cell-an-unreachable-zap-without-a-key-says-so ()
+  (with-stubbed-fdefinition (nlk:http (method url &rest options)
+                              (error "connection refused"))
+    (with-cell-stop ((zap-start))
+      (is (search "No API key is set" (zap-call "zap_version" "{}")) "the missing key is named plainly"))))
+
+(deftest zap-cell-a-report-is-never-written-over-a-folder ()
+  (with-zap () (("OTHER/core/other" (values "<html></html>" 200)))
+    (is (search "is a folder" (zap-call "zap_report" (format nil "{\"output\": ~s}" (namestring (uiop:temporary-directory))))) "a folder is not a report file")
+    (is (null *zap-requests*) "and ZAP was never asked")))

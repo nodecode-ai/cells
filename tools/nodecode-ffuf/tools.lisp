@@ -41,28 +41,49 @@ ranges, comma separated (200,301 or 100-200), or all."
       value)))
 
 (defun headers (items)
-  "ITEMS as \"Name: value\" strings, refused when one has no colon."
+  "ITEMS as \"Name: value\" strings, refused when one has no colon or holds
+a line break."
   (let ((items (strings items "headers")))
     (dolist (item items items)
       (unless (and (position #\: item) (plusp (position #\: item)))
-        (fail "a header is \"Name: value\", got ~s" item)))))
+        (fail "a header is \"Name: value\", got ~s" item))
+      (when (find-if (lambda (c) (member c '(#\Return #\Newline))) item)
+        (fail "a header may not hold a line break")))))
 
-(defun header-values (items)
-  "The values of the headers ITEMS, which every answer redacts; FUZZ alone
-is not a secret."
-  (remove "FUZZ" (mapcar (lambda (item) (nlk:trimmed (subseq item (1+ (position #\: item))))) items)
-          :test #'string=))
+(defun header-secrets (items)
+  "The values of the headers ITEMS that may carry a credential, which every
+answer redacts wherever they appear: all but those PUBLIC-HEADER-P passes, so
+a Host value is not stripped out of every URL in the answer."
+  (loop for item in items
+        for colon = (position #\: item)
+        unless (public-header-p (subseq item 0 colon) (subseq item (1+ colon)))
+          collect (nlk:trimmed (subseq item (1+ colon)))))
+
+(defun fuzz-url-checked (text)
+  "TEXT as the url ffuf gets: http:// or https://, with FUZZ nowhere in its
+host or port, so the host the scope checks is the host every request
+reaches. A virtual-host run keeps the url on a scoped host and puts FUZZ in a
+Host header instead."
+  (let* ((url (value text "url"))
+         (end (scheme-end url)))
+    (unless (and end (member (string-downcase (subseq url 0 (- end 3))) '("http" "https") :test #'string=))
+      (fail "url must be a full http:// or https:// URL, like https://app.example.com/FUZZ"))
+    (let ((authority (subseq url end (or (position-if (lambda (c) (find c "/?#")) url :start end) (length url)))))
+      (when (search "FUZZ" authority)
+        (fail "FUZZ may not stand in the url's host or port (~a): every request must reach the scoped host. To find virtual hosts keep the url on a scoped host and send the header \"Host: FUZZ.example.com\""
+              authority)))
+    url))
 
 (nlk:define-contract fuzz
   (:doc "Fuzz one web target with ffuf inside the operator's scope (the ffuf section's scope): find hidden paths, files, parameters or virtual hosts by putting each word of a wordlist where FUZZ stands in the URL, the body or a header, and keeping the responses the matchers select.")
   ("url" :text :required t
-   :doc "the target URL with FUZZ where each word goes, e.g. https://app.example.com/FUZZ or https://app.example.com/api?FUZZ=1")
+   :doc "the target URL with FUZZ where each word goes in its path or query, e.g. https://app.example.com/FUZZ or https://app.example.com/api?FUZZ=1; never in its host (use a Host: FUZZ.example.com header for virtual hosts)")
   ("wordlist" :string :doc "the absolute path of a wordlist file, one word per line")
   ("words" :array :of :string :doc "a short list of words to try instead of a wordlist file, at most the section's max_inline_words")
   ("extensions" :array :of :string :doc "extensions each word is also tried with, e.g. .php, .bak")
   ("method" :string :slot http-method :options '("GET" "POST" "PUT" "PATCH" "DELETE" "HEAD" "OPTIONS") :doc "the HTTP method; GET unless named")
   ("data" :string :doc "a request body, FUZZ allowed in it")
-  ("headers" :array :of :string :doc "headers to send, each \"Name: value\", FUZZ allowed; values are redacted from the answer")
+  ("headers" :array :of :string :doc "headers to send, each \"Name: value\", FUZZ allowed (Host: FUZZ.example.com finds virtual hosts); values other than Host, Accept, Content-Type, User-Agent, Origin and Referer are redacted from the answer")
   ("match_codes" :string :doc "keep these status codes (ffuf's default: 200-299,301,302,307,401,403,405,500), or all")
   ("match_size" :string :doc "keep responses of these sizes in bytes")
   ("match_words" :string :doc "keep responses with these word counts")
@@ -74,7 +95,6 @@ is not a secret."
   ("filter_lines" :string :doc "drop responses with these line counts")
   ("filter_regex" :string :doc "drop responses whose body matches this regular expression")
   ("auto_calibrate" :boolean :doc "let ffuf learn the not-found response and filter it (-ac)")
-  ("follow_redirects" :boolean :doc "follow redirects")
   ("recursion_depth" :integer :doc "recurse into found directories this many levels (the URL must end in FUZZ)")
   ("rate" :integer :doc "requests per second, at most the section's rate")
   ("threads" :integer :doc "concurrent requests, at most the section's threads")
@@ -113,21 +133,19 @@ line each: status, size, words, lines, the word, the URL and a redirect."
 
 (defun fuzz (call)
   "ffuf_fuzz: one ffuf run, its target inside the scope."
-  (let* ((url (value (fuzz-url call) "url"))
+  (let* ((url (fuzz-url-checked (fuzz-url call)))
          (wordlist (fuzz-wordlist call))
          (words (remove-if #'blank-p (coerce (or (fuzz-words call) '()) 'list)))
          (headers (headers (fuzz-headers call)))
          (data (fuzz-data call)))
-    (unless (or (search "://" url))
-      (fail "url must be a full URL with its scheme, like https://app.example.com/FUZZ"))
-    (in-scope (nlk:one-line (substitute-string url "FUZZ" "fuzz")) :what "url")
+    (in-scope url :what "url")
     (unless (or (search "FUZZ" url) (and data (search "FUZZ" data)) (some (lambda (h) (search "FUZZ" h)) headers))
       (fail "put FUZZ where the words go: in the url, the data or a header"))
     (when (eq (blank-p wordlist) (null words))
       (fail "ffuf_fuzz takes exactly one of wordlist (an absolute file path) or words (a short list)"))
     (when (> (length words) (setting :max-inline-words))
       (fail "words holds ~d; at most ~d inline, give a wordlist file for more" (length words) (setting :max-inline-words)))
-    (when (some (lambda (word) (find #\Newline word)) words)
+    (when (some (lambda (word) (find-if (lambda (c) (member c '(#\Return #\Newline))) word)) words)
       (fail "a word may not hold a line break"))
     (let* ((max-time (ceiling-of (fuzz-max-time call) (setting :max-time) "max_time"))
            (file (if words (inline-wordlist words) (absolute wordlist :what "wordlist"))))
@@ -150,7 +168,6 @@ line each: status, size, words, lines, the word, the URL and a redirect."
                              (option "-fl" (ranges (fuzz-filter-lines call) "filter_lines"))
                              (option "-fr" (fuzz-filter-regex call) "filter_regex")
                              (switch "-ac" (fuzz-auto-calibrate call))
-                             (switch "-r" (fuzz-follow-redirects call))
                              (let ((depth (fuzz-recursion-depth call)))
                                (when depth
                                  (unless (and (integerp depth) (<= 1 depth 5))
@@ -167,15 +184,5 @@ line each: status, size, words, lines, the word, the URL and a redirect."
                                  (number-option "-timeout" timeout)))
                              (number-option "-maxtime" max-time))
                      :report #'results-report
-                     :secrets (header-values headers))
+                     :secrets (header-secrets headers))
         (when words (ignore-errors (delete-file file)))))))
-
-(defun substitute-string (text old new)
-  "TEXT with every OLD replaced by NEW."
-  (with-output-to-string (stream)
-    (loop with start = 0
-          for at = (search old text :start2 start)
-          do (write-string text stream :start start :end (or at (length text)))
-          while at
-          do (write-string new stream)
-             (setf start (+ at (length old))))))

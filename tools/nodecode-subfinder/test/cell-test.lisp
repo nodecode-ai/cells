@@ -124,3 +124,7 @@ in the older single-source shape, one resolved.")
       (is (search "subfinder_enum" text) "the tools are named")
       (is (search "passive" text) "the manual says what the scan touches")
       (is (search "authorized" text) "and whose domains it may run on"))))
+
+(deftest subfinder-cell-scrub-ends-when-a-secret-is-inside-the-mark ()
+  (is (equal "x [redacted] y" (nodecode-subfinder::scrub "x redacted y" '("redacted"))) "a secret that is the mark itself is replaced once")
+  (is (equal "x r[redacted]ted" (nodecode-subfinder::scrub "x redacted" '("edac"))) "and one inside it does not loop"))
