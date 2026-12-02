@@ -1,0 +1,35 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it.
+{
+  "playwright": {
+    "enabled": true,
+
+    // The node binary (18 or later): a name on PATH or an absolute path.
+    "node": "node",
+
+    // The folder Playwright is installed in: a project folder, or npm's global
+    // node_modules. Empty looks in NODE_PATH, the working folder and npm root -g.
+    "module_path": "",
+
+    // The browser every call opens: chromium, firefox or webkit. Only chromium
+    // prints to PDF. Download it with `npx playwright install chromium`.
+    "browser": "chromium",
+
+    // How long one step (opening, waiting, reading) may take, and how many
+    // characters of page text one answer carries.
+    "timeout_seconds": 30,
+    "max_chars": 30000,
+
+    // The browser window, in CSS pixels.
+    "viewport_width": 1280,
+    "viewport_height": 800,
+
+    // The only hosts and *.domains a page may open or move to (redirects and
+    // script navigations included). Empty lets in any http(s) host.
+    "allowed_hosts": [],
+
+    // true lets playwright_eval run the model's JavaScript in pages.
+    "allow_eval": false
+  }
+}
