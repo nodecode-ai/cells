@@ -56,18 +56,23 @@ is what a new cell is copied from.
 | [`nodecode-cron`](tools/nodecode-cron) | **ships** Prompts that run on a schedule. |
 | [`nodecode-cyber-security`](tools/nodecode-cyber-security) | **ships** Cyber security: the latest breaches and the fix for each, re-scanned every 6 hours; checks your server and website and walks you through patching. |
 | [`nodecode-experience`](tools/nodecode-experience) | **ships** Learns from each turn: reflection and recaps. |
+| [`nodecode-ffuf`](tools/nodecode-ffuf) | ffuf web fuzzing for hidden paths, parameters and virtual hosts, only against targets you list as in scope. |
 | [`nodecode-goal`](tools/nodecode-goal) | **ships** Keeps a session taking turns until its goal's check passes. |
 | [`nodecode-guard`](tools/nodecode-guard) | **ships** Refuses risky shell commands before they run. |
 | [`nodecode-lsp`](tools/nodecode-lsp) | Language servers for Nodecode: diagnostics on write, navigation and rename verbs. |
 | [`nodecode-mcp`](tools/nodecode-mcp) | **ships** Tools from MCP servers you list in the config. |
+| [`nodecode-nuclei`](tools/nodecode-nuclei) | Nuclei template scans for CVEs, misconfigurations and exposures, only against targets you list as in scope. |
 | [`nodecode-perplexity`](tools/nodecode-perplexity) | Perplexity web search: sign in with a Pro/Max account, or use a key, and search from eval. |
 | [`nodecode-prs`](tools/nodecode-prs) | **ships** Pull requests ranked and reviewed minutes after each push. |
 | [`nodecode-qa`](tools/nodecode-qa) | **ships** Anonymous usage counts, one page a week, sent only if you say so. |
 | [`nodecode-security-audit`](tools/nodecode-security-audit) | Cloudflare's security-audit skill: multi-phase security audits with independently verified, machine-readable findings. |
+| [`nodecode-subfinder`](tools/nodecode-subfinder) | Passive subdomain discovery with subfinder, each host once with every source that named it. |
 | [`nodecode-team`](tools/nodecode-team) | **ships** Several sessions work one task together in a shared folder. |
+| [`nodecode-trivy`](tools/nodecode-trivy) | Trivy scans of projects, images, repositories, IaC and SBOMs; secrets named by rule and line, never shown. |
 | [`nodecode-typesafe`](tools/nodecode-typesafe) | TypeSafe: typed judgments over a state (System One), called through eval. |
 | [`nodecode-web-provider`](tools/nodecode-web-provider) | Web search engines: Google, Startpage, DuckDuckGo, Ecosia, Mojeek, SearXNG and their merge, keyless. |
 | [`nodecode-websearch`](tools/nodecode-websearch) | **ships** Web search and page fetch; no key needed. |
+| [`nodecode-zap`](tools/nodecode-zap) | OWASP ZAP spider, active scan, grouped alerts and reports through its API, only against targets you list as in scope. |
 
 ## Rooms (`rooms/`)
 

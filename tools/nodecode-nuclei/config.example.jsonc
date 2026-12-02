@@ -1,0 +1,34 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. Nothing here is a secret.
+{
+  "nuclei": {
+    "enabled": true,
+
+    // The argv prefix that runs Nuclei: an install on PATH, or its absolute path.
+    "command": ["nuclei"],
+
+    // What scans may reach: hosts, *.domains (subdomains, not the apex),
+    // addresses and IPv4 blocks. Only what you are authorized to test.
+    // Empty refuses every scan. A private or loopback target needs an entry
+    // that names it or its block; a wildcard never reaches one.
+    "scope": ["app.example.com", "*.staging.example.com", "192.0.2.0/24"],
+
+    // One run's ceiling; past it Nuclei's whole process tree is killed.
+    "timeout_seconds": 1800,
+
+    // How much one tool answer carries, and how many finding lines it lists.
+    "max_output_chars": 20000,
+    "max_findings": 200,
+
+    // Ceilings a call may lower: requests per second, templates in parallel.
+    "rate_limit": 50,
+    "concurrency": 10,
+
+    // Template tags every scan leaves out.
+    "exclude_tags": ["dos", "intrusive"],
+
+    // Out-of-band templates call Nuclei's public interaction servers; off by default.
+    "interactsh": false
+  }
+}

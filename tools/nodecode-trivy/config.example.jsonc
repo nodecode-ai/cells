@@ -1,0 +1,28 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. Trivy needs no account, so nothing here is a secret.
+{
+  "trivy": {
+    "enabled": true,
+
+    // The argv prefix that runs Trivy: an install on PATH, or its absolute path.
+    "command": ["trivy"],
+
+    // One run's ceiling; past it Trivy's whole process tree is killed.
+    "timeout_seconds": 900,
+
+    // How much one tool answer carries, and how many finding lines it lists.
+    "max_output_chars": 20000,
+    "max_findings": 200,
+
+    // The floor a scan reports when its call names none:
+    // unknown (everything), low, medium, high or critical.
+    "severity": "unknown",
+
+    // An absolute folder for Trivy's databases instead of ~/.cache/trivy.
+    "cache_dir": "",
+
+    // Scan with the cached databases only (refresh them with /trivy update).
+    "offline": false
+  }
+}
