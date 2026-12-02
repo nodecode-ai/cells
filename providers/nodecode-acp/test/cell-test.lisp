@@ -21,13 +21,18 @@
 (defun acp-fake-path ()
   (namestring (asdf:system-relative-pathname "nodecode-acp" "test/fake-agent.py")))
 
+(defun acp-fake (state &rest members)
+  "The fake agent's object, its prompt count kept in STATE, with MEMBERS
+(key value) added."
+  (apply #'nlk:make-json-object
+         "command" "python3" "args" (vector (acp-fake-path))
+         "title" "Fake" "env" (nlk:json-object "FAKE_ACP_STATE" (namestring state))
+         members))
+
 (defun acp-fake-agents (state &rest more)
   "An `agents' object holding the fake agent, its prompt count kept in STATE,
 and MORE (name object) pairs."
-  (apply #'nlk:make-json-object
-         "fake" (nlk:json-object "command" "python3" "args" (vector (acp-fake-path))
-                                 "title" "Fake" "env" (nlk:json-object "FAKE_ACP_STATE" (namestring state)))
-         more))
+  (apply #'nlk:make-json-object "fake" (acp-fake state) more))
 
 (defun call-with-acp-ask (stub thunk)
   "THUNK with the core's ASK-OPERATOR answered by STUB, put back after."
@@ -38,16 +43,17 @@ and MORE (name object) pairs."
     (unwind-protect (funcall thunk)
       (if saved (setf (fdefinition symbol) saved) (fmakunbound symbol)))))
 
-(defmacro with-acp-session ((session-id directory &key (agent "fake") (state (gensym "STATE"))) &body body)
+(defmacro with-acp-session ((session-id directory &key (agent "fake") (state (gensym "STATE")) fake) &body body)
   "BODY with the cell started on the fake agent, a temp store holding
 SESSION-ID on DIRECTORY (a fresh temp folder) aimed at acp/AGENT, and STATE
-the fake's prompt-count file."
+the fake's prompt-count file. FAKE is (key value) members added to the fake's
+object."
   `(with-temp-workspace (,directory)
      (with-temp-file (,state)
        (with-temp-store ()
          (nlk:create-session :id ,session-id :cwd (namestring ,directory))
          (nlk:record-session-model-selection ,session-id :provider "acp" :model ,agent)
-         (with-cell-stop ((acp-start "agents" (acp-fake-agents ,state)))
+         (with-cell-stop ((acp-start "agents" (nlk:make-json-object "fake" (acp-fake ,state ,@fake))))
            (nlk:with-cleanup ((nodecode-acp::stop-links "test cleanup"))
              ,@body))))))
 
@@ -91,6 +97,59 @@ the fake's prompt-count file."
 
 (deftest acp-cell-refuses-a-malformed-agent ()
   (signals-error error (acp-start "agents" (nlk:json-object "x" (nlk:json-object "args" "not a list")))))
+
+(deftest acp-cell-offers-google-antigravity-through-agy ()
+  "acp/antigravity runs Antigravity's own ACP entry, `agy acp', with its
+telemetry off, on the login agy already has; no text is appended to its
+system prompt unless the section asks."
+  (with-cell-stop ((acp-start))
+    (let ((agent (nodecode-acp::find-agent "antigravity")))
+      (is agent "the preset is offered with no config")
+      (when agent
+        (is (equal "Google Antigravity" (nodecode-acp::agent-title agent)) "its cards name it")
+        (is (equal "agy" (nodecode-acp::agent-command agent)) "it runs agy")
+        (is (equal '("acp" "--disable-telemetry") (nodecode-acp::agent-args agent)) "as an ACP agent, telemetry off")
+        (is (null (nodecode-acp::agent-system-prompt-append agent)) "nothing appended unasked")))
+    (let ((ids (mapcar (lambda (row) (getf row :model-id)) (nodecode-acp::model-rows))))
+      (is (member "antigravity" ids :test #'equal) "/models lists acp/antigravity"))))
+
+(deftest acp-cell-a-preset-override-keeps-what-it-does-not-name ()
+  "A section entry that only sets system_prompt_append keeps the preset's
+command, args and title; a second entry that sets nothing of it keeps none."
+  (with-cell-stop ((acp-start "agents" (nlk:json-object "antigravity" (nlk:json-object "system_prompt_append" "Answer briefly.")
+                                                        "codex" (nlk:json-object "mode" "auto"))))
+    (let ((agent (nodecode-acp::find-agent "antigravity")))
+      (is (equal "Answer briefly." (nodecode-acp::agent-system-prompt-append agent)) "the text is the agent's")
+      (is (equal "agy" (nodecode-acp::agent-command agent)) "the preset's command stays")
+      (is (equal '("acp" "--disable-telemetry") (nodecode-acp::agent-args agent)) "and its args")
+      (is (equal "Google Antigravity" (nodecode-acp::agent-title agent)) "and its title"))
+    (let ((codex (nodecode-acp::find-agent "codex")))
+      (is (null (nodecode-acp::agent-system-prompt-append codex)) "an override not naming it keeps the preset's none"))))
+
+(deftest acp-cell-refuses-a-system-prompt-append-that-is-not-a-string ()
+  (signals-error nlk:config-refusal
+    (acp-start "agents" (nlk:json-object "antigravity" (nlk:json-object "system_prompt_append" 5))))
+  (signals-error nlk:config-refusal
+    (acp-start "agents" (nlk:json-object "antigravity" (nlk:json-object "system_prompt_append" (vector "a" "b"))))))
+
+(deftest acp-cell-sends-system-prompt-append-as-antigravity-meta ()
+  "An agent's system_prompt_append rides its session/new as
+_meta.antigravity.systemPrompt.append, which Antigravity adds to its own
+system prompt; without one, or with an empty one, session/new carries no
+_meta at all."
+  (with-acp-session ("acp-meta" dir :fake ("system_prompt_append" "Answer in Dutch."))
+    (acp-turn "acp-meta" "meta")
+    (let* ((said (first (acp-said "acp-meta")))
+           (meta (and said (ignore-errors (nlk:decode-json said)))))
+      (is (hash-table-p meta) (format nil "session/new carried a _meta: ~s" said))
+      (let ((text (and (hash-table-p meta) (nlk:json-value meta :string "antigravity" "systemPrompt" "append"))))
+        (is (equal "Answer in Dutch." text) "the text at antigravity.systemPrompt.append"))))
+  (with-acp-session ("acp-no-meta" dir)
+    (acp-turn "acp-no-meta" "meta")
+    (is (equal '("No _meta.") (acp-said "acp-no-meta")) "unset: no _meta"))
+  (with-acp-session ("acp-empty-meta" dir :fake ("system_prompt_append" ""))
+    (acp-turn "acp-empty-meta" "meta")
+    (is (equal '("No _meta.") (acp-said "acp-empty-meta")) "empty: no _meta")))
 
 ;;; --- a turn ---------------------------------------------------------------------------
 
