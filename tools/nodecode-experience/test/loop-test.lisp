@@ -402,7 +402,7 @@
       (is (search "SH is neither" (snippet "(edit (sh \"ls\") \"a\" \"b\")")) "over values alone")
       (is (null (snippet "(experience:attention")) "a paren the eval snippet closes reads the same")
       (is (null (snippet ")")) "a snippet that does not read passes: the eval tool refuses it and runs nothing")
-      (is-carrying (refusal (snippet "(discord-suppress-embeds-sweep \"1541872608385966080\")"))
+      (is-carrying (refusal (snippet "(discord-suppress-embeds-sweep \"1000000000000000000\")"))
         ("refused by nodecode-experience" "running a definition is refused")
         ("DISCORD-SUPPRESS-EMBEDS-SWEEP is neither" "and the refusal names it"))
       (is (search "SH is neither" (snippet "(progn (experience:attention) (sh \"curl -X PATCH x\"))")))

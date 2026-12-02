@@ -384,7 +384,7 @@ its member object there. The bot's own are what addresses it there
 ;;; What the bot may do in a guild. A thread's Close archives it, and Discord
 ;;; lets only the user who opened a thread, or a member holding Manage
 ;;; Threads, do that: anyone else hears 403 Missing Access (operator report,
-;;; 2026-11-01: Peas pressed Close under Elektra's answer in a thread scrap
+;;; 2026-11-01: Alice pressed Close under Alpha's answer in a thread gamma
 ;;; had opened, and the thread stayed open under "did not close"). So the
 ;;; guild's roles are kept with what each grants, from the events that carry
 ;;; them, and the bot's own roles read against them. A Close the bot cannot
@@ -430,7 +430,7 @@ channel's overwrites come after (SELF-CHANNEL-PERMISSIONS)."
               finally (return granted))))))
 
 ;;; What the bot may do in a channel: its guild-wide permissions, then the
-;;; channel's overwrites, as Discord reckons them (Elektra's review of the
+;;; channel's overwrites, as Discord reckons them (Alpha's review of the
 ;;; close fix, 2026-11-01: a channel granting Manage Threads keeps its Close,
 ;;; one denying it takes it away). A thread has no overwrites of its own:
 ;;; what holds in it is what holds in its parent.

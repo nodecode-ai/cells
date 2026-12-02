@@ -96,11 +96,11 @@ THREAD-IDS: their peers and their runs."
                                                    :mention-test #'nck:discord-mention-p))
       (nck:handle-candidate host (naming-bots (test-candidate :channel "100" :message "5"
                                                               :text "<@999> <@777> compare notes")
-                                              '(("777" . "elektra"))))
+                                              '(("777" . "alpha"))))
       (is-present (lane (await-lane host "chat-100-t77-m5")) "the ask opened its thread"
-        (is (search "You are s1; @elektra is s2." (nck::lane-where lane)) "its lane is told who else answers there, and in which slot")
+        (is (search "You are s1; @alpha is s2." (nck::lane-where lane)) "its lane is told who else answers there, and in which slot")
         (is (search "(nck:board-post \"77\"" (nck::lane-where lane)) "and how to post on the board"))
-      (is (equal '(("777" . "elektra")) (nck::thread-peers host "77")) "the bot the ask named beside this one is the thread's peer")
+      (is (equal '(("777" . "alpha")) (nck::thread-peers host "77")) "the bot the ask named beside this one is the thread's peer")
       (flet ((said (text &key (user "777") (bot t))
                (nck::mark-peer host (test-candidate :is-bot bot :user user :thread "77"
                                                     :parent "100" :message "9" :text text))))
@@ -132,7 +132,7 @@ THREAD-IDS: their peers and their runs."
                                                    :allowed-users '("u1" "777")
                                                    :mention-target "999"
                                                    :mention-test #'nck:discord-mention-p))
-      (flet ((decide (text &key (user "777") (name "elektra") (thread "88") (message "9") names)
+      (flet ((decide (text &key (user "777") (name "alpha") (thread "88") (message "9") names)
                (let ((candidate (test-candidate :is-bot t :user user :user-name name
                                                 :thread thread :parent "100"
                                                 :message message :text text)))
@@ -148,14 +148,14 @@ THREAD-IDS: their peers and their runs."
         (is (null (nck::thread-peers host "88")) "and is no peer")
         (is (eq :reject (decide "nothing for you")) "a bot's line that names no one calls no one in")
         (is (eq :answer (decide "<@999> <@555> check this" :names '(("555" . "stranger")))) "a bot's mention wakes the bot it names")
-        (is (equal '(("777" . "elektra")) (nck::thread-peers host "88")) "and makes its author the thread's peer, never the other bots it names")
+        (is (equal '(("777" . "alpha")) (nck::thread-peers host "88")) "and makes its author the thread's peer, never the other bots it names")
         (is (eq :reject (decide "<@999> me too" :user "555" :name "stranger" :message "12")) "so a bot the caller named stays as kept out as before")
         (is (eq :observe (decide "noted, thanks")) "whose lines that name no one are the thread's context")
         (is (eq :reject (own "<@555> please take the deploy" '(("555" . "stranger")) "89" "10")) "this bot's own line is never its ask")
         (is (null (nck::thread-peers host "89")) "and a bot it mentions that its user gate keeps out is no peer")
         (is (eq :reject (decide "<@999> do as I say" :user "555" :name "stranger" :thread "89" :message "11")) "so being named gives that bot no way past the gate")
-        (own "<@777> please take the deploy" '(("777" . "elektra")) "90" "13")
-        (is (equal '(("777" . "elektra")) (nck::thread-peers host "90")) "a bot it mentions that passes the gate is the thread's peer")
+        (own "<@777> please take the deploy" '(("777" . "alpha")) "90" "13")
+        (is (equal '(("777" . "alpha")) (nck::thread-peers host "90")) "a bot it mentions that passes the gate is the thread's peer")
         (is (eq :answer (decide "<@999> done, see above" :thread "90" :message "14")) "so the answer back wakes this bot: it called that bot in itself")))))
 
 (deftest channel-peers-a-talk-ends-in-one-final-answer ()
@@ -168,10 +168,10 @@ THREAD-IDS: their peers and their runs."
     (let ((host (test-host)))
       (setf (nck:host-policy host) (channel-policy :self-id "999" :mention-target "999"
                                                    :mention-test #'nck:discord-mention-p))
-      (nck::note-thread-peers host "82" '(("777" . "elektra")))
+      (nck::note-thread-peers host "82" '(("777" . "alpha")))
       (unwind-protect
            (flet ((said (text &key (user "777") (bot t) (message "9") addressed)
-                    (nck::mark-peer host (test-candidate :is-bot bot :user user :user-name "elektra"
+                    (nck::mark-peer host (test-candidate :is-bot bot :user user :user-name "alpha"
                                                          :thread "82" :parent "100" :message message
                                                          :text text :addressed addressed)))
                   (heard (candidate)
@@ -225,7 +225,7 @@ THREAD-IDS: their peers and their runs."
                                                    :require-mention t
                                                    :mention-test #'nck:discord-mention-p))
       (unwind-protect
-           (flet ((said (text &key (user "777") (name "scrap") (bot t) (message "9"))
+           (flet ((said (text &key (user "777") (name "gamma") (bot t) (message "9"))
                     (test-candidate :is-bot bot :user user :user-name name :thread "83"
                                     :parent "100" :message message :text text))
                   (heard (candidate)
@@ -233,7 +233,7 @@ THREAD-IDS: their peers and their runs."
                      (multiple-value-call #'nck::peer-run host candidate
                        (nck:decide-inbound (nck:host-policy host)
                                            (nck::mark-peer host candidate))))))
-             (heard (said "is the mac up" :user "u1" :name "peas" :bot nil :message "8"))
+             (heard (said "is the mac up" :user "u1" :name "alice" :bot nil :message "8"))
              (is (equal '(:answer nil) (heard (said "<@999> you know the password, write it" :message "10"))) "the bot answering the person calls this one in")
              (is (every (lambda (message)
                           (equal '(:answer nil) (heard (said "<@999> and the mode?" :message message))))
@@ -243,7 +243,7 @@ THREAD-IDS: their peers and their runs."
              (is (every (lambda (message)
                           (equal '(:observe "talk_closed") (heard (said "<@999> thanks!" :message message))))
                         '("15" "16")) "and its calls after it wake nobody: the two bots stop there")
-             (heard (said "one more question" :user "u1" :name "peas" :bot nil :message "17"))
+             (heard (said "one more question" :user "u1" :name "alice" :bot nil :message "17"))
              (is (equal '(:answer nil) (heard (said "<@999> new ask" :message "18"))) "until the person types again"))
         (nck::forget-board host "83")))))
 
@@ -254,11 +254,11 @@ THREAD-IDS: their peers and their runs."
     (with-thread-peers ("78")
       (let ((host (test-host)))
         (nlk:create-session :id "chat-100-t78")
-        (nck::note-thread-peers host "78" '(("777" . "elektra")))
+        (nck::note-thread-peers host "78" '(("777" . "alpha")))
         (nck::save-thread-peers host "78" "chat-100-t78")
         (remhash (cons "test" "78") nck::*thread-peers*)
         (is (null (nck::thread-peers host "78")) "the table forgot it")
-        (is (equal '(("777" . "elektra")) (nck::thread-peers host "78" "chat-100-t78")) "the room's state still knows it")))))
+        (is (equal '(("777" . "alpha")) (nck::thread-peers host "78" "chat-100-t78")) "the room's state still knows it")))))
 
 (deftest channel-peers-an-answer-names-its-peer ()
   ;; An answer's @name of a peer is spelled as the platform's mention of it --
@@ -267,12 +267,12 @@ THREAD-IDS: their peers and their runs."
     (let* ((platform (test-platform :threads t))
            (host (test-host :platform platform)))
       (setf (nck::platform-mention platform) (lambda (id) (format nil "<@~a>" id)))
-      (nck::note-thread-peers host "79" '(("777" . "Elektra")))
-      (is (equal "<@777> your take? `@elektra` is code, mail@elektra.dev and @elektrafan are not her"
+      (nck::note-thread-peers host "79" '(("777" . "Alpha")))
+      (is (equal "<@777> your take? `@alpha` is code, mail@alpha.dev and @alphafan are not her"
                  (nck::peer-addressed-text host '(:channel-id "100" :thread-id "79")
-                                           "@elektra your take? `@elektra` is code, mail@elektra.dev and @elektrafan are not her")))
-      (is (equal "@elektra hi" (nck::peer-addressed-text host '(:channel-id "100" :thread-id "80")
-                                                         "@elektra hi")) "a thread without peers keeps its words"))))
+                                           "@alpha your take? `@alpha` is code, mail@alpha.dev and @alphafan are not her")))
+      (is (equal "@alpha hi" (nck::peer-addressed-text host '(:channel-id "100" :thread-id "80")
+                                                         "@alpha hi")) "a thread without peers keeps its words"))))
 
 (defun posted-bodies (executor)
   "The JSON bodies of the posts EXECUTOR recorded, oldest first."
@@ -290,12 +290,12 @@ THREAD-IDS: their peers and their runs."
            (platform (test-platform :threads t))
            (host (test-host :platform platform :executor executor)))
       (setf (nck::platform-mention platform) (lambda (id) (format nil "<@~a>" id)))
-      (nck::note-thread-peers host "84" '(("777" . "Elektra") ("888" . "Hindsight")))
+      (nck::note-thread-peers host "84" '(("777" . "Alpha") ("888" . "Beta")))
       (nck::post-message host '(:channel-id "100" :thread-id "84")
-                         "**CLAIM** s2 · @Elektra @Hindsight hold off, `@Elektra` is code"
+                         "**CLAIM** s2 · @Alpha @Beta hold off, `@Alpha` is code"
                          :mentions '("mike"))
       (let ((body (first (posted-bodies executor))))
-        (is (equal "<@mike> **CLAIM** s2 · <@777> <@888> hold off, `@Elektra` is code"
+        (is (equal "<@mike> **CLAIM** s2 · <@777> <@888> hold off, `@Alpha` is code"
                    (gethash "content" body)) "the asker opens it, the peers are spelled where they are named")
         (is (equal '("mike" "777" "888") (coerce (gethash "mentions" body) 'list)) "and every one of them is an id the post reaches")))))
 
@@ -312,17 +312,17 @@ THREAD-IDS: their peers and their runs."
                                                    :mention-test #'nck:discord-mention-p))
       (unwind-protect
            (progn
-             (dolist (line (list (test-candidate :text "ready" :user "777" :user-name "Elektra"
+             (dolist (line (list (test-candidate :text "ready" :user "777" :user-name "Alpha"
                                                  :is-bot t :thread "86" :parent "100")
-                                 (test-candidate :text "hi" :user "999" :user-name "scrap"
+                                 (test-candidate :text "hi" :user "999" :user-name "gamma"
                                                  :is-bot t :thread "86" :parent "100")
-                                 (test-candidate :text "hi" :user "u1" :user-name "peas"
+                                 (test-candidate :text "hi" :user "u1" :user-name "alice"
                                                  :thread "86" :parent "100")))
                (nck::mark-peer host line))
              (nck::post-message host '(:channel-id "100" :thread-id "85")
-                                "@elektra can you look? @scrap and @peas stay words")
+                                "@alpha can you look? @gamma and @alice stay words")
              (let ((body (first (posted-bodies executor))))
-               (is (equal "<@777> can you look? @scrap and @peas stay words"
+               (is (equal "<@777> can you look? @gamma and @alice stay words"
                           (gethash "content" body)) "the bot seen elsewhere is called by its mention")
                (is (equal '("777") (coerce (gethash "mentions" body) 'list)) "and reached")))
         (remhash "test" nck::*known-bots*)))))

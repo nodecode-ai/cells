@@ -61,3 +61,15 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends sbcl
       - name: Lint every Lisp file
         run: .github/lint.sh
+
+  safety-lint:
+    # Deterministic safety, privacy, license, duplicate-name, and index category checks.
+    # Runs static Python only (never executes cell code) so SAFETY_DENYLIST stays isolated.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run safety and hygiene lint
+        env:
+          SAFETY_DENYLIST: ${{ secrets.SAFETY_DENYLIST }}
+          REQUIRE_DENYLIST: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
+        run: python3 .github/safety-lint.py

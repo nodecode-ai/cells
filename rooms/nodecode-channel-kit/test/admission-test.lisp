@@ -172,7 +172,7 @@
     (is-inbound policy (test-candidate :text "Ada, you need to do something")
                 :observe "addressed_elsewhere"
                 "the name matches case-insensitively")
-    (is-inbound policy (test-candidate :text "yo scrap") :answer)
+    (is-inbound policy (test-candidate :text "yo gamma") :answer)
     (is-inbound policy (test-candidate :text "hello") :answer)
     (is-inbound policy (test-candidate :text "ada needs a look, can you restart it?") :answer)
     (is-inbound policy (test-candidate :kind "direct_message"

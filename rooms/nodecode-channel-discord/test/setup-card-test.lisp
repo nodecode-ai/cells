@@ -84,7 +84,7 @@ WORDS PANEL CONTROLS)."
                        (nlk:encode-json-object
                         (nlk:json-object "type" 3 "id" "i1" "token" "tok" "application_id" "app"
                                          "channel_id" "777" "guild_id" "g1"
-                                         "member" (nlk:json-object "user" (nlk:json-object "id" "300" "username" "peas"))
+                                         "member" (nlk:json-object "user" (nlk:json-object "id" "300" "username" "alice"))
                                          "message" (nlk:json-object "id" "m9" "flags" 32832)
                                          "data" (nlk:json-object "component_type" 8 "custom_id" token
                                                                  "values" (coerce values 'vector))))))))

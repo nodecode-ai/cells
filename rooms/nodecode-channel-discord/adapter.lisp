@@ -820,8 +820,8 @@ in -- POST /channels/ID/messages, PATCH /channels/ID/messages/MESSAGE -- else NI
   "BODY, a message REQUEST writes into ROOM, its content with each @NAME of
 ROOM's peers spelled as Discord's mention of it, outside code."
   ;; The spelling a final answer gets (NCK::PEER-ADDRESSED-TEXT), given to
-  ;; what a lane posts itself mid-turn: 2026-11-01, scrap's "@Elektra
-  ;; @Hindsight please don't start a parallel branch" went up as plain text
+  ;; what a lane posts itself mid-turn: 2026-11-01, gamma's "@Alpha
+  ;; @Beta please don't start a parallel branch" went up as plain text
   ;; in a thread where both were its peers, linking and asking no one. BODY
   ;; comes in any shape REQUEST takes -- a keyword plist, an NLK:JSON-OBJECT,
   ;; a multipart alist whose payload_json carries the content -- and goes out
@@ -878,8 +878,8 @@ legibly, see NCK:CALL."
   ;; NCK:CALL's do.
   ;;
   ;; A post or an edit of a message in a thread names its peers the way the
-  ;; lane's answer there does (PEER-ADDRESSED-BODY): @Elektra goes out as
-  ;; Elektra's mention, which links it and asks it.
+  ;; lane's answer there does (PEER-ADDRESSED-BODY): @Alpha goes out as
+  ;; Alpha's mention, which links it and asks it.
   (declare (ignore headers timeout retry))
   (unless (and host (host-executor host))
     (error "the discord channel is not running"))
