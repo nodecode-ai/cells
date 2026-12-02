@@ -61,3 +61,11 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends sbcl
       - name: Lint every Lisp file
         run: .github/lint.sh
+
+  safety-lint:
+    # Deterministic safety, privacy, license, duplicate-name, and index category checks.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run safety and hygiene lint
+        run: python3 .github/safety-lint.py

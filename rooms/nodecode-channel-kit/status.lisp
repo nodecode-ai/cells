@@ -153,6 +153,6 @@ whole; typed alone, /channels, /sethome and /agent answer their panels too."
              "Stop the newest turn running in this room")
     (command "sethome" 'sethome-command
              "Make this channel the bot's home: restarts, pairing requests and refusals are said here")
-    (command "agent" 'agent-command
+    (command "agent" 'gammaommand
              "Which agent answers here, and handing this room to another")
     (command "threads" 'board-command "Every open thread, by who moves next")))

@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Deterministic safety, privacy, license, and catalog integrity lint for nodecode-ai/cells."""
+import collections
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+VALID_CATEGORIES = {
+    "models", "channels", "security", "dev", "web",
+    "memory", "automation", "media", "apps",
+}
+
+PERMISSIVE_LICENSES = {
+    "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
+    "MIT-0", "Unlicense", "0BSD", "CC0-1.0", "BSL-1.0", "Zlib",
+}
+
+INTERNAL_NAMES_RE = re.compile(
+    r"\b(redsight|elektra|bluesight|greensight|yellowsight|purplesight|blacksight|visebox|peasantry[0-9]*|v1se|931708065319907338|354373500473049099)\b",
+    re.I,
+)
+LOCAL_PATHS_RE = re.compile(
+    r"(/home/vise|/home/mike|/home/foresight-lab|/data/experiments|/data/scratch)",
+    re.I,
+)
+SECRET_RE = re.compile(
+    r"\b(sk-nc-[A-Za-z0-9_-]{12,}|sk-ant-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}"
+    r"|xoxb-[A-Za-z0-9-]{16,}|AIza[0-9A-Za-z_-]{28,}|AKIA[0-9A-Z]{16}|lm_[A-Za-z0-9_]{20,})\b"
+)
+SYNTHETIC_MARKERS = ("test", "example", "dummy", "fake", "placeholder", "xxxx", "0000", "1234", "abcd", "aaaa", "a1b2", "api03")
+TEXT_EXTS = (".lisp", ".asd", ".md", ".txt", ".json", ".jsonc", ".sh", ".py", ".js", ".ts", ".yml", ".yaml")
+HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def main():
+    errors = []
+
+    # 1. Walk providers/, tools/, rooms/: symlinks, duplicate folder names, privacy/secret scans
+    seen_names = collections.defaultdict(list)
+    for top in ("providers", "tools", "rooms"):
+        top_dir = os.path.join(ROOT, top)
+        if not os.path.isdir(top_dir):
+            continue
+        for cell in sorted(os.listdir(top_dir)):
+            cell_dir = os.path.join(top_dir, cell)
+            if os.path.islink(cell_dir):
+                errors.append(f"symlink cell folder: {top}/{cell}")
+                continue
+            if not os.path.isdir(cell_dir):
+                continue
+            seen_names[cell].append(f"{top}/{cell}")
+            for dirpath, dirnames, filenames in os.walk(cell_dir):
+                for d in dirnames:
+                    full = os.path.join(dirpath, d)
+                    if os.path.islink(full):
+                        errors.append(f"symlink dir: {os.path.relpath(full, ROOT)}")
+                for fn in filenames:
+                    full = os.path.join(dirpath, fn)
+                    rel = os.path.relpath(full, ROOT)
+                    if os.path.islink(full):
+                        errors.append(f"symlink file: {rel}")
+                        continue
+                    if not fn.lower().endswith(TEXT_EXTS):
+                        continue
+                    try:
+                        txt = open(full, encoding="utf-8", errors="replace").read()
+                    except OSError as exc:
+                        errors.append(f"unreadable {rel}: {exc}")
+                        continue
+                    m = INTERNAL_NAMES_RE.search(txt)
+                    if m:
+                        errors.append(f"internal name leak in {rel}: {m.group(0)}")
+                    m = LOCAL_PATHS_RE.search(txt)
+                    if m:
+                        errors.append(f"local host path leak in {rel}: {m.group(0)}")
+                    is_test = "/test/" in f"/{rel}/" or fn.lower().endswith("-test.lisp")
+                    for sm in SECRET_RE.finditer(txt):
+                        val = sm.group(0)
+                        if is_test and any(k in val.lower() for k in SYNTHETIC_MARKERS):
+                            continue
+                        if not is_test and any(k in val.lower() for k in ("example", "placeholder", "xxxx", "0000")):
+                            continue
+                        errors.append(f"possible hardcoded secret in {rel}: {val[:12]}...")
+
+    for name, paths in sorted(seen_names.items()):
+        if len(paths) > 1:
+            errors.append(f"duplicate cell folder name {name}: {paths}")
+
+    # 2. Validate index.json
+    idx_path = os.path.join(ROOT, "index.json")
+    idx = json.load(open(idx_path, encoding="utf-8"))
+    cells = idx.get("cells", [])
+    names = [c.get("name", "") for c in cells]
+    if names != sorted(set(names)):
+        errors.append("index.json: cells must be strictly sorted by unique name")
+
+    for c in cells:
+        name = c.get("name", "<unnamed>")
+        commit = c.get("commit", "")
+        if not HEX40_RE.match(commit):
+            errors.append(f"index.json {name}: commit must be 40-char hex, got {commit!r}")
+        lic = c.get("license", "")
+        if lic not in PERMISSIVE_LICENSES:
+            errors.append(f"index.json {name}: non-permissive or missing license {lic!r}")
+        cat = c.get("category")
+        if cat not in VALID_CATEGORIES:
+            errors.append(f"index.json {name}: invalid category {cat!r} (allowed: {sorted(VALID_CATEGORIES)})")
+        if c.get("git") == "https://github.com/nodecode-ai/cells":
+            p = c.get("path", "")
+            if not p or not os.path.isdir(os.path.join(ROOT, p)):
+                errors.append(f"index.json {name}: missing repo path {p!r}")
+
+    if errors:
+        print(f"safety-lint: FAILED with {len(errors)} error(s):", file=sys.stderr)
+        for e in errors[:50]:
+            print(f"  - {e}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"safety-lint: PASS ({len(seen_names)} unique cell folders, {len(cells)} index entries clean)")
+
+
+if __name__ == "__main__":
+    main()

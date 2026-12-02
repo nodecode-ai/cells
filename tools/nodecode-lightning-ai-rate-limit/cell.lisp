@@ -11,14 +11,14 @@
 ;;;; POST, a retried one too. Every other host goes through untouched, and a
 ;;;; failure in the gate never costs a round.
 
-(defpackage #:nodecode-lightning-ai
+(defpackage #:nodecode-lightning-ai-rate-limit
   (:use #:cl)
-  (:export #:start-cell #:stop-cell #:setting #:*lightning-ai*
+  (:export #:start-cell #:stop-cell #:setting #:*lightning-ai-rate-limit*
            #:status-text #:run-slash #:gate-call))
 
-(in-package #:nodecode-lightning-ai)
+(in-package #:nodecode-lightning-ai-rate-limit)
 
-(nlk:define-peripheral lightning-ai :not-running t)
+(nlk:define-peripheral lightning-ai-rate-limit :not-running t)
 
 ;;; --- the clock, and the two seams a test stubs ------------------------------
 
@@ -38,7 +38,7 @@
 
 ;;; --- the window -------------------------------------------------------------
 
-(defvar *lock* (sb-thread:make-mutex :name "nodecode-lightning-ai"))
+(defvar *lock* (sb-thread:make-mutex :name "nodecode-lightning-ai-rate-limit"))
 
 (defvar *window* nil
   "The wall-clock window the counts below belong to, NIL before the first request.")
@@ -127,7 +127,7 @@ is full. Answers the seconds waited."
 to a gated host, then make it. Every other host, and anything unreadable here,
 goes straight through."
   (let ((gated (handler-case
-                   (and *lightning-ai*
+                   (and *lightning-ai-rate-limit*
                         (gated-endpoint-p
                          (nodecode.evolved::effective-provider-config-endpoint
                           (getf (rest args) :config))))
@@ -176,12 +176,12 @@ goes straight through."
   "Refuse a section naming no host to gate, in the words that say what to set."
   (unless (gated-hosts)
     (error 'nlk:config-refusal
-           :detail "lightning-ai: hosts is empty; name the endpoints to hold to the limit, e.g. [\"lightning.ai\"], in the lightning-ai section, then (restart-cells \"nodecode-lightning-ai\")")))
+           :detail "lightning-ai: hosts is empty; name the endpoints to hold to the limit, e.g. [\"lightning.ai\"], in the lightning-ai section, then (restart-cells \"nodecode-lightning-ai-rate-limit\")")))
 
 ;;; --- the declaration ---------------------------------------------------------
 
-(nle:define-cell lightning-ai
-  (:section ("lightning-ai")
+(nle:define-cell lightning-ai-rate-limit
+  (:section ("lightning-ai-rate-limit")
     (:guide "hosts is required: the endpoint hosts your Lightning AI key talks to, e.g. lightning.ai; max_per_minute is the provider's own limit, 15 a minute; window_seconds is the window it counts in, aligned to the wall clock")
     ("hosts" :list :required t
      :doc "endpoint hosts whose calls the gate holds to the limit, e.g. lightning.ai")
@@ -189,9 +189,9 @@ goes straight through."
      :doc "requests allowed in one window; Lightning AI answers 15")
     ("window_seconds" :integer :default 60 :min 1
      :doc "the window the provider counts in, aligned to the wall clock"))
-  (:command "lightning-ai" 'run-slash
+  (:command "lightning-ai-rate-limit" 'run-slash
             :description "The Lightning AI request gate: this window's state")
-  (:help :lightning-ai
+  (:help :lightning-ai-rate-limit
    "lightning-ai: holds Lightning AI model calls to their per-minute limit - /lightning-ai [status | reset | help]"
    "Lightning AI serves its API in a fixed wall-clock minute and allows about fifteen requests in one, with no Retry-After. This cell counts the requests Nodecode sends to the hosts named in its section and makes the ones past max_per_minute wait for the next minute to begin, so a burst of rounds does not spend itself on 429s. It sits on the one transport bracket every streaming lane shares, so a retried round is counted too; a provider that is not Lightning AI is never touched, and a failure in the gate lets the round run. A 429 parks the rest of the window, since the server just said its counter was spent. Everything stays in memory: counts and seconds, never a prompt or an answer. Settings: hosts (required), max_per_minute, window_seconds.")
   (:hook 'nodecode.evolved::walk-provider-stream #'gate-call)

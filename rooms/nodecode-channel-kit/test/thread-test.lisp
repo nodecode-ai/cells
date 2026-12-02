@@ -724,7 +724,7 @@ semaphore."
                   (fact "turn.started" (nlk:json-object) turn-id)
                   (said text turn-id)
                   (fact "turn.completed" (nlk:json-object) turn-id)))
-           (nck::note-thread-peers host "43" '(("777" . "elektra")))
+           (nck::note-thread-peers host "43" '(("777" . "alpha")))
            (setf (nck:lane-owner-id lane) "u1"
                  (nck:lane-target lane) '(:channel-id "100" :thread-id "43")
                  (nck:lane-origin lane) '(:channel-id "100" :message-id "5" :thread-id "43"
@@ -792,7 +792,7 @@ semaphore."
                       (said text turn-id)
                       (fact "turn.completed" (nlk:json-object) turn-id))
                     (woke (message)
-                      (push (cons message (test-candidate :is-bot t :user "777" :user-name "elektra"
+                      (push (cons message (test-candidate :is-bot t :user "777" :user-name "alpha"
                                                           :thread "44" :parent "100" :message message
                                                           :text "the TTL, then?"))
                             (gethash (cons "test" "44") nck::*talk-wakes*)))
@@ -808,7 +808,7 @@ semaphore."
                         (nck::on-worker host (setf done t))
                         (loop repeat 200 until done do (sleep 0.05))
                         done)))
-               (nck::note-thread-peers host "44" '(("777" . "elektra")))
+               (nck::note-thread-peers host "44" '(("777" . "alpha")))
                (setf (nck:lane-owner-id lane) "u1"
                      (nck:lane-target lane) '(:channel-id "100" :thread-id "44")
                      (nck:lane-origin lane) '(:channel-id "100" :message-id "5" :thread-id "44"
@@ -822,7 +822,7 @@ semaphore."
                (is-present (close (first asked)) "the ask writes the talk's final answer"
                  (is (search "Write it for the person who asked" (nck::ask-prompt close)))
                  (is (search "beginning with the line FINAL ANSWER" (nck::ask-prompt close)))
-                 (is (search "elektra" (nck::ask-prompt close)) "naming the peer whose wake it met with silence")
+                 (is (search "alpha" (nck::ask-prompt close)) "naming the peer whose wake it met with silence")
                  (is (equal "final-p30" (nck::ask-key close)) "for the wake it met with silence")
                  (is (null (nck::ask-message-id close)) "an ask no message carried"))
                (answer "NO_REPLY" "t4")

@@ -244,7 +244,7 @@ the channel itself."
   (nlk:when-let (route (find-if (lambda (route) (route-matches-p route source target)) host.routes))
     (values (getf route :agent) :route route)))
 
-(defun agent-command (args room &aux (words (nlk:split-words (or args ""))))
+(defun gammaommand (args room &aux (words (nlk:split-words (or args ""))))
   "/agent ARGS typed in ROOM: which agent answers there and why; NAME hands
 ROOM to that agent, default gives it back to the routes."
   ;; Handing a room over retires its lanes and its threads', as a head move
@@ -254,7 +254,7 @@ ROOM to that agent, default gives it back to the routes."
     (unless host (error "~a is no room of a running channel" room))
     (agent-report host room target words)))
 
-(defun agent-choices (text room)
+(defun gammahoices (text room)
   "The agents ROOM's channel may hand it to whose names hold TEXT, as
 (:NAME :VALUE) plists: its agents in the order the config names them, each
 beside its folder, then default, back to the routes -- none outside a
@@ -277,7 +277,7 @@ was handed (WHY :ROOM)."
   (nle:list-dialog
    :title "Agent"
    :summary (format nil "Who answers in this ~a" here)
-   :rows (loop for choice in (agent-choices "" room)
+   :rows (loop for choice in (gammahoices "" room)
                for name = (getf choice :value)
                for back = (equal name +own-agent+)
                collect (nle:run-row (if back "Back to the routes" name)
