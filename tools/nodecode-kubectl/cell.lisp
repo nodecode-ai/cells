@@ -53,7 +53,7 @@ use; nothing reaches the cluster."
                                (format nil "the kubeconfig's current context (~a)" (or (current-context) "none is set")))
                            namespaces)))
                 (redact-tokens (format nil "kubectl did not answer its version: ~a~@[~%~a~]"
-                                       (status-line status) (and (not (blank-p err)) (nlk:clip (nlk:trimmed err) 2000))))))
+                                       (status-line status) (and (not (blank-p err)) (nlk:clip (redact-tokens (nlk:trimmed err)) 2000))))))
         (kubectl-error (condition) (redact-tokens (kubectl-error-detail condition))))
       (format nil "/kubectl takes nothing, and answers kubectl's client version and the context runs use; it read ~s" args)))
 

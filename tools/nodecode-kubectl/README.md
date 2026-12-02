@@ -98,16 +98,25 @@ Secrets are refused, but credentials also ride other objects:
   `stringData` values redacted. Output that is not JSON is withheld, never
   shown raw.
 - `kubectl_describe`: in every `Environment:` block a literal value, and
-  any line it spills onto, reads `[redacted]`; a reference (`<set to the
+  every line it spills onto, reads `[redacted]`; a reference (`<set to the
   key ... in secret ...>`, `<set to the key ... of config map ...>`,
-  `(v1:status.podIP)`, `(limits.cpu)`) is kept. The last-applied annotation
-  is redacted.
+  `(v1:status.podIP)`, `(limits.cpu)`) is kept. A block runs over every
+  line indented deeper than its `Environment:` heading, blank lines
+  included, so a value with an empty line in it (a PEM key, a paragraph)
+  is redacted to its end. The last-applied annotation's value is redacted,
+  with every line describe wraps it onto.
 - Every literal value taken out (8 characters or more) is also scrubbed
   from the rest of that answer, so the same password written into a
-  container's `args` does not survive beside it.
+  container's `args` does not survive beside it. The scrub is one pass: a
+  `[redacted]` already in the answer is never searched again.
 - Every answer, error included: JSON Web Tokens (a service account token is
-  one) read `[redacted token]`, and the credential after `Bearer ` reads
-  `[redacted]` - in logs, events and kubectl's own errors.
+  one; signed, encrypted, or unsigned with its trailing dot) read
+  `[redacted token]`, a period after one staying a period, and the
+  credential after `Bearer` (past any spaces or tabs) reads `[redacted]` -
+  in logs, events and kubectl's own errors.
+- Redaction and scrubbing run over the whole output before it is cut to
+  `max_output_chars`, so a cut never leaves a piece of a token or a secret
+  that neither could recognize.
 
 ConfigMap data is shown as it is: keep credentials in Secrets.
 

@@ -174,21 +174,46 @@ a value spilling over its line. SECRETS-CELL, a cons, collects the values."
 
 (defun redact-describe (out)
   "kubectl describe's OUT with every literal environment value and the
-last-applied annotation redacted => (values TEXT SECRETS)."
+last-applied annotation redacted => (values TEXT SECRETS).
+An Environment: block runs over every line indented deeper than its
+heading, blank lines included, so a value with an empty line in it (a PEM
+key, a paragraph) stays inside it; its entries stand at the block's first
+indent, and a line indented deeper still is a value spilling over its line,
+replaced whole. The last-applied annotation's key keeps its place and its
+value goes, the lines describe wraps it onto (indented deeper than the key)
+included."
   (let ((secrets (list '()))
-        (env-indent nil))
-    (values
-     (with-output-to-string (stream)
-       (dolist (line (uiop:split-string out :separator '(#\Newline)))
-         (let ((trimmed (nlk:trimmed line))
-               (indent (indentation line)))
-           (cond ((and env-indent (plusp (length trimmed)) (> indent env-indent))
-                  (write-line (redact-env-line line secrets) stream))
-                 (t
-                  (setf env-indent (and (string= trimmed "Environment:") indent))
-                  (let ((at (search +last-applied+ line)))
-                    (write-line (if at
-                                    (format nil "~a: ~a" (subseq line 0 (+ at (length +last-applied+))) +mark+)
-                                    line)
-                                stream)))))))
-     (car secrets))))
+        (env-indent nil)
+        (entry-indent nil)
+        (applied-column nil))
+    (flet ((spill (line stream)
+             ;; a whole line of a value: its text goes, and is scrubbed elsewhere
+             (let ((trimmed (nlk:trimmed line)))
+               (when (worth-scrubbing-p trimmed) (push trimmed (car secrets))))
+             (write-line (format nil "~a~a" (subseq line 0 (indentation line)) +mark+) stream)))
+      (values
+       (with-output-to-string (stream)
+         (dolist (line (uiop:split-string out :separator '(#\Newline)))
+           (let ((trimmed (nlk:trimmed line))
+                 (indent (indentation line)))
+             (cond ((zerop (length trimmed))
+                    ;; a blank line ends nothing: a value may hold one
+                    (write-line line stream))
+                   ((and applied-column (> indent applied-column))
+                    (spill line stream))
+                   ((and env-indent (> indent env-indent))
+                    (setf applied-column nil)
+                    (unless entry-indent (setf entry-indent indent))
+                    (if (> indent entry-indent)
+                        (spill line stream)
+                        (write-line (redact-env-line line secrets) stream)))
+                   (t
+                    (setf env-indent (and (string= trimmed "Environment:") indent)
+                          entry-indent nil
+                          applied-column nil)
+                    (let ((at (search +last-applied+ line)))
+                      (if at
+                          (progn (setf applied-column at)
+                                 (write-line (format nil "~a: ~a" (subseq line 0 (+ at (length +last-applied+))) +mark+) stream))
+                          (write-line line stream))))))))
+       (car secrets)))))
