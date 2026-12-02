@@ -98,8 +98,11 @@ no progress."
                           (repeated "--exclude" (strings (scan-exclude call) "exclude"))
                           (repeated "--exclude-rule" (strings (scan-exclude-rules call) "exclude_rules"))
                           (switch "--no-git-ignore" (scan-include-ignored call))
+                          ;; the section's 0 is no limit: said to Semgrep, whose own default is 1 MB
                           (number-option "--max-target-bytes"
-                                         (bounded (scan-max-target-bytes call) (setting :max-target-bytes) "max_target_bytes"))
+                                         (if (and (null (scan-max-target-bytes call)) (zerop (setting :max-target-bytes)))
+                                             0
+                                             (bounded (scan-max-target-bytes call) (setting :max-target-bytes) "max_target_bytes")))
                           (number-option "--jobs" (bounded (scan-jobs call) (setting :jobs) "jobs"))
                           (number-option "--timeout" timeout)
                           (list "--")

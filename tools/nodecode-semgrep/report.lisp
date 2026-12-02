@@ -46,8 +46,8 @@ a list of one, else empty."
           (t '()))))
 
 (defun brief (text &optional (limit 300))
-  "TEXT on one line, cut at LIMIT characters."
-  (and text (nlk:clip (nlk:one-line text) limit)))
+  "TEXT on one line, scrubbed, then cut at LIMIT characters."
+  (and text (nlk:clip (scrub (nlk:one-line text)) limit)))
 
 (defun decoded (text)
   "TEXT decoded as a JSON object, or NIL when it is none."
@@ -152,13 +152,29 @@ Semgreps write."
           ((and (vectorp type) (plusp (length type)) (stringp (aref type 0))) (aref type 0))
           (t "error"))))
 
+(defparameter +rule-error-words+ '("rule" "pattern" "yaml" "schema" "language" "config")
+  "An error type holding one of these, compared without case, is about the
+rules or the config rather than a scanned file.")
+
+(defun rule-error-p (entry)
+  "True when ENTRY's type says it is about a rule or the config (a pattern
+parse error, an invalid rule schema, a YAML error), not a scanned file."
+  (let ((type (error-type entry)))
+    (some (lambda (word) (search word type :test #'char-equal)) +rule-error-words+)))
+
 (defun error-line (entry)
   "ENTRY, one of Semgrep's errors, as a line. An error about a scanned file
 names the file and line but never carries its message, which can quote the
-scanned code; an error about a rule or a config carries its message."
-  (let ((path (text entry "path"))
-        (line (let ((span (first (items entry "spans")))) (text span "start" "line")))
-        (rule (text entry "rule_id")))
+scanned code; an error about a rule or a config carries its message. A file
+error may name its file only in its first span, so an error with a path, or
+with a span's file and a type that is not about rules, counts as a file
+error: a type the cell does not know is treated as one, and its message
+kept out."
+  (let* ((span (first (items entry "spans")))
+         (span-file (text span "file"))
+         (path (or (text entry "path") (and span-file (not (rule-error-p entry)) span-file)))
+         (line (text span "start" "line"))
+         (rule (text entry "rule_id")))
     (if path
         (format nil "- ~a ~a~@[ (rule ~a)~] in ~a~@[:~a~]"
                 (or (text entry "level") "error") (error-type entry) rule path line)

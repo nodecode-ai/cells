@@ -52,22 +52,24 @@ key or a JSON null."
   (if (and (vectorp value) (not (stringp value))) (coerce value 'list) '()))
 
 (defun whole (text)
-  "TEXT cut at the section's max_chars, saying so when it is."
-  (let ((limit (setting :max-chars)))
+  "TEXT scrubbed, then cut at the section's max_chars, saying so when it
+is: a key the cut would split is gone before the cut is made."
+  (let ((limit (setting :max-chars))
+        (text (scrub text)))
     (if (> (length text) limit)
         (format nil "~a~%[clipped at ~d of ~d characters, the supabase section's max_chars]" (subseq text 0 limit) limit (length text))
         text)))
 
 (defun cell-text (value)
   "One decoded JSON VALUE as the text a table cell shows, on one line and
-at most 300 characters."
-  (nlk:clip (nlk:one-line
+at most 300 characters, scrubbed before it is cut."
+  (nlk:clip (scrub (nlk:one-line
              (cond ((eq value :null) "NULL")
                    ((eq value t) "true")
                    ((null value) "false")
                    ((stringp value) value)
                    ((realp value) (princ-to-string value))
-                   (t (or (ignore-errors (nlk:encode-json-object value)) (princ-to-string value)))))
+                   (t (or (ignore-errors (nlk:encode-json-object value)) (princ-to-string value))))))
             300))
 
 (defun columns-of (rows)
@@ -362,7 +364,7 @@ stays inside."
          (problem (field object "error")))
     (when problem
       (fail "Supabase's logs refused the query: ~a"
-            (nlk:clip (nlk:one-line (or (and (stringp problem) problem) (text problem "message") (cell-text problem))) 500)))
+            (nlk:clip (scrub (nlk:one-line (or (and (stringp problem) problem) (text problem "message") (cell-text problem)))) 500)))
     (rows-answer (if custom
                      (format nil "Logs of ~a, your query over the last ~d minute~:p" ref minutes)
                      (format nil "~a of ~a, last ~d minute~:p, newest first~@[, holding ~s~]" source ref minutes

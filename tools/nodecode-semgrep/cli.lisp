@@ -152,18 +152,27 @@ environment, whether or not the section lets runs use it."
 
 (defun scrub (text &optional (secrets (secrets)))
   "TEXT with every one of SECRETS (strings of three characters or more)
-replaced by [redacted]. The search resumes past each replacement, so a secret
-that [redacted] itself contains cannot loop."
-  (let ((text (or text "")))
-    (dolist (secret secrets text)
-      (when (and (stringp secret) (>= (length secret) 3))
-        (setf text (with-output-to-string (stream)
-                     (loop with start = 0
-                           for at = (search secret text :start2 start)
-                           do (write-string text stream :start start :end (or at (length text)))
-                           while at
-                           do (write-string "[redacted]" stream)
-                              (setf start (+ at (length secret))))))))))
+replaced by [redacted], in one pass: at each step the earliest match, the
+longest at one place, is replaced and the search resumes past it. An earlier
+scrub's own [redacted] is one more candidate, copied as it stands, so a
+secret that [redacted] contains can neither loop nor mangle one, and
+scrubbing a scrubbed text changes nothing."
+  (let ((text (or text ""))
+        (secrets (remove-if-not (lambda (secret) (and (stringp secret) (>= (length secret) 3))) secrets)))
+    (if (null secrets)
+        text
+        (with-output-to-string (stream)
+          (loop with start = 0
+                do (let ((best nil) (best-secret nil))
+                     (dolist (secret (cons "[redacted]" secrets))
+                       (let ((at (search secret text :start2 start)))
+                         (when (and at (or (null best) (< at best)
+                                           (and (= at best) (> (length secret) (length best-secret)))))
+                           (setf best at best-secret secret))))
+                     (write-string text stream :start start :end (or best (length text)))
+                     (unless best (return))
+                     (write-string "[redacted]" stream)
+                     (setf start (+ best (length best-secret)))))))))
 
 (defparameter +exit-words+
   '((1 . "findings") (2 . "fatal error") (3 . "invalid target code") (4 . "invalid pattern")
@@ -200,13 +209,15 @@ that [redacted] itself contains cannot loop."
 (defun answer (argv status &key body err note folder)
   "The one string a tool answers: NOTE, the command, how it ended, BODY
 (what the tool makes of the run, or Semgrep's own words), then ERR when it
-is given."
+is given. Every part is scrubbed whole before it is clipped, so a secret the
+cut would split is gone before the cut is made."
   (let ((limit (setting :max-output-chars))
-        (err (nlk:trimmed (or err ""))))
+        (body (scrub (or body "")))
+        (err (scrub (nlk:trimmed (or err "")))))
     (with-output-to-string (stream)
-      (when note (format stream "~a~%" note))
-      (format stream "$ ~{~a~^ ~}~%~a~%" (shown-argv argv folder) (status-line status))
-      (if (plusp (length (nlk:trimmed (or body ""))))
+      (when note (format stream "~a~%" (scrub note)))
+      (format stream "$ ~{~a~^ ~}~%~a~%" (mapcar #'scrub (shown-argv argv folder)) (status-line status))
+      (if (plusp (length (nlk:trimmed body)))
           (format stream "~a~%" (clip (string-right-trim '(#\Newline #\Space) body) limit))
           (format stream "(no output)~%"))
       (when (plusp (length err))

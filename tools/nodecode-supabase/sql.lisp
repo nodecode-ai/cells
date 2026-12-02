@@ -126,7 +126,7 @@ parentheses; NIL when it opens with none."
     (declare (ignore ends))
     (let ((start (find-if (lambda (i) (char/= #\( (char sql i))) code)))
       (and start
-           (let ((end (or (position-if-not #'alpha-char-p sql :start start) (length sql))))
+           (let ((end (or (position-if-not #'ident-cont-p sql :start start) (length sql))))
              (and (> end start) (string-upcase (subseq sql start end))))))))
 
 (defparameter +reading-keywords+ '("SELECT" "WITH" "VALUES" "TABLE" "EXPLAIN" "SHOW")

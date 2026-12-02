@@ -59,7 +59,9 @@ whether writes are allowed. `(help :supabase)` gives the model the workflow.
   identifiers, `E'...'` escapes, nested block comments) and refuses a call
   holding more than one statement, a string, quote or comment left open, an
   empty statement, a NUL, or a statement whose first keyword is not `SELECT`,
-  `WITH`, `VALUES`, `TABLE`, `EXPLAIN` or `SHOW` unless the call writes.
+  `WITH`, `VALUES`, `TABLE`, `EXPLAIN` or `SHOW` unless the call writes. The
+  keyword is the whole first word as PostgreSQL reads it (letters, digits, `_`,
+  `$`), so `SELECT_1` is not `SELECT`.
 - **Writes need two switches**: `write: true` in the call and `allow_writes`
   in the section. With either off, a statement goes only to the read-only
   endpoint, or is refused before anything is sent.
@@ -68,7 +70,9 @@ whether writes are allowed. `(help :supabase)` gives the model the workflow.
   to the Data API as `apikey` (and as `Authorization: Bearer` when it is a
   legacy JWT key). Neither ever rides a URL or a body, and every answer and
   error has both replaced by `[redacted]`; the replacement resumes past each
-  match, so no key can make it loop.
+  match, so no key can make it loop, and an earlier `[redacted]` is left whole.
+  Text is scrubbed before any cut (`max_chars`, a 300-character table cell or
+  error body), so a key the cut would split leaves no prefix.
 - **No key leaves for the wrong host.** `base_url` and `project_url` must be
   plain `https://host[:port]` addresses, or `http://` only to this machine
   (`localhost`, `127.0.0.0/8`, `::1`); userinfo (`user@`), backslashes,

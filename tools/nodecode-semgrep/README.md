@@ -39,7 +39,9 @@ No code of Semgrep's is in this cell and the CLI is not vendored: you install it
 - `include_ignored`: also scan what `.gitignore` leaves out (`--no-git-ignore`).
 - `max_target_bytes`, `jobs`, `rule_timeout`, `max_findings`: lower than the section's
   value, never higher (a section value of 0 for `jobs`, `rule_timeout` or
-  `max_target_bytes` sets no ceiling).
+  `max_target_bytes` sets no ceiling; a section `max_target_bytes` of 0 with no
+  call value is passed as `--max-target-bytes=0`, so Semgrep's own 1 MB default
+  does not apply).
 
 ## What it refuses and hides
 
@@ -50,7 +52,10 @@ No code of Semgrep's is in this cell and the CLI is not vendored: you install it
   run (each rule's `fullDescription`), its `$METAVARIABLES` left unfilled. A rule whose
   text does not come back is listed without a message.
 - **Scan errors** about a scanned file name the file and line, never the message, which
-  can quote the code. Errors about a rule or a config carry their message.
+  can quote the code. Errors about a rule or a config (a type naming a rule, pattern,
+  YAML, schema, language or config) carry their message. An error counts as a file
+  error when it has a `path`, or a first span's `file` and a type that is not about
+  rules, so an unknown type keeps its message out.
 - **Raw output.** If Semgrep writes something other than its JSON report (a cut or broken
   document), the answer says how long it was and does not show it.
 - **`config auto`** is refused: it needs metrics on and sends the project's languages to
@@ -67,7 +72,9 @@ No code of Semgrep's is in this cell and the CLI is not vendored: you install it
   rules fetched anonymously. Every run also sets `SEMGREP_SEND_METRICS=off` and drops an
   inherited `SEMGREP_RULES`, `SEMGREP_BASELINE_COMMIT` and `SEMGREP_FORCE_COLOR`, which
   would add rules or hide findings behind the call's back. A `SEMGREP_APP_TOKEN` in the
-  environment is scrubbed from every answer either way.
+  environment is scrubbed from every answer either way, in one pass and before any
+  part of the answer is cut to `max_output_chars`, so a token the cut would split
+  leaves no prefix behind.
 - **Missing CLI and timeouts** are words: exit 127 with how to install Semgrep, or the
   run killed past `timeout_seconds` with its whole process tree.
 

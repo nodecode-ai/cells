@@ -118,7 +118,7 @@ file error's message; one rule error.")
 (deftest semgrep-cell-the-section-shapes-every-run ()
   (with-semgrep-cli (:out "{}" :start (semgrep-start "command" (vector "/opt/semgrep/bin/semgrep") "default_config" (vector "p/python" "p/secrets") "jobs" 4 "rule_timeout" 0 "max_target_bytes" 0))
     (semgrep-call "semgrep_scan" "{\"paths\": [\"/tmp\"]}")
-    (is (equal '("/opt/semgrep/bin/semgrep" "scan" "--json" "--sarif-output=SARIF" "--metrics=off" "--disable-version-check" "--quiet" "--config=p/python" "--config=p/secrets" "--jobs=4" "--timeout=0" "--" "/tmp") (semgrep-argv)) "the command prefix, the default rules, the jobs ceiling and no-limit values come from the section")
+    (is (equal '("/opt/semgrep/bin/semgrep" "scan" "--json" "--sarif-output=SARIF" "--metrics=off" "--disable-version-check" "--quiet" "--config=p/python" "--config=p/secrets" "--max-target-bytes=0" "--jobs=4" "--timeout=0" "--" "/tmp") (semgrep-argv)) "the command prefix, the default rules, the jobs ceiling and no-limit values come from the section, max_target_bytes 0 said to Semgrep")
     (let ((answer (semgrep-call "semgrep_scan" "{\"paths\": [\"/tmp\"], \"jobs\": 8}")))
       (is (search "above the semgrep section's ceiling of 4" answer) "a call may not raise the operator's jobs ceiling"))
     (semgrep-call "semgrep_scan" "{\"paths\": [\"/tmp\"], \"jobs\": 2, \"rule_timeout\": 30}")
@@ -280,3 +280,36 @@ file error's message; one rule error.")
       (is (search "use_login is off" answer) "and whether a login applies")
       (is (equal '("semgrep" "--version") (first (first *semgrep-calls*))) "from semgrep --version"))
     (is (search "takes nothing" (nodecode-semgrep::run-command "scan /" "s")) "anything else is refused with words")))
+
+;;; --- review regressions (PR #186) ---------------------------------------------
+
+(deftest semgrep-cell-a-file-error-named-only-in-its-span-keeps-its-message-out ()
+  (with-semgrep-cli (:out (semgrep-json "{'results': [], 'errors': [{'level': 'warn', 'type': 'Syntax error', 'message': 'Syntax error at line 3: tok_live_5f4e3d was unexpected', 'spans': [{'file': '/tmp/proj/app.py', 'start': {'line': 3}}]}, {'level': 'warn', 'type': 'Mystery', 'message': 'odd thing near tok_mystery_9a8b', 'spans': [{'file': '/tmp/proj/b.py', 'start': {'line': 9}}]}, {'level': 'error', 'type': ['PatternParseError', []], 'rule_id': 'broken', 'message': 'Pattern parse error in rule broken', 'spans': [{'file': '/tmp/r.yaml', 'start': {'line': 6}}]}]}") :status 2)
+    (let ((answer (semgrep-call "semgrep_scan" "{\"paths\": [\"/tmp\"]}")))
+      (is (null (search "tok_live_5f4e3d" answer)) "a file error named only in its span keeps its message, which quotes the code, out")
+      (is (search "- warn Syntax error in /tmp/proj/app.py:3" answer) "and is named by that span's file and line")
+      (is (null (search "tok_mystery_9a8b" answer)) "an error type the cell does not know, with a span's file, is a file error too")
+      (is (search "Pattern parse error in rule broken" answer) "while a rule error keeps its message"))))
+
+(deftest semgrep-cell-scrub-comes-before-the-cut ()
+  (let ((before (uiop:getenv "SEMGREP_APP_TOKEN"))
+        (token "tok-0123456789abcdef"))
+    (unwind-protect
+         (progn
+           (setf (uiop:getenv "SEMGREP_APP_TOKEN") token)
+           (with-cell-stop ((semgrep-start "max_output_chars" 500))
+             ;; the tool's own wrapper scrubs the whole answer again, as here
+             (let ((answer (nodecode-semgrep::scrub
+                            (nodecode-semgrep::answer '("semgrep" "scan") 1
+                                                      :body (format nil "~a~a tail" (make-string 495 :initial-element #\a) token)
+                                                      :err (format nil "~a~a tail" (make-string 3995 :initial-element #\b) token)))))
+               (is (null (search "tok-0" answer)) "a token the cut would split leaves no prefix in the body or the stderr")
+               (is (search "cut at 500" answer) "and the body was cut"))
+             (let ((line (nodecode-semgrep::scrub (nodecode-semgrep::brief (format nil "~a~a" (make-string 295 :initial-element #\c) token)))))
+               (is (null (search "tok-0" line)) "a message cut short is scrubbed before the cut too"))))
+      (setf (uiop:getenv "SEMGREP_APP_TOKEN") (or before "")))))
+
+(deftest semgrep-cell-scrub-is-one-pass-and-idempotent ()
+  (is (equal "x [redacted] y" (nodecode-semgrep::scrub (nodecode-semgrep::scrub "x red y" '("red")) '("red"))) "scrubbing a scrubbed text changes nothing")
+  (is (equal "[redacted] and [redacted]" (nodecode-semgrep::scrub "[redacted] and redacted" '("redacted"))) "a secret inside an earlier marker leaves the marker whole")
+  (is (equal "a [redacted] b [redacted]" (nodecode-semgrep::scrub "a redact b red" '("red" "redact"))) "two secrets, one inside the other, each once in one pass, the longer first"))

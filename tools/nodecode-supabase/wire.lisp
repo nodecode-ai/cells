@@ -38,6 +38,10 @@ pass: at each step the earliest match (the longest at one place) is
 replaced and the search resumes past it, so a key that [redacted] itself
 contains, or one key inside the other's replacement, cannot loop or
 mangle the text."
+  ;; An earlier scrub's own [redacted] is one more candidate, copied as it
+  ;; stands: a key that starts inside it cannot mangle it, so scrubbing a
+  ;; scrubbed text changes nothing and a body may be scrubbed before it is
+  ;; clipped and again as the tool answers.
   (let ((text (if (stringp text) text (princ-to-string (or text ""))))
         (secrets (secrets)))
     (if (null secrets)
@@ -45,9 +49,10 @@ mangle the text."
         (with-output-to-string (stream)
           (loop with start = 0
                 do (let ((best nil) (best-secret nil))
-                     (dolist (secret secrets)
+                     (dolist (secret (cons "[redacted]" secrets))
                        (let ((at (search secret text :start2 start)))
-                         (when (and at (or (null best) (< at best)))
+                         (when (and at (or (null best) (< at best)
+                                           (and (= at best) (> (length secret) (length best-secret)))))
                            (setf best at best-secret secret))))
                      (write-string text stream :start start :end (or best (length text)))
                      (unless best (return))
@@ -172,7 +177,7 @@ when there are none."
                                   collect (nlk:one-line value))))
                (and parts (format nil "~{~a~^ - ~}" (remove-duplicates parts :test #'string= :from-end t)))))
         (let ((text (nlk:trimmed (or body ""))))
-          (if (plusp (length text)) (nlk:clip (nlk:one-line text) 300) "no message")))))
+          (if (plusp (length text)) (nlk:clip (scrub (nlk:one-line text)) 300) "no message")))))
 
 (defun api-refusal (status body)
   "Words for the Management API's answer STATUS with BODY when it is not a success."

@@ -341,3 +341,29 @@
       (is (search "allow_writes" text) "the write switch")
       (is (search "supabase_select" text) "the tools")
       (is (search "never shown" text) "and that the keys are never shown"))))
+
+;;; --- review regressions (PR #186) ---------------------------------------------
+
+(deftest supabase-cell-first-keyword-reads-the-whole-word ()
+  (is (equal "SELECT_1" (nodecode-supabase::first-keyword "SELECT_1 FROM t")) "SELECT_1 is a word of its own, not SELECT")
+  (is (not (nodecode-supabase::reads-p "select$x from t")) "nor is select$x a read")
+  (is (not (nodecode-supabase::reads-p "select2 from t")) "nor select2")
+  (is (nodecode-supabase::reads-p "(select 1)") "while select reads")
+  (with-supabase () ((:post "/database/query" (values "[]" 201)))
+    (is (search "not a read" (supabase-call "supabase_query" "{\"sql\": \"select_1 from public.t\"}")) "so select_1 is not sent as a read")
+    (is (null *supabase-requests*) "and nothing was sent")))
+
+(deftest supabase-cell-scrub-comes-before-the-cut ()
+  (with-cell-stop ((supabase-start "access_token" +supabase-token+ "api_key" +supabase-key+ "max_chars" 1000))
+    ;; the tool's own wrapper scrubs the whole answer again, as SHOWN does
+    (flet ((leaks (text) (or (search "sbp" text) (search "sb_" text)))
+           (shown (text) (nodecode-supabase::scrub text))
+           (long (n secret) (format nil "~a~a tail" (make-string n :initial-element #\x) secret)))
+      (is (null (leaks (shown (nodecode-supabase::whole (long 995 +supabase-token+))))) "a key the max_chars cut would split leaves no prefix")
+      (is (null (leaks (shown (nodecode-supabase::cell-text (long 295 +supabase-key+))))) "nor the 300-character cut of a table cell")
+      (is (null (leaks (shown (nodecode-supabase::message-of (long 295 +supabase-token+))))) "nor the cut of an error body that is no JSON"))))
+
+(deftest supabase-cell-scrub-is-idempotent ()
+  (with-cell-stop ((supabase-start "access_token" "redact" "api_key" "redacted"))
+    (is (equal "x [redacted] y [redacted]" (nodecode-supabase::scrub (nodecode-supabase::scrub "x redact y redacted"))) "scrubbing a scrubbed text changes nothing")
+    (is (equal "[redacted] [redacted]" (nodecode-supabase::scrub "[redacted] redacted")) "a key inside an earlier marker leaves the marker whole")))
