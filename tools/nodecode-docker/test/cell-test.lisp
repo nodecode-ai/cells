@@ -230,3 +230,36 @@ logs and inspect tools make first, the whole object otherwise."
       (is (equal '("docker" "compose" "--project-name=shop" "ps" "--all" "--format=json") (second (docker-argvs))) "a project lists its containers")
       (is (search "- web: shop-web-1  running - Up 2 hours  health healthy  ports 127.0.0.1:18080->8080/tcp" answer) "a service reads with its published port")
       (is (search "- db: shop-db-1  running - Up 2 hours" answer) "and one without"))))
+
+;;; --- review regressions: bare flags, quoted values, blanks, the clip ----------
+
+(deftest docker-cell-bare-credential-flags-are-redacted-everywhere ()
+  (with-docker-cli () (("ps" (values (q (format nil "{'ID':'1a2b3c4d5e6f','Names':'cache','Image':'redis:7','State':'running','Status':'Up','Command':'\\'redis-server --requirepass s3cr3tRedis --port 6379\\''}~%{'ID':'2b3c4d5e6f70','Names':'app','Image':'app:1','State':'running','Status':'Up','Command':'\\'myapp --password mypass1234 -v --api-key tok123456\\''}")) "" 0)))
+    (let ((answer (docker-call "docker_ps" "{}")))
+      (is (search "redis-server --requirepass [redacted] --port 6379" answer) "docker_ps redacts a space-separated --requirepass value")
+      (is (search "myapp --password [redacted] -v --api-key [redacted]" answer) "and --password and --api-key, other flags kept")
+      (is (null (or (search "s3cr3tRedis" answer) (search "mypass1234" answer) (search "tok123456" answer))) "no flag value is anywhere")))
+  (is (equal "sh -c 'redis-server --requirepass [redacted]'" (nodecode-docker::redact-text "sh -c 'redis-server --requirepass hunter22'")) "inside a shell string")
+  (is (equal '("sh" "-c" "redis-server --requirepass [redacted] --appendonly yes") (nodecode-docker::redact-args '("sh" "-c" "redis-server --requirepass hunter22 --appendonly yes"))) "and inside one CMD-SHELL argument")
+  (is (equal "--password --verbose" (nodecode-docker::redact-text "--password --verbose")) "a next word that is a flag is left"))
+
+(deftest docker-cell-quoted-values-are-redacted-whole ()
+  (is (equal "password=\"[redacted]\" next" (nodecode-docker::redact-text "password=\"my secret phrase\" next")) "a double-quoted value with blanks")
+  (is (equal "token='[redacted]'" (nodecode-docker::redact-text "token='two words'")) "a single-quoted one")
+  (is (equal "{\"api_key\": \"[redacted]\", \"n\": 1}" (nodecode-docker::redact-text "{\"api_key\": \"a b \\\" c\", \"n\": 1}")) "an escaped quote does not end it")
+  (is (equal "--password '[redacted]' -x" (nodecode-docker::redact-text "--password 'a long phrase' -x")) "a quoted bare flag value")
+  (is (equal "Authorization: [redacted]   [redacted]" (nodecode-docker::redact-text "Authorization: Bearer   tok-abc")) "several blanks after Bearer in a named value")
+  (is (equal "x Bearer 	 [redacted]" (nodecode-docker::redact-text "x Bearer 	 tok-abc")) "and after a standalone Bearer"))
+
+(deftest docker-cell-scrub-runs-before-the-clip ()
+  (let ((filler (make-string 494 :initial-element #\a)))
+    (with-docker-cli (:start (docker-start "max_output_chars" 500))
+        (("inspect" (inspect-route (first (first *docker-calls*))))
+         ("logs" (values (format nil "~ahunter2hunter2 and more after the cut~%" filler) (format nil "~atok-abc-123~%" filler) 0)))
+      (let ((answer (docker-call "docker_logs" "{\"container\": \"shop-web-1\"}")))
+        (is (search "cut at 500" answer) "the log is clipped")
+        (is (null (search "hunter" answer)) "a secret straddling the cut leaks no prefix")
+        (is (null (search "tok-a" answer)) "nor one in stderr")))))
+
+(deftest docker-cell-every-url-password-in-a-variable-is-scrubbed ()
+  (is (equal '("firstpw11" "secondpw22") (nodecode-docker::env-secrets '("REPLICAS=postgres://a:firstpw11@h1/db,postgres://b:secondpw22@h2/db"))) "every DSN's password in one variable"))

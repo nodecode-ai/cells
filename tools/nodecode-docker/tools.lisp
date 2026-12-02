@@ -172,7 +172,11 @@ object as JSON; redacted either way."
 
 (defun inspect-object (call)
   "docker_inspect: one object, redacted."
-  (let* ((type (or (inspect-object-object-type call) "container"))
+  (let* ((type (let ((type (or (inspect-object-object-type call) "container")))
+                 ;; the contract's options already hold it to these; checked again here
+                 (unless (member type '("container" "image" "volume" "network") :test #'string=)
+                   (fail "type must be container, image, volume or network, got ~s" type))
+                 type))
          (target (if (string= type "image")
                      (image-reference (inspect-object-target call) "target")
                      (object-name (inspect-object-target call) "target")))

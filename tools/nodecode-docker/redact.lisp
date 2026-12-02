@@ -57,14 +57,40 @@ plain or VALUE is empty."
   "True for a character a variable, flag or header name may hold."
   (or (alphanumericp c) (find c "_.-")))
 
-(defun value-end (text start)
-  "Where the value opening at START in TEXT ends: at a blank, a quote or one
-of & ; , ) ] } >; a value already [redacted] ends after it."
-  (if (and (<= (+ start 10) (length text)) (string= "[redacted]" text :start2 start :end2 (+ start 10)))
-      (+ start 10)
-      (or (position-if (lambda (c) (or (member c '(#\Space #\Tab #\Newline #\Return)) (find c "\"'&;,)]}>")))
-                       text :start start)
-          (length text))))
+(defun blank-char-p (c)
+  "True for a space or a tab."
+  (member c '(#\Space #\Tab)))
+
+(defun skip-blanks (text start)
+  "The first position at or after START in TEXT that is no space or tab."
+  (or (position-if-not #'blank-char-p text :start start) (length text)))
+
+(defun value-end (text start &optional quote)
+  "Where the value opening at START in TEXT ends. Inside QUOTE (the quote
+character that opened it) the value runs to the matching quote no backslash
+escapes, or the line's end, blanks and all; otherwise it ends at a blank, a
+quote or one of & ; , ) ] } >. A value already [redacted] ends after it."
+  (cond ((and (<= (+ start 10) (length text)) (string= "[redacted]" text :start2 start :end2 (+ start 10)))
+         (+ start 10))
+        (quote
+         (loop for i from start below (length text)
+               for c = (char text i)
+               when (or (member c '(#\Newline #\Return))
+                        (and (char= c quote) (not (and (> i start) (char= #\\ (char text (1- i)))))))
+                 return i
+               finally (return (length text))))
+        (t
+         (or (position-if (lambda (c) (or (member c '(#\Space #\Tab #\Newline #\Return)) (find c "\"'&;,)]}>")))
+                          text :start start)
+             (length text)))))
+
+(defun quoted-value-end (text start)
+  "Where the value at START in TEXT ends, and where it opens: past one
+opening quote, to its matching quote; else to VALUE-END's stop.
+=> (values OPEN END)."
+  (if (and (< start (length text)) (find (char text start) "\"'"))
+      (values (1+ start) (value-end text (1+ start) (char text start)))
+      (values start (value-end text start))))
 
 (defun redact-userinfo (text)
   "TEXT with the password of every scheme://user:password@ replaced."
@@ -88,8 +114,8 @@ of & ; , ) ] } >; a value already [redacted] ends after it."
 
 (defun redact-named (text)
   "TEXT with the value after every credential's name replaced: NAME=VALUE,
-NAME: VALUE, \"NAME\": \"VALUE\" and the two words after Bearer, Basic or
-Token in such a value."
+NAME: VALUE, \"NAME\": \"VALUE\" (a quoted value whole, blanks and all), and
+the token after Bearer, Basic, Token or Digest in such a value."
   (with-output-to-string (stream)
     (let ((i 0) (n (length text)))
       (loop while (< i n)
@@ -107,48 +133,77 @@ Token in such a value."
                        (when (and (plusp (length name)) (credential-name-p name)
                                   ;; not a URL's scheme://
                                   (not (and (char= c #\:) (< (1+ i) n) (char= #\/ (char text i)) (char= #\/ (char text (1+ i))))))
-                         ;; blanks after a colon, then one opening quote
+                         ;; blanks after a colon
                          (when (char= c #\:)
-                           (loop while (and (< i n) (member (char text i) '(#\Space #\Tab)))
-                                 do (write-char (char text i) stream) (incf i)))
-                         (when (and (< i n) (find (char text i) "\"'"))
-                           (write-char (char text i) stream) (incf i))
-                         (let ((end (value-end text i)))
-                           (when (> end i)
-                             (let ((scheme (subseq text i end)))
+                           (let ((next (skip-blanks text i)))
+                             (write-string text stream :start i :end next)
+                             (setf i next)))
+                         (multiple-value-bind (open end) (quoted-value-end text i)
+                           (write-string text stream :start i :end open)
+                           (when (> end open)
+                             (let ((scheme (subseq text open end)))
                                (write-string "[redacted]" stream)
                                (setf i end)
-                               ;; Authorization: Bearer TOKEN - the token is the secret
                                (when (and (member scheme '("Bearer" "Basic" "Token" "Digest") :test #'string-equal)
-                                          (< i n) (char= #\Space (char text i)))
-                                 (write-char #\Space stream)
-                                 (incf i)
-                                 (let ((end (value-end text i)))
-                                   (when (> end i)
-                                     (write-string "[redacted]" stream)
-                                     (setf i end)))))))))))))))
+                                          (< i n) (blank-char-p (char text i)))
+                                 (let ((from (skip-blanks text i)))
+                                   (write-string text stream :start i :end from)
+                                   (setf i from)
+                                   (let ((end (value-end text i)))
+                                     (when (> end i)
+                                       (write-string "[redacted]" stream)
+                                       (setf i end))))))))))))))))
+
+(defun redact-flags (text)
+  "TEXT with the word after every bare credential flag replaced: -NAME VALUE
+or --NAME VALUE where NAME names a credential (--requirepass s3cr3t,
+--api-key tok, -password 'a phrase'); a quoted value is replaced whole, and
+a next word that opens with a dash is another flag, left as it is."
+  (with-output-to-string (stream)
+    (let ((i 0) (n (length text)))
+      (loop while (< i n)
+            do (let ((c (char text i)))
+                 (if (not (and (char= c #\-)
+                               (or (= i 0) (member (char text (1- i)) '(#\Space #\Tab #\Newline #\Return #\" #\' #\[ #\,)))))
+                     (progn (write-char c stream) (incf i))
+                     (let* ((name-start (or (position-if-not (lambda (c) (char= c #\-)) text :start i) n))
+                            (name-end (or (position-if-not #'name-char-p text :start name-start) n))
+                            (name (subseq text name-start name-end)))
+                       (write-string text stream :start i :end name-end)
+                       (setf i name-end)
+                       (when (and (plusp (length name)) (<= (- name-start i) 2) (credential-name-p name)
+                                  (< i n) (blank-char-p (char text i)))
+                         (let ((from (skip-blanks text i)))
+                           (when (and (< from n) (char/= #\- (char text from)))
+                             (multiple-value-bind (open end) (quoted-value-end text from)
+                               (when (> end open)
+                                 (write-string text stream :start i :end open)
+                                 (write-string "[redacted]" stream)
+                                 (setf i end)))))))))))))
 
 (defun redact-bearer (text)
-  "TEXT with the word after every standalone Bearer or Basic replaced."
+  "TEXT with the word after every standalone Bearer or Basic replaced, past
+any number of blanks."
   (with-output-to-string (stream)
     (loop with start = 0
-          for bearer = (search "Bearer " text :start2 start :test #'char-equal)
-          for basic = (search "Basic " text :start2 start :test #'char-equal)
+          for bearer = (search "Bearer" text :start2 start :test #'char-equal)
+          for basic = (search "Basic" text :start2 start :test #'char-equal)
           for at = (if (and bearer basic) (min bearer basic) (or bearer basic))
           while at
-          do (let* ((from (+ at (if (eql at bearer) 7 6)))
-                    (end (value-end text from)))
+          do (let* ((word-end (+ at (if (eql at bearer) 6 5)))
+                    (from (skip-blanks text word-end))
+                    (end (if (> from word-end) (value-end text from) from)))
                (write-string text stream :start start :end from)
                (when (> end from) (write-string "[redacted]" stream))
-               (setf start end))
+               (setf start (max end from)))
           finally (write-string text stream :start start))))
 
 (defun redact-text (text)
-  "TEXT with every credential the three patterns know replaced by
-[redacted]: a URL's password, the value after a credential's name, and a
-Bearer or Basic token."
+  "TEXT with every credential the four patterns know replaced by
+[redacted]: a URL's password, the value after a credential's name, the
+word after a bare credential flag, and a Bearer or Basic token."
   (if (and (stringp text) (plusp (length text)))
-      (redact-bearer (redact-named (redact-userinfo text)))
+      (redact-bearer (redact-flags (redact-named (redact-userinfo text))))
       (or text "")))
 
 (defun redact-args (args)
@@ -199,9 +254,18 @@ URL password inside any value."
         when (and value (credential-name-p name) (>= (length value) 4))
           collect value
         when value
-          append (let ((mark (search "://" value)))
-                   (when mark
-                     (let* ((end (or (position-if (lambda (c) (find c "/?#")) value :start (+ 3 mark)) (length value)))
-                            (at (position #\@ value :start (+ 3 mark) :end end :from-end t))
-                            (colon (and at (position #\: value :start (+ 3 mark) :end at))))
-                       (and colon (>= (- at colon 1) 4) (list (subseq value (1+ colon) at))))))))
+          append (url-passwords value)))
+
+(defun url-passwords (value)
+  "The password of every scheme://user:password@ in VALUE, four characters
+or more, so a variable holding several URLs gives up each."
+  (loop with start = 0
+        for mark = (search "://" value :start2 start)
+        while mark
+        append (let* ((from (+ 3 mark))
+                      (end (or (position-if (lambda (c) (or (find c "/?#,; ") (member c '(#\Tab #\Newline)))) value :start from)
+                               (length value)))
+                      (at (position #\@ value :start from :end end :from-end t))
+                      (colon (and at (position #\: value :start from :end at))))
+                 (setf start from)
+                 (and colon (>= (- at colon 1) 4) (list (subseq value (1+ colon) at))))))
