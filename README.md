@@ -33,7 +33,6 @@ is what a new cell is copied from.
 | [`nodecode-github-copilot`](providers/nodecode-github-copilot) | GitHub Copilot: a GitHub device sign-in, and Copilot's Messages, chat and Responses wires as one provider. |
 | [`nodecode-gitlab-duo`](providers/nodecode-gitlab-duo) | GitLab Duo Non-Agentic: Duo's chat models through GitLab's AI gateway, as a Nodecode provider. |
 | [`nodecode-gitlab-duo-agent`](providers/nodecode-gitlab-duo-agent) | GitLab Duo Agent: the Duo Workflow Service as a Nodecode provider lane. |
-| [`nodecode-google-antigravity`](providers/nodecode-google-antigravity) | Antigravity: a Google sign-in, and Antigravity's Cloud Code Assist wire as a lane of its own. |
 | [`nodecode-google-gemini-cli`](providers/nodecode-google-gemini-cli) | Google Cloud Code Assist: a Google sign-in, and the Gemini CLI's wire as a lane of its own. |
 | [`nodecode-google-vertex`](providers/nodecode-google-vertex) | Google Vertex AI: Gemini, Claude and partner models on a Google Cloud project, with an API key or Application Default Credentials. |
 | [`nodecode-kilo`](providers/nodecode-kilo) | Kilo Gateway: sign in with a device code, and serve its models. |
