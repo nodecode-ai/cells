@@ -1,0 +1,34 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The key belongs in the environment, not in this file.
+{
+  "stripe": {
+    "enabled": true,
+
+    // Where Stripe's API answers. https://, or http:// on this machine
+    // (a local stripe-mock).
+    "base_url": "https://api.stripe.com",
+
+    // The environment variable holding the key. A restricted key (rk_)
+    // with read access to what the model may see is the safest; a test-mode
+    // key (rk_test_ / sk_test_) first. "api_key" may hold it instead.
+    "api_key_env": "STRIPE_API_KEY",
+
+    // The Stripe-Version header every call sends. "account" sends none,
+    // and the account's default API version answers.
+    "stripe_version": "2026-11-18.endive",
+
+    // Writes: stripe_create_customer, stripe_update (description and
+    // metadata) and stripe_refund. Off, they are refused before any request.
+    // With a live key they also need allow_live_writes.
+    "allow_writes": false,
+    "allow_live_writes": false,
+
+    // One API call's ceiling in seconds, the most objects one list or
+    // search asks for (and the default; Stripe's own ceiling is 100), and
+    // how many characters one answer carries.
+    "timeout": 30,
+    "max_results": 10,
+    "max_chars": 20000
+  }
+}
