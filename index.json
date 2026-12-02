@@ -126,7 +126,7 @@
     {
       "name": "nodecode-acp",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "3308a2bf2f8adfc87d0bf383fbee5ac18ee296ff",
+      "commit": "8d2d76c2c3c4f53907cd02e17dc543c32881babe",
       "path": "providers/nodecode-acp",
       "description": "Claude Code, Codex, Gemini CLI or any ACP agent as a session's agent",
       "license": "MIT",
