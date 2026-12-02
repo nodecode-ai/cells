@@ -1,0 +1,33 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. Semgrep needs no account.
+{
+  "semgrep": {
+    "enabled": true,
+
+    // The argv prefix that runs Semgrep: on PATH, or its absolute path.
+    "command": ["semgrep"],
+
+    // The rules a scan uses when its call names none: registry rulesets
+    // p/NAME, rules r/RULE-ID, or absolute paths of local rule files.
+    "default_config": ["p/default"],
+
+    // The severity floor when a call names none: low, medium, high, critical.
+    "severity": "low",
+
+    // One run's ceiling in seconds, how much one answer carries, and how
+    // many finding lines it lists.
+    "timeout_seconds": 900,
+    "max_output_chars": 20000,
+    "max_findings": 200,
+
+    // Ceilings a call may lower but never raise; 0 sets none.
+    "max_target_bytes": 1000000,
+    "jobs": 0,
+    "rule_timeout": 5,
+
+    // Off: a `semgrep login' or SEMGREP_APP_TOKEN on this machine does not
+    // apply, and every scan is anonymous.
+    "use_login": false
+  }
+}
