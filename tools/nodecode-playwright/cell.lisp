@@ -57,7 +57,7 @@ set that list. The operator checks node, Playwright and the browser with /playwr
     ("viewport_height" :integer :default 800 :min 200
      :doc "the browser window's height in CSS pixels")
     ("allowed_hosts" :list :default '()
-     :doc "the only hosts (app.example.com) and *.domains a page may open or move to; empty lets in any http(s) host")
+     :doc "the only hosts (app.example.com) and *.domains a page or its iframes may open or move to; empty lets in any http(s) host")
     ("allow_eval" :boolean :default nil
      :doc "let playwright_eval run the model's JavaScript in pages"))
   (:help :playwright

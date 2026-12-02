@@ -77,7 +77,8 @@ ERR and STATUS, each evaluated per run."
       (is (not (opened-p "https://evil.com/")) "an unlisted host is refused")
       (is (not (opened-p "https://app.example.com.evil.com/")) "so is a listed name inside another host")
       (is (not (opened-p "https://evil.com#@app.example.com")) "or after a fragment")
-      (is (opened-p "https://user@evil.com@app.example.com/") "the host is what follows the last @, as browsers read it"))
+      (is (not (opened-p "https://user@evil.com@app.example.com/")) "a URL carrying user@ is refused, so no host hides behind one")
+      (is (not (opened-p "https://evil.com\\@app.example.com/")) "and one with a backslash, which a browser reads as a slash"))
     (is (search "not in the playwright section's allowed_hosts" (playwright-call "playwright_open" "{\"url\": \"https://evil.com/\"}")) "the refusal names the setting")
     (is (equalp #("app.example.com" "*.example.org") (last-job "allowed_hosts")) "and the driver gets the list, for redirects")))
 
@@ -204,3 +205,32 @@ when node is not on PATH."
       (is (search "allowed_hosts" (gethash "message" answer "")) "and a host allowed_hosts does not cover, by the same rule"))
     (let ((answer (driver-answer "not json")))
       (is (equal "job" (gethash "kind" answer)) "and a job that is not JSON"))))
+
+;;; --- review regressions --------------------------------------------------------
+
+(deftest playwright-cell-ipv6-hosts ()
+  (dolist (rule '("::1" "[::1]"))
+    (with-playwright ("allowed_hosts" (vector rule)) ()
+      (playwright-call "playwright_open" "{\"url\": \"http://[::1]:8080/\"}")
+      (is (= 1 (length *playwright-runs*)) "an IPv6 host is let in, the rule written with or without brackets"))))
+
+(deftest playwright-cell-a-folder-is-no-file ()
+  (with-playwright () ()
+    (let ((folder (namestring (merge-pathnames "nodecode-playwright-test.png/" (uiop:temporary-directory)))))
+      (ensure-directories-exist folder)
+      (unwind-protect
+           (is (search "is a folder" (playwright-call "playwright_screenshot" (format nil "{\"url\": \"https://x.example/\", \"path\": ~s}" (string-right-trim "/" folder)))) "a path that is a folder is refused")
+        (uiop:delete-empty-directory folder))
+      (is (null *playwright-runs*) "before a browser runs"))))
+
+(deftest playwright-cell-real-driver-reads-urls-safely ()
+  (when (ignore-errors (nlk:run-bounded '("node" "--version") :seconds 30))
+    (let ((answer (driver-answer "{\"action\":\"open\",\"url\":\"http://[bad\"}")))
+      (is (equal "refused" (gethash "kind" answer)) "a malformed URL is refused, not thrown"))
+    (let ((answer (driver-answer "{\"action\":\"open\",\"url\":\"http://[bad\",\"allowed_hosts\":[\"x.example\"]}")))
+      (is (equal "refused" (gethash "kind" answer)) "with allowed_hosts too"))
+    (dolist (rule '("::1" "[::1]"))
+      (let ((answer (driver-answer (format nil "{\"action\":\"open\",\"url\":\"http://[::1]:8080/\",\"allowed_hosts\":[~s],\"module_path\":\"/nonexistent-nodecode-test\"}" rule))))
+        (is (not (equal "refused" (gethash "kind" answer))) "the driver lets an IPv6 host in too, either way it is written")))
+    (let ((answer (driver-answer "{\"action\":\"open\",\"url\":\"file://x.example/etc/passwd\",\"allowed_hosts\":[\"x.example\"]}")))
+      (is (equal "refused" (gethash "kind" answer)) "a file: URL on an allowed host is still refused"))))

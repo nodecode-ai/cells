@@ -56,7 +56,7 @@ names first, a literal url second, NIL when neither holds one."
 
 (nle:define-cell postgres
   (:section ("postgres")
-    (:guide "install the PostgreSQL client (psql 12 or later) and put a postgresql://user:password@host:5432/dbname URL in the environment variable url_env names (POSTGRES_URL); a read-only role is the safest user")
+    (:guide "install the PostgreSQL client (psql 16 or later) and put a postgresql://user:password@host:5432/dbname URL in the environment variable url_env names (POSTGRES_URL); a read-only role is the safest user")
     ("command" :string :default "psql"
      :doc "the psql binary: a name on PATH or an absolute path")
     ("url_env" :env :default "POSTGRES_URL"

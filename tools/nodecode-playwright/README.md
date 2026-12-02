@@ -23,7 +23,7 @@ See [`config.example.jsonc`](config.example.jsonc):
 | `max_chars` | `30000` | How many characters of page text one answer carries. |
 | `viewport_width` | `1280` | The browser window's width in CSS pixels. |
 | `viewport_height` | `800` | The browser window's height in CSS pixels. |
-| `allowed_hosts` | `[]` | The only hosts (`app.example.com`) and `*.domains` a page may open or move to. Empty lets in any http(s) host. |
+| `allowed_hosts` | `[]` | The only hosts (`app.example.com`) and `*.domains` a page or its iframes may open or move to. Empty lets in any http(s) host. |
 | `allow_eval` | `false` | Let `playwright_eval` run the model's JavaScript in pages. |
 
 ## Use it
@@ -49,14 +49,14 @@ Every tool takes `url`, plus `wait_until` (`load`, `domcontentloaded`, `networki
 ## What each call can reach
 
 - Every call is a fresh headless browser with a fresh context: no cookies, no logins, no storage carried between calls, downloads refused, service workers blocked. The browser closes when the call answers.
-- Only `http://` and `https://` URLs open. `file:`, `data:`, `javascript:` and the browser's own pages are refused, by the cell and again by the driver.
-- With `allowed_hosts` set, the page itself stays on those hosts: the first URL, every redirect hop (checked before the browser follows it) and any navigation a script starts. A `*.example.org` entry covers the names under `example.org`, not `example.org` itself. Scripts, images and frames the page loads from other hosts still load; the list bounds where the page goes, not what it includes.
+- Only `http://` and `https://` URLs open. `file:`, `data:`, `javascript:` and the browser's own pages are refused, by the cell and again by the driver, and so is a URL carrying `user@` or a backslash, so the host checked is the host opened.
+- With `allowed_hosts` set, every document stays on those hosts: the page and each iframe in it, through the first URL, every redirect hop (checked before the browser follows it, a malformed `Location` refused) and any navigation a script starts, also while waiting for `wait_for`. An iframe that would leave is left empty and the page goes on; the page itself leaving fails the call. A `*.example.org` entry covers the names under `example.org`, not `example.org` itself; an IPv6 address may be written with or without brackets. Scripts, images, styles and fetches from other hosts still load: the list bounds which documents open, not what a document includes.
 - `playwright_eval` is off until the operator sets `allow_eval`. `playwright_snapshot` and `playwright_extract` read pages without running the model's code.
 - One call is bounded twice: the driver stops itself 15 seconds past `timeout_seconds`, and the cell stops the driver 30 seconds past it.
 
 ## How it runs
 
-Each tool call writes one JSON job on the standard input of `node driver.mjs`. [`driver.mjs`](driver.mjs) is this cell's own script: it finds Playwright where you installed it, opens the page, does the one thing asked, prints one JSON line and exits. Nothing of the call rides the command line.
+Each tool call writes one JSON job on the standard input of `node driver.mjs`. [`driver.mjs`](driver.mjs) is this cell's own script: it finds Playwright where you installed it (`module_path`, `NODE_PATH`, the working folder, and only when none of those has it, `npm root -g`), opens the page, does the one thing asked, prints one JSON line and exits. Nothing of the call rides the command line.
 
 ## Test
 

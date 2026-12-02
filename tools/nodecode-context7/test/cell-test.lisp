@@ -149,3 +149,24 @@ are (FRAGMENT FORM), tried in order, FORM answering (values TEXT STATUS)."
       (is (search "context7_resolve" text) "resolve is named")
       (is (search "context7_docs" text) "docs too")
       (is (search "never shown" text) "and that the key is never shown"))))
+
+;;; --- review regressions --------------------------------------------------------
+
+(deftest context7-cell-scrub-never-loops ()
+  (dolist (secret '("redact" "dact" "edac" "acted]" "[redacted]"))
+    (with-cell-stop ((context7-start "api_key" secret))
+      (let ((scrubbed (handler-case (sb-ext:with-timeout 5 (nodecode-context7::scrub (format nil "bad key ~a here ~a" secret secret)))
+                        (sb-ext:timeout () :looped))))
+        (is (equal "bad key [redacted] here [redacted]" scrubbed) "a key that [redacted] contains is scrubbed once per place, without looping")))))
+
+(deftest context7-cell-base-url-names-the-host-the-key-reaches ()
+  (dolist (url '("http://evil.test\\@127.0.0.1" "http://evil.test@127.0.0.1" "https://user:pw@api.example.com"
+                 "https://api.example.com?x=1" "https://api.example.com#f" "https://api .example.com"
+                 "https://api.example.com:99999" "https://api.example.com:x" "https://a:b:c" "ftp://api.example.com"
+                 "https://" "api.example.com" "https://[::1" "http://127.0.0.1.evil.test" "http://example.com"))
+    (with-cell-stop ((context7-start "api_key" +context7-key+ "base_url" url))
+      (is (handler-case (progn (nodecode-context7::base-url) nil) (nodecode-context7::context7-error () t)) "a base_url whose host is not plain, or http past this machine, is refused")))
+  (dolist (pair '(("HTTPS://API.example.com/" "https://API.example.com") ("https://example.com/base/" "https://example.com/base")
+                  ("http://127.0.0.2:8080" "http://127.0.0.2:8080") ("HTTP://[::1]:3000" "http://[::1]:3000") ("http://localhost" "http://localhost")))
+    (with-cell-stop ((context7-start "api_key" +context7-key+ "base_url" (first pair)))
+      (is (equal (second pair) (nodecode-context7::base-url)) "https anywhere and http on this machine are kept, the scheme lowered"))))

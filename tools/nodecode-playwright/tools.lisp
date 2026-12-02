@@ -55,6 +55,8 @@ system's temp folder when GIVEN is blank."
           (fail "path must end in ~{.~a~^ or ~}; it read ~s" extensions path))
         (unless (uiop:directory-exists-p (uiop:pathname-directory-pathname pathname))
           (fail "the folder ~a does not exist" (namestring (uiop:pathname-directory-pathname pathname))))
+        (when (uiop:directory-exists-p (uiop:ensure-directory-pathname pathname))
+          (fail "~a is a folder; name a file in it" path))
         path)))
 
 ;;; --- open -----------------------------------------------------------------------

@@ -34,7 +34,7 @@
   (let ((rules (setting :allowed-hosts)))
     (or (null rules)
         (some (lambda (rule)
-                (let ((rule (string-downcase (nlk:trimmed rule))))
+                (let ((rule (string-downcase (string-trim "[]" (nlk:trimmed rule)))))
                   (if (uiop:string-prefix-p "*." rule)
                       (and (> (length host) (1- (length rule)))
                            (uiop:string-suffix-p host (subseq rule 1)))
@@ -51,6 +51,14 @@
       (fail "only http:// and https:// URLs are opened (file:, data:, javascript: and the browser's own pages are not); it read ~s" (nlk:clip url 200)))
     (when (find-if (lambda (c) (or (char<= c #\Space) (char= c #\Rubout))) url)
       (fail "the URL has a space or a control character in it; encode it (%20)"))
+    (let* ((start (+ 3 (search "://" url)))
+           (authority (subseq url start (or (position-if (lambda (c) (find c "/?#")) url :start start) (length url)))))
+      ;; A browser reads a backslash as a slash and drops user@ from the
+      ;; host; refusing both keeps the host checked here the host opened.
+      (when (find #\\ url)
+        (fail "the URL has a backslash in it; write / or encode it (%5C)"))
+      (when (find #\@ authority)
+        (fail "the URL carries a user name (user@host); open the host without it")))
     (unless (host-allowed-p (url-host url))
       (fail "~a is not in the playwright section's allowed_hosts (~{~a~^, ~})" (url-host url) (setting :allowed-hosts)))
     url))

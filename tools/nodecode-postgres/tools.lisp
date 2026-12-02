@@ -55,7 +55,7 @@ max_rows + 1 rows."
   (let ((read-only (not (setting :allow-writes))))
     (multiple-value-bind (out err status)
         (psql (list (if read-only "BEGIN TRANSACTION READ ONLY" "BEGIN")
-                    (format nil "DECLARE nodecode_rows NO SCROLL CURSOR FOR ~a" statement)
+                    (bound (format nil "DECLARE nodecode_rows NO SCROLL CURSOR FOR ~a" statement))
                     (format nil "FETCH FORWARD ~d FROM nodecode_rows" (1+ (setting :max-rows)))
                     (if read-only "ROLLBACK" "COMMIT"))
               :quiet t :read-only read-only)
@@ -67,7 +67,7 @@ max_rows + 1 rows."
   "Run SQL, one of this file's catalog queries, read-only => its CSV."
   (multiple-value-bind (out err status)
       (psql (list "BEGIN TRANSACTION READ ONLY"
-                  (format nil "DECLARE nodecode_rows NO SCROLL CURSOR FOR ~a" sql)
+                  (bound (format nil "DECLARE nodecode_rows NO SCROLL CURSOR FOR ~a" sql))
                   (format nil "FETCH FORWARD ~d FROM nodecode_rows" (1+ (setting :max-rows)))
                   "ROLLBACK")
             :quiet t :read-only t)
@@ -101,13 +101,11 @@ max_rows + 1 rows."
   "postgres_query: one statement => its rows."
   (let* ((statement (single-statement (query-sql call)))
          (keyword (first-keyword statement)))
-    (when (and (plusp (length (nlk:trimmed statement))) (char= #\\ (char (nlk:trimmed statement) 0)))
-      (fail "psql's backslash commands are not run; send SQL"))
     (cond ((member keyword +cursor-keywords+ :test #'equal)
            (rows-answer (format nil "~a (~a)" keyword (mode-words)) (read-rows statement)))
           ((member keyword +reading-keywords+ :test #'equal)
            (multiple-value-bind (out err status)
-               (psql (list "BEGIN TRANSACTION READ ONLY" statement "ROLLBACK") :quiet t :read-only t
+               (psql (list "BEGIN TRANSACTION READ ONLY" (bound statement) "ROLLBACK") :quiet t :read-only t
                      :format (if (equal keyword "EXPLAIN") :plain :csv))
              (unless (eql status 0)
                (fail "~a" (psql-failure err status)))
@@ -117,7 +115,7 @@ max_rows + 1 rows."
           ((not (setting :allow-writes))
            (fail "~a does not read, and the postgres section is read-only: this cell runs SELECT, WITH, VALUES, TABLE, EXPLAIN and SHOW; the operator turns allow_writes on to run anything else"
                  (or keyword "this statement")))
-          (t (multiple-value-bind (out err status) (psql (list statement))
+          (t (multiple-value-bind (out err status) (psql (list (bound statement)))
                (unless (eql status 0)
                  (fail "~a" (psql-failure err status)))
                (let ((text (string-right-trim '(#\Newline) out)))
@@ -139,7 +137,7 @@ max_rows + 1 rows."
       (fail "send the statement without EXPLAIN; set analyze to run it"))
     (multiple-value-bind (out err status)
         (psql (list "BEGIN TRANSACTION READ ONLY"
-                    (format nil "EXPLAIN (~:[COSTS~;ANALYZE, BUFFERS~]) ~a" analyze statement)
+                    (bound (format nil "EXPLAIN (~:[COSTS~;ANALYZE, BUFFERS~]) ~a" analyze statement))
                     "ROLLBACK")
               :quiet t :read-only t :format :plain)
       (unless (eql status 0)

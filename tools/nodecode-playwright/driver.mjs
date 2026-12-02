@@ -39,43 +39,85 @@ function readJob() {
   return JSON.parse(text);
 }
 
-function searchDirectories(job) {
+function nearDirectories(job) {
   const dirs = [];
   if (job.module_path) dirs.push(job.module_path);
   for (const entry of (process.env.NODE_PATH || '').split(path.delimiter)) if (entry) dirs.push(entry);
   dirs.push(process.cwd());
-  try {
-    const root = execFileSync('npm', ['root', '-g'], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    if (root) dirs.push(root);
-  } catch { /* no npm: the other places still count */ }
   return dirs;
 }
 
+function npmGlobalRoot() {
+  try {
+    return execFileSync('npm', ['root', '-g'], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch { return null; }
+}
+
+function loadFrom(dir) {
+  const require = createRequire(path.join(path.resolve(dir), 'noop.js'));
+  const names = ['playwright', 'playwright-core'];
+  if (['playwright', 'playwright-core'].includes(path.basename(dir))) names.unshift(path.resolve(dir));
+  for (const name of names) {
+    let resolved;
+    try { resolved = require.resolve(name); } catch { continue; }
+    const module = require(resolved);
+    let version = '';
+    try { version = require(path.isAbsolute(name) ? path.join(name, 'package.json') : `${name}/package.json`).version || ''; }
+    catch { /* the version is a courtesy */ }
+    return { module, version };
+  }
+  return null;
+}
+
 function loadPlaywright(job) {
-  const dirs = searchDirectories(job);
+  const dirs = nearDirectories(job);
   for (const dir of dirs) {
-    const require = createRequire(path.join(path.resolve(dir), 'noop.js'));
-    const names = ['playwright', 'playwright-core'];
-    if (['playwright', 'playwright-core'].includes(path.basename(dir))) names.unshift(path.resolve(dir));
-    for (const name of names) {
-      let resolved;
-      try { resolved = require.resolve(name); } catch { continue; }
-      const module = require(resolved);
-      let version = '';
-      try { version = require(path.isAbsolute(name) ? path.join(name, 'package.json') : `${name}/package.json`).version || ''; }
-      catch { /* the version is a courtesy */ }
-      return { module, version, searched: dirs };
-    }
+    const found = loadFrom(dir);
+    if (found) return { ...found, searched: dirs };
+  }
+  // npm is asked for its global root only when no nearer place has
+  // Playwright, so a configured call spawns nothing but the browser.
+  const root = npmGlobalRoot();
+  if (root) {
+    dirs.push(root);
+    const found = loadFrom(root);
+    if (found) return { ...found, searched: dirs };
   }
   return { module: null, searched: dirs };
 }
 
+// new URL throws on a malformed URL (http://[bad) or Location header; every
+// parse here answers null instead.
+function parsed(url, base) {
+  try { return base === undefined ? new URL(url) : new URL(url, base); } catch { return null; }
+}
+
+// URL.hostname keeps an IPv6 address's brackets; allowed_hosts and the cell
+// write it either way.
+function bare(host) {
+  const value = String(host).trim().toLowerCase();
+  return value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value;
+}
+
+function webUrl(url) {
+  const value = parsed(url);
+  return value && (value.protocol === 'http:' || value.protocol === 'https:') ? value : null;
+}
+
+function hostName(url) {
+  const value = parsed(url);
+  return value ? bare(value.hostname) : String(url);
+}
+
+// True when URL is http(s) and its host is one allowed_hosts lets in (any,
+// when the list is empty). A *.domain covers the names under it, not itself.
 function hostAllowed(url, allowed) {
+  const value = webUrl(url);
+  if (!value) return false;
   if (!allowed || allowed.length === 0) return true;
-  let host;
-  try { host = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  const host = bare(value.hostname);
   return allowed.some((entry) => {
-    const rule = String(entry).toLowerCase();
+    const rule = bare(entry);
     if (rule.startsWith('*.')) return host.endsWith(rule.slice(1)) && host.length > rule.length - 1;
     return host === rule;
   });
@@ -151,8 +193,8 @@ async function main() {
   let job;
   try { job = readJob(); } catch (error) { return answer(failure('job', `the job is not JSON: ${firstPart(error)}`), 2); }
   if (job.action !== 'check') {
-    if (!/^https?:\/\//i.test(job.url || '')) return answer(failure('refused', 'only http:// and https:// URLs are opened'), 2);
-    if (!hostAllowed(job.url, job.allowed_hosts)) return answer(failure('refused', `${new URL(job.url).hostname} is not in the playwright section's allowed_hosts`), 2);
+    if (!/^https?:\/\//i.test(job.url || '') || !webUrl(job.url)) return answer(failure('refused', 'only http:// and https:// URLs a browser can read are opened'), 2);
+    if (!hostAllowed(job.url, job.allowed_hosts)) return answer(failure('refused', `${hostName(job.url)} is not in the playwright section's allowed_hosts`), 2);
   }
 
   const found = loadPlaywright(job);
@@ -198,48 +240,65 @@ async function main() {
     page.on('pageerror', (error) => consoleErrors.push(firstPart(error).slice(0, 300)));
     let blocked = null;
     const limited = job.allowed_hosts && job.allowed_hosts.length > 0;
+    const outside = (url) => {
+      const value = parsed(url);
+      if (value && !webUrl(url)) return `the page went to a ${value.protocol} URL, and only http:// and https:// are opened`;
+      return `the page went to ${hostName(url)}, which is not in the playwright section's allowed_hosts`;
+    };
     if (limited) {
-      // A redirect or a script may move the page; the main frame stays on the
-      // allowed hosts. A route sees only the first URL of a redirect chain, so
-      // a navigation is fetched without following redirects and each hop's
-      // Location is checked before the browser follows it.
+      // Every navigation, the main frame's and each iframe's, stays on the
+      // allowed hosts, redirects and script navigations included. A route
+      // sees only the first URL of a redirect chain, so a navigation is
+      // fetched without following redirects and each hop's Location is
+      // checked before the browser follows it. An iframe that would leave is
+      // aborted and the page goes on without it; the main frame leaving
+      // fails the call.
       await context.route('**/*', async (route) => {
         const request = route.request();
-        if (!(request.isNavigationRequest() && request.frame() === page.mainFrame())) return route.continue();
-        if (!hostAllowed(request.url(), job.allowed_hosts)) {
-          blocked = request.url();
+        if (!request.isNavigationRequest()) return route.continue();
+        const main = request.frame() === page.mainFrame();
+        const refuse = (why) => {
+          if (main && !blocked) blocked = why;
           return route.abort('blockedbyclient');
-        }
+        };
+        if (!hostAllowed(request.url(), job.allowed_hosts)) return refuse(outside(request.url()));
         let response;
         try { response = await route.fetch({ maxRedirects: 0 }); }
         catch { return route.abort('failed'); }
         const location = response.headers()['location'];
         if (response.status() >= 300 && response.status() < 400 && location) {
-          const next = new URL(location, request.url()).href;
-          if (!hostAllowed(next, job.allowed_hosts)) {
-            blocked = next;
-            return route.abort('blockedbyclient');
-          }
+          const next = parsed(location, request.url());
+          if (!next) return refuse('the page was redirected to a Location that is not a URL');
+          if (!hostAllowed(next.href, job.allowed_hosts)) return refuse(outside(next.href));
         }
         return route.fulfill({ response });
       });
     }
+    // Whether the page has left the allowed hosts: asked after it opens,
+    // after waiting, and after acting, so a late navigation cannot pass.
+    const escaped = () => blocked || (limited && !hostAllowed(page.url(), job.allowed_hosts) ? outside(page.url()) : null);
     const started = Date.now();
     let response;
     try {
       response = await page.goto(job.url, { waitUntil: job.wait_until || 'load' });
     } catch (error) {
-      if (blocked) return answer(failure('refused', `the page went to ${new URL(blocked).hostname}, which is not in the playwright section's allowed_hosts`), 2);
+      if (escaped()) return answer(failure('refused', escaped()), 2);
       return answer(failure('navigation', firstPart(error)), 2);
     }
-    if (blocked || (limited && !hostAllowed(page.url(), job.allowed_hosts))) {
-      return answer(failure('refused', `the page went to ${new URL(blocked || page.url()).hostname}, which is not in the playwright section's allowed_hosts`), 2);
-    }
+    if (escaped()) return answer(failure('refused', escaped()), 2);
     if (job.wait_for) {
       try { await page.waitForSelector(job.wait_for, { state: 'visible' }); }
-      catch (error) { return answer(failure('wait', `${job.wait_for} did not show: ${firstPart(error)}`), 2); }
+      catch (error) {
+        if (escaped()) return answer(failure('refused', escaped()), 2);
+        return answer(failure('wait', `${job.wait_for} did not show: ${firstPart(error)}`), 2);
+      }
+      if (escaped()) return answer(failure('refused', escaped()), 2);
     }
     const result = await act(page, job, response, consoleErrors);
+    if (escaped()) {
+      if (result.path) fs.rmSync(result.path, { force: true });
+      return answer(failure('refused', escaped()), 2);
+    }
     answer({
       ok: true,
       action: job.action,

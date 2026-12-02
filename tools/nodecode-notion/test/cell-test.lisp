@@ -292,3 +292,36 @@
       (is (search "shared" text) "that pages must be shared")
       (is (search "read_only" text) "read_only")
       (is (search "never shown" text) "and that the token is never shown"))))
+
+;;; --- review regressions --------------------------------------------------------
+
+(deftest notion-cell-scrub-never-loops ()
+  (dolist (secret '("redact" "dact" "edac" "acted]" "[redacted]"))
+    (with-cell-stop ((notion-start "token" secret))
+      (let ((scrubbed (handler-case (sb-ext:with-timeout 5 (nodecode-notion::scrub (format nil "bad token ~a here ~a" secret secret)))
+                        (sb-ext:timeout () :looped))))
+        (is (equal "bad token [redacted] here [redacted]" scrubbed) "a token that [redacted] contains is scrubbed once per place, without looping")))))
+
+(deftest notion-cell-base-url-names-the-host-the-token-reaches ()
+  (dolist (url '("http://evil.test\\@127.0.0.1" "http://evil.test@127.0.0.1" "https://user:pw@api.example.com"
+                 "https://api.example.com?x=1" "https://api.example.com#f" "https://api .example.com"
+                 "https://api.example.com:99999" "https://api.example.com:x" "https://a:b:c" "ftp://api.example.com"
+                 "https://" "api.example.com" "https://[::1" "http://127.0.0.1.evil.test" "http://example.com"))
+    (with-cell-stop ((notion-start "token" +notion-token+ "base_url" url))
+      (is (handler-case (progn (nodecode-notion::base-url) nil) (nodecode-notion::notion-error () t)) "a base_url whose host is not plain, or http past this machine, is refused")))
+  (dolist (pair '(("HTTPS://API.example.com/" "https://API.example.com") ("https://example.com/base/" "https://example.com/base")
+                  ("http://127.0.0.2:8080" "http://127.0.0.2:8080") ("HTTP://[::1]:3000" "http://[::1]:3000") ("http://localhost" "http://localhost")))
+    (with-cell-stop ((notion-start "token" +notion-token+ "base_url" (first pair)))
+      (is (equal (second pair) (nodecode-notion::base-url)) "https anywhere and http on this machine are kept, the scheme lowered"))))
+
+(deftest notion-cell-block-paging-cannot-loop ()
+  (with-notion () ((:get "children" (values (notion-json "{'has_more':true,'next_cursor':'same','results':[]}") 200)))
+    (let ((answer (handler-case (sb-ext:with-timeout 10 (notion-call "notion_read_blocks" (format nil "{\"block_id\": ~s}" +page-id+)))
+                    (sb-ext:timeout () :looped))))
+      (is (stringp answer) "a page of no blocks that says more exist ends the read")
+      (is (= 1 (length *notion-requests*)) "after one request")))
+  (with-notion () ((:get "children" (values (notion-json "{'has_more':true,'next_cursor':'same','results':[{'id':'c1','type':'paragraph','has_children':false,'paragraph':{'rich_text':[{'plain_text':'x'}]}}]}") 200)))
+    (let ((answer (handler-case (sb-ext:with-timeout 10 (notion-call "notion_read_blocks" (format nil "{\"block_id\": ~s}" +page-id+)))
+                    (sb-ext:timeout () :looped))))
+      (is (stringp answer) "a cursor Notion already gave ends the read")
+      (is (= 2 (length *notion-requests*)) "once it comes back"))))

@@ -5,7 +5,7 @@
   "postgres": {
     "enabled": true,
 
-    // The psql binary (12 or later): a name on PATH or an absolute path.
+    // The psql binary (16 or later): a name on PATH or an absolute path.
     "command": "psql",
 
     // The environment variable holding the connection URL,

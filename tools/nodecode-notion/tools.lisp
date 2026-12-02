@@ -64,14 +64,20 @@ call left it out, refused outside 1 to max_results."
 (defun children (id budget &optional start)
   "Up to BUDGET child blocks of block or page ID from START => (values
 BLOCKS NEXT-CURSOR), NEXT-CURSOR when more remain."
-  (let ((blocks '()) (next start))
+  (let ((blocks '()) (next start) (seen '()))
     (loop
       (let* ((size (min 100 (- budget (length blocks))))
-             (object (call-api :get (format nil "blocks/~a/children?page_size=~d~@[&start_cursor=~a~]" id size next))))
-        (setf blocks (append blocks (items object "results"))
+             (object (call-api :get (format nil "blocks/~a/children?page_size=~d~@[&start_cursor=~a~]" id size next)))
+             (page (items object "results")))
+        (setf blocks (append blocks page)
               next (and (eq t (field object "has_more")) (field object "next_cursor")))
         (when (or (not (stringp next)) (>= (length blocks) budget))
-          (return (values blocks (and (stringp next) next))))))))
+          (return (values blocks (and (stringp next) next))))
+        ;; A page with no blocks, or a cursor Notion already gave, would
+        ;; never end: stop there rather than ask again.
+        (when (or (null page) (member next seen :test #'string=) (equal next start))
+          (return (values blocks nil)))
+        (push next seen)))))
 
 (defun block-text (id depth &optional start)
   "The blocks under ID as lines, children indented to DEPTH levels, inside
