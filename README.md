@@ -55,10 +55,12 @@ is what a new cell is copied from.
 | [`nodecode-chrome`](tools/nodecode-chrome) | **ships** Drive Chrome; needs the companion extension. |
 | [`nodecode-cron`](tools/nodecode-cron) | **ships** Prompts that run on a schedule. |
 | [`nodecode-cyber-security`](tools/nodecode-cyber-security) | **ships** Cyber security: the latest breaches and the fix for each, re-scanned every 6 hours; checks your server and website and walks you through patching. |
+| [`nodecode-docker`](tools/nodecode-docker) | Docker, read-only: containers, logs, inspect, stats, images and compose projects; Env values and credentials redacted. |
 | [`nodecode-experience`](tools/nodecode-experience) | **ships** Learns from each turn: reflection and recaps. |
 | [`nodecode-ffuf`](tools/nodecode-ffuf) | ffuf web fuzzing for hidden paths, parameters and virtual hosts, only against targets you list as in scope. |
 | [`nodecode-goal`](tools/nodecode-goal) | **ships** Keeps a session taking turns until its goal's check passes. |
 | [`nodecode-guard`](tools/nodecode-guard) | **ships** Refuses risky shell commands before they run. |
+| [`nodecode-kubectl`](tools/nodecode-kubectl) | Kubernetes, read-only through kubectl: get, describe, logs, events and top; Secrets always refused, env values redacted. |
 | [`nodecode-lsp`](tools/nodecode-lsp) | Language servers for Nodecode: diagnostics on write, navigation and rename verbs. |
 | [`nodecode-mcp`](tools/nodecode-mcp) | **ships** Tools from MCP servers you list in the config. |
 | [`nodecode-nuclei`](tools/nodecode-nuclei) | Nuclei template scans for CVEs, misconfigurations and exposures, only against targets you list as in scope. |
@@ -66,7 +68,10 @@ is what a new cell is copied from.
 | [`nodecode-prs`](tools/nodecode-prs) | **ships** Pull requests ranked and reviewed minutes after each push. |
 | [`nodecode-qa`](tools/nodecode-qa) | **ships** Anonymous usage counts, one page a week, sent only if you say so. |
 | [`nodecode-security-audit`](tools/nodecode-security-audit) | Cloudflare's security-audit skill: multi-phase security audits with independently verified, machine-readable findings. |
+| [`nodecode-semgrep`](tools/nodecode-semgrep) | Semgrep static analysis of local code with registry or local rules; findings by rule, severity and line, matched code never shown. |
+| [`nodecode-stripe`](tools/nodecode-stripe) | Stripe balance, customers, invoices, subscriptions, charges and payments; read-only unless you allow writes, live or test mode on every answer. |
 | [`nodecode-subfinder`](tools/nodecode-subfinder) | Passive subdomain discovery with subfinder, each host once with every source that named it. |
+| [`nodecode-supabase`](tools/nodecode-supabase) | Supabase projects, tables, read-only SQL, PostgREST selects, migrations and logs through the Management API. |
 | [`nodecode-team`](tools/nodecode-team) | **ships** Several sessions work one task together in a shared folder. |
 | [`nodecode-trivy`](tools/nodecode-trivy) | Trivy scans of projects, images, repositories, IaC and SBOMs; secrets named by rule and line, never shown. |
 | [`nodecode-typesafe`](tools/nodecode-typesafe) | TypeSafe: typed judgments over a state (System One), called through eval. |
