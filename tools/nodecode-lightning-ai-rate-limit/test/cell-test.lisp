@@ -8,17 +8,17 @@
 
 (in-package #:nodecode.test)
 
-(define-test-slice "lightning-ai" "LIGHTNING-AI" :start nodecode-lightning-ai:start-cell)
+(define-test-slice "lightning-ai-rate-limit" "LIGHTNING-AI-RATE-LIMIT" :start nodecode-lightning-ai-rate-limit:start-cell)
 
 ;;; --- lifecycle ---------------------------------------------------------------
 
-(define-cell-lifecycle-tests "lightning-ai"
+(define-cell-lifecycle-tests "lightning-ai-rate-limit"
   (:config "hosts" (vector "lightning.ai"))
   (:hooks 'nodecode.evolved::walk-provider-stream)
-  (:command "lightning-ai")
-  (:help :lightning-ai)
+  (:command "lightning-ai-rate-limit")
+  (:help :lightning-ai-rate-limit)
   (:running
-   (is (search "lightning.ai" (nodecode-lightning-ai::status-text)) "the report names the host the gate holds"))
+   (is (search "lightning.ai" (nodecode-lightning-ai-rate-limit::status-text)) "the report names the host the gate holds"))
   (:refused nil))
 
 ;;; --- helpers -----------------------------------------------------------------
@@ -31,15 +31,15 @@
 by exactly what it asked for, and records the ask in *WAITS*."
   `(let* ((now ,start)
           (*waits* '())
-          (nodecode-lightning-ai::*clock* (lambda () now))
-          (nodecode-lightning-ai::*sleeper* (lambda (seconds)
+          (nodecode-lightning-ai-rate-limit::*clock* (lambda () now))
+          (nodecode-lightning-ai-rate-limit::*sleeper* (lambda (seconds)
                                                (push seconds *waits*)
                                                (incf now seconds))))
      ,@body))
 
 (defun lightning-ai-hook ()
   "The installed advice on the provider transport, or NIL when it is not running."
-  (cell-hook "nodecode-lightning-ai" 'nodecode.evolved::walk-provider-stream))
+  (cell-hook "nodecode-lightning-ai-rate-limit" 'nodecode.evolved::walk-provider-stream))
 
 (defun lightning-ai-provider-config (endpoint)
   "A frozen provider config pointing at ENDPOINT, as a turn carries one."
@@ -60,8 +60,8 @@ by exactly what it asked for, and records the ask in *WAITS*."
 
 ;;; --- the window --------------------------------------------------------------
 
-(deftest lightning-ai-gate-waits-when-the-window-is-full ()
-  (with-cell-stop ((lightning-ai-start "hosts" (vector "lightning.ai") "max_per_minute" 2))
+(deftest lightning-ai-rate-limit-gate-waits-when-the-window-is-full ()
+  (with-cell-stop ((lightning-ai-rate-limit-start "hosts" (vector "lightning.ai") "max_per_minute" 2))
     (with-gate-clock ()
       (multiple-value-bind (answer calls)
           (lightning-ai-call "https://lightning.ai/api/v1/chat/completions")
@@ -75,16 +75,16 @@ by exactly what it asked for, and records the ask in *WAITS*."
           (format nil "the wait runs to the boundary and the settle margin; it was ~a"
                   (first *waits*))))))
 
-(deftest lightning-ai-other-hosts-are-never-held ()
-  (with-cell-stop ((lightning-ai-start "hosts" (vector "lightning.ai") "max_per_minute" 1))
+(deftest lightning-ai-rate-limit-other-hosts-are-never-held ()
+  (with-cell-stop ((lightning-ai-rate-limit-start "hosts" (vector "lightning.ai") "max_per_minute" 1))
     (with-gate-clock ()
       (lightning-ai-call "https://api.example.com/v1/chat/completions")
       (lightning-ai-call "https://api.example.com/v1/chat/completions")
       (is (null *waits*) "a provider that is not Lightning AI is never made to wait")
-      (is (search "0 gated" (nodecode-lightning-ai::status-text)) "and nothing is counted for it"))))
+      (is (search "0 gated" (nodecode-lightning-ai-rate-limit::status-text)) "and nothing is counted for it"))))
 
-(deftest lightning-ai-a-429-parks-the-rest-of-the-window ()
-  (with-cell-stop ((lightning-ai-start "hosts" (vector "lightning.ai") "max_per_minute" 15))
+(deftest lightning-ai-rate-limit-a-429-parks-the-rest-of-the-window ()
+  (with-cell-stop ((lightning-ai-rate-limit-start "hosts" (vector "lightning.ai") "max_per_minute" 15))
     (with-gate-clock ()
       (lightning-ai-call "https://lightning.ai/api/v1/chat/completions")
       (is (signals-error error
@@ -95,18 +95,18 @@ by exactly what it asked for, and records the ask in *WAITS*."
 
 ;;; --- the command, and a start that refuses ------------------------------------
 
-(deftest lightning-ai-command-reports-the-window-and-resets-it ()
-  (with-cell-stop ((lightning-ai-start "hosts" (vector "lightning.ai") "max_per_minute" 15))
+(deftest lightning-ai-rate-limit-command-reports-the-window-and-resets-it ()
+  (with-cell-stop ((lightning-ai-rate-limit-start "hosts" (vector "lightning.ai") "max_per_minute" 15))
     (with-gate-clock ()
       (lightning-ai-call "https://lightning.ai/api/v1/chat/completions")
-      (let ((status (nodecode-lightning-ai::run-slash "" nil)))
+      (let ((status (nodecode-lightning-ai-rate-limit::run-slash "" nil)))
         (is (search "1 of 15" status) "the report counts this window")
         (is (search "lightning.ai" status) "and names the host it gates"))
-      (is (search "cleared" (nodecode-lightning-ai::run-slash "reset" nil)) "reset clears the counters")
-      (is (search "0 of 15" (nodecode-lightning-ai::run-slash "status" nil)) "and the window starts again")
-      (is (search "unknown argument" (nodecode-lightning-ai::run-slash "bogus" nil)) "an unknown word refuses"))))
+      (is (search "cleared" (nodecode-lightning-ai-rate-limit::run-slash "reset" nil)) "reset clears the counters")
+      (is (search "0 of 15" (nodecode-lightning-ai-rate-limit::run-slash "status" nil)) "and the window starts again")
+      (is (search "unknown argument" (nodecode-lightning-ai-rate-limit::run-slash "bogus" nil)) "an unknown word refuses"))))
 
-(deftest lightning-ai-a-start-with-no-hosts-refuses-and-installs-nothing ()
-  (let ((text (refusal-text nlk:config-refusal (lightning-ai-start))))
+(deftest lightning-ai-rate-limit-a-start-with-no-hosts-refuses-and-installs-nothing ()
+  (let ((text (refusal-text nlk:config-refusal (lightning-ai-rate-limit-start))))
     (is (search "hosts" text) "the refusal names the member to set")
     (is (null (lightning-ai-hook)) "and nothing was installed")))

@@ -309,8 +309,8 @@
 
 (deftest honcho-cell-extract-room-speaker-parses-channel-lines ()
   (multiple-value-bind (speaker body)
-      (nodecode-honcho::extract-room-speaker "peasantry1833 (operator) [m123 u456 Sun 2026-11-30 00:12]: hello world")
-    (is (equal "peasantry1833" speaker) "extracts Discord speaker with role")
+      (nodecode-honcho::extract-room-speaker "alice (operator) [m123 u456 Sun 2026-11-30 00:12]: hello world")
+    (is (equal "alice" speaker) "extracts Discord speaker with role")
     (is (equal "hello world" body) "extracts message body after colon"))
   (multiple-value-bind (speaker body)
       (nodecode-honcho::extract-room-speaker "alice [m999]: quick check")
@@ -644,7 +644,7 @@
         (with-stubbed-fdefinition (nodecode-honcho::session-info (sid)
                                    (and sid (values nil "channel")))
           (with-stubbed-fdefinition (nodecode-honcho::read-turn-input (tid)
-                                     (and tid "peasantry1833 (operator) [m123 u456 Sun]: keep replies crisp"))
+                                     (and tid "alice (operator) [m123 u456 Sun]: keep replies crisp"))
             (with-cell-stop ((honcho-start "api_key" "k-test"
                                            "base_url" "https://honcho.test"
                                            "observation_mode" "auto"
@@ -656,7 +656,7 @@
               (let* ((sess-req (find-if (lambda (r) (search "/sessions" (second r))) (honcho-asked)))
                      (sess-body (honcho-request-body sess-req))
                      (peers (nlk:json-value sess-body :object "peers"))
-                     (user-cfg (gethash "peasantry1833" peers))
+                     (user-cfg (gethash "alice" peers))
                      (ai-cfg (gethash "nodecode" peers))
                      (ctx-req (find-if (lambda (r) (eq :get (first r))) (honcho-asked))))
                 (is (not (null user-cfg)) "directional session registers room speaker peer")
@@ -664,7 +664,7 @@
                 (is (eq nil (gethash "observe_others" user-cfg)) "speaker observe_others is false")
                 (is (eq nil (gethash "observe_me" ai-cfg)) "ai observe_me is false")
                 (is (eq t (gethash "observe_others" ai-cfg)) "ai observe_others is true in directional mode")
-                (is (search "peer_target=peasantry1833" (second ctx-req)) "room context targets speaker")
+                (is (search "peer_target=alice" (second ctx-req)) "room context targets speaker")
                 (is (search "peer_perspective=nodecode" (second ctx-req)) "room context sets ai peer_perspective")
                 (is (search "search_query=keep" (second ctx-req)) "room search_query strips speaker prefix"))
               ;; Capture in room attributes message to parsed speaker without header prefix
@@ -672,7 +672,7 @@
               (cell-publish "nodecode-honcho"
                             (cell-frame-op "turn.input_committed" :session "discord-room-1" :turn "t-2"
                                            :payload (nlk:json-object "message"
-                                                                     "peasantry1833 (operator) [m9 u4 Sun]: ship the cell")))
+                                                                     "alice (operator) [m9 u4 Sun]: ship the cell")))
               (cell-publish "nodecode-honcho"
                             (cell-frame-op "turn.assistant_message_completed" :session "discord-room-1" :turn "t-2"
                                            :payload (nlk:json-object "message" "On it.")))
@@ -682,7 +682,7 @@
               (let* ((msg-req (find-if (lambda (r) (search "/messages" (second r))) (honcho-asked)))
                      (msgs (nlk:json-value (honcho-request-body msg-req) :array "messages")))
                 (is (= 2 (length msgs)) "uploaded speaker and assistant messages")
-                (is (equal "peasantry1833" (nlk:json-value (aref msgs 0) :string "peer_id")) "user message attributed to speaker")
+                (is (equal "alice" (nlk:json-value (aref msgs 0) :string "peer_id")) "user message attributed to speaker")
                 (is (equal "ship the cell" (nlk:json-value (aref msgs 0) :string "content")) "speaker prefix stripped before upload")
                 (is (equal "nodecode" (nlk:json-value (aref msgs 1) :string "peer_id")) "assistant message attributed to ai peer")))))))))
 
@@ -779,7 +779,7 @@
                                             :payload (nlk:json-object "message" "Noted.")))
                (cell-publish "nodecode-honcho"
                              (cell-frame-op "turn.completed" :session "discord-lane-cron" :turn turn))))
-        (let* ((spoken "peasantry1833 (operator) [m9 u4 Sun]: ship the cell")
+        (let* ((spoken "alice (operator) [m9 u4 Sun]: ship the cell")
                (fired "[cron \"rollout-check\" fired 2026-11-30 22:31, schedule once, in 25m; its session is cron-rollout-check]: Honcho rollout: 4 of the 9 Discord bots are saving to memory so far.")
                (goal "[goal] Keep going until the check passes: the release builds.")
                (spoken-turn (admitted "channel" spoken))
@@ -805,7 +805,7 @@
               (let ((peer (nlk:json-value (first messages) :string "peer_id"))
                     (cron-filed (find-if (lambda (text) (search "Honcho rollout" text)) texts))
                     (goal-filed (find-if (lambda (text) (search "Keep going" text)) texts)))
-                (is (equal "peasantry1833" peer) "under the speaker's peer")
+                (is (equal "alice" peer) "under the speaker's peer")
                 (is (null cron-filed) "a cron's answer is never filed as a person's words")
                 (is (null goal-filed) "nor is a goal's prompt")))))))))
 

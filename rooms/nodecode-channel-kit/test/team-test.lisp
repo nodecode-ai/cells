@@ -31,7 +31,7 @@ names; forget the thread after."
        (remhash (cons "test" ,thread) nck::*thread-peers*)
        (remhash (cons "test" ,thread) nck::*talk-wakes*))))
 
-(defun said-in-thread (host text &key (user "777") (bot t) (message "9") (name "elektra"))
+(defun said-in-thread (host text &key (user "777") (bot t) (message "9") (name "alpha"))
   "A line USER said in thread 42 of channel 100, marked a peer's where it is one."
   (nck::mark-peer host (test-candidate :is-bot bot :user user :user-name name :thread "42"
                                        :parent "100" :message message :text text)))
@@ -61,10 +61,10 @@ names; forget the thread after."
          (flet ((ask (text bots)
                   (naming-bots (test-candidate :thread "61" :parent "100" :text text) bots)))
            (let ((slots (nck::note-thread-slots host "61" (ask "<@777> <@999> <@888> go"
-                                                                '(("777" . "elektra") ("888" . "hindsight"))))))
+                                                                '(("777" . "alpha") ("888" . "beta"))))))
              (is (equal '("777" "999" "888") slots) "slots are the order the person named the bots in"))
            (let ((slots (nck::note-thread-slots host "61" (ask "<@555> <@999> <@888> more"
-                                                                '(("555" . "new") ("888" . "hindsight"))))))
+                                                                '(("555" . "new") ("888" . "beta"))))))
              (is (equal '("777" "999" "888" "555") slots) "a later ask adds a bot at the end and moves none"))
            (is (= 2 (nck::slot-of host "61" "999"))))
       (nck::forget-board host "61"))))
@@ -72,7 +72,7 @@ names; forget the thread after."
 (deftest channel-team-a-peer-passes-the-user-gate-in-its-thread ()
   ;; A bot that lets in only its people still hears the peers a person called
   ;; in beside it -- there, and only as peers: a bot it never met stays out.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((policy (nck:host-policy host)))
       (is (eq :observe (nck:decide-inbound policy (said-in-thread host "noted"))) "a peer's line is context")
       (is (eq :answer (nck:decide-inbound policy (said-in-thread host "<@999> your turn"))) "and its mention an ask")
@@ -82,7 +82,7 @@ names; forget the thread after."
 (deftest channel-team-a-peers-ask-continues-the-thread-lane ()
   ;; A peer's line that names this bot is the thread's conversation: it goes
   ;; to the lane in that thread, never to a fork blind to its work.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host)))
       (is (eq lane (nck::conversation-lane host (said-in-thread host "<@999> look at this")))))))
 
@@ -90,7 +90,7 @@ names; forget the thread after."
   ;; While this bot's turn runs in a team's thread, a peer's line and a
   ;; person's line said to someone else steer it, framed as what they are;
   ;; a settled lane keeps them as the context of its next ask.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host))
           (steered '()))
       ;; A room that takes a mention, as #general does for most bots.
@@ -100,10 +100,10 @@ names; forget the thread after."
         (is (eq :observe (nck:handle-candidate host (said-in-thread host "**CLAIM** s2 · bisect the config loader"))))
         (is-present (heard (first steered)) "a peer's post steered the running turn"
           (is (eq lane (first heard)))
-          (is (search "A CLAIM post from your peer s2, elektra" (nck::ask-prompt (second heard))))
+          (is (search "A CLAIM post from your peer s2, alpha" (nck::ask-prompt (second heard))))
           (is (search "bisect the config loader" (nck::ask-prompt (second heard))))
           (is (null (nck::ask-message-id (second heard))) "and binds no address"))
-        (nck:handle-candidate host (said-in-thread host "elektra, check the tests too"
+        (nck:handle-candidate host (said-in-thread host "alpha, check the tests too"
                                                    :user "u1" :bot nil :message "10" :name "alice"))
         (is (= 2 (length steered)) "a person's line said to someone else steered it too")
         (is (search "to someone else" (nck::ask-prompt (second (first steered)))))
@@ -124,7 +124,7 @@ names; forget the thread after."
   ;; what it is; after it a peer's line neither steers nor wakes this bot,
   ;; until a person types again. Before it, every line of a peer's steers the
   ;; running turn: no count of steers runs out.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host))
           (steered '()))
       (setf (nck::inbound-policy-require-mention (nck:host-policy host)) t)
@@ -140,7 +140,7 @@ names; forget the thread after."
         (is (= 1 (length steered)) "a peer's line after it steers nothing")
         (is (eq :observe (nck:handle-candidate host (said-in-thread host "<@999> and you?" :message "22"))) "and its ask wakes no one")
         (is (= 1 (length steered)))
-        (nck:handle-candidate host (said-in-thread host "elektra, one more" :user "u1" :bot nil
+        (nck:handle-candidate host (said-in-thread host "alpha, one more" :user "u1" :bot nil
                                                    :message "23" :name "alice"))
         (is (not (nck::talk-closed-p host "42")) "a person's line opens a new talk")
         (let ((before (length steered)))
@@ -167,7 +167,7 @@ names; forget the thread after."
   (is (null (nck::scorer-score (format nil "a 3~%took 12~%"))) "a last line that is not wholly a score is none")
   (is (null (nck::scorer-score (format nil "10/10~%cat: /proc/2714128/environ: No such file or directory~%"))) "a pid on the last line is no score")
   (is (null (nck::scorer-score (format nil "ok~%0/0~%"))) "N/0 has no value, so it is none")
-  (is (equal "14/14" (nck::scorer-score (format nil "wrote /data/scratch/score-141/7.log~%14/14"))) "a path that holds score- is no score line")
+  (is (equal "14/14" (nck::scorer-score (format nil "wrote /tmp/work/score-141/7.log~%14/14"))) "a path that holds score- is no score line")
   (is (equal "4/5" (nck::scorer-score (format nil "Score=4/5~%done"))) "score= counts, in any case")
   (is (equal "5" (nck::scorer-score (format nil "highscore: 9~%5"))) "score must start a word")
   (is (nck::scorer-cut-p :timeout) "the bound's own cut is a cut")
@@ -175,7 +175,7 @@ names; forget the thread after."
   (is (nck::scorer-cut-p 143) "a signal's exit is a cut")
   (is (not (nck::scorer-cut-p 1)) "a failing scorer still scores")
   (is (not (nck::scorer-cut-p 0)))
-  (with-team-thread (host "42" :peers '(("777" . "elektra") ("888" . "hindsight")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha") ("888" . "beta")))
     (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score 3/5 · a")))
     (let ((again (said-in-thread host "**FINDING** s2 · score 3/5 · a"))
           (impostor (said-in-thread host "**SOLVED** s3 · score 5/5 · me" :message "12")))
@@ -229,7 +229,7 @@ names; forget the thread after."
   ;; A bot a peer outscored answers silently; the leader answers; equals go
   ;; to whoever reached the score first; a board nobody measured on folds
   ;; nothing.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host)))
       (is (equal "mine" (nck::board-answer-text host lane "mine")) "nothing measured: each answers")
       (flet ((post (user slot score message at)
@@ -257,7 +257,7 @@ kit counts every line there (PEER-RUN)."
   ;; -- in the thread where a peer led once, every answer after it had
   ;; folded, for the thread's whole life. A peer's wake and an answer whose
   ;; ask has no place belong to the task they came in.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host)))
       (person-said host "100" "fix the sign-in")
       (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score 4/5 · half" :message "200")))
@@ -278,7 +278,7 @@ kit counts every line there (PEER-RUN)."
   ;; settles to one line naming the leader where a silent answer's card is
   ;; deleted, and it is never told it answered NO_REPLY and asked for a
   ;; final answer -- the wake it answered stays untaken.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host))
           (executor (nck::host-executor host)))
       (person-said host "100" "fix the sign-in")
@@ -319,19 +319,19 @@ adopts both. => whether every post kept its slot."
   (let ((sign-in (nlk:short-digest "bash mcp/score.sh" 6))
         (images (nlk:short-digest "bash image/score.sh" 6)))
     (loop for (user name message text)
-            in `(("777" "elektra" "100" "**SCORER** s2 · `bash mcp/score.sh` from a cells copy")
-                 ("888" "hindsight" "110" "**SCORER** s3 · `bash image/score.sh` from a nodecode copy")
-                 ("999" "scrap" "300" ,(format nil "**SOLVED** s1 · score 16/16 · scorer ~a · sign-in works" sign-in))
-                 ("888" "hindsight" "310" ,(format nil "**ADOPT** s3 · score 16/16 · scorer ~a · reproduces" sign-in))
-                 ("777" "elektra" "400" ,(format nil "**SOLVED** s2 · score 84/84 · scorer ~a · every image fits" images))
-                 ("888" "hindsight" "410" ,(format nil "**ADOPT** s3 · score 84/84 · scorer ~a · reproduces" images)))
+            in `(("777" "alpha" "100" "**SCORER** s2 · `bash mcp/score.sh` from a cells copy")
+                 ("888" "beta" "110" "**SCORER** s3 · `bash image/score.sh` from a nodecode copy")
+                 ("999" "gamma" "300" ,(format nil "**SOLVED** s1 · score 16/16 · scorer ~a · sign-in works" sign-in))
+                 ("888" "beta" "310" ,(format nil "**ADOPT** s3 · score 16/16 · scorer ~a · reproduces" sign-in))
+                 ("777" "alpha" "400" ,(format nil "**SOLVED** s2 · score 84/84 · scorer ~a · every image fits" images))
+                 ("888" "beta" "410" ,(format nil "**ADOPT** s3 · score 84/84 · scorer ~a · reproduces" images)))
           always (nck::note-board-post host (said-in-thread host text :user user :name name :message message)))))
 
 (defmacro with-steal-thread ((host self) &body body)
   "Run BODY with HOST the kit of SELF, one of the steal thread's three bots,
 its board posted."
   `(with-team-thread (,host "42" :self ,self
-                             :peers (remove ,self '(("999" . "scrap") ("777" . "elektra") ("888" . "hindsight"))
+                             :peers (remove ,self '(("999" . "gamma") ("777" . "alpha") ("888" . "beta"))
                                             :key #'car :test #'equal))
      (setf (gethash (cons "test" "42") nck::*thread-slots*) (list "999" "777" "888"))
      (is (steal-thread-board ,host) "every post keeps its slot")
@@ -340,7 +340,7 @@ its board posted."
 (deftest channel-team-each-scorer-is-its-own-race ()
   ;; An ask of two tasks gets two scorers, and a result ranks only against
   ;; results from its own: each task's best writes an answer, and a bot that
-  ;; leads neither folds. On one scale, scrap's 16/16 on the first scorer
+  ;; leads neither folds. On one scale, gamma's 16/16 on the first scorer
   ;; came first and folded both finished answers on the second.
   (with-steal-thread (host "777")
     (let ((text (nck::board-answer-text host (running-thread-lane host) "images done")))
@@ -363,7 +363,7 @@ its board posted."
   ;; A kit from before results named their scorer posts them bare: they rank
   ;; under the board's first scorer, so a one-scorer thread still folds to
   ;; one answer while kits of both kinds share it.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host)))
       (is (nck::note-board-post host (said-in-thread host "**SCORER** s2 · `bash score.sh`" :message "100")))
       (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score 5/5 · bare" :message "200")))
@@ -377,14 +377,14 @@ its board posted."
   ;; A verify keeps the key of the scorer it ran -- the SCORER post whose
   ;; command it runs or wraps, else its own command's -- improves only
   ;; against that scorer's verifies, and the post after it names that key.
-  (with-team-thread (host "42" :peers '(("777" . "elektra") ("888" . "hindsight")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha") ("888" . "beta")))
     (let ((lane (running-thread-lane host))
           (nck::*hosts* (list host))
           (sign-in (nlk:short-digest "echo 4/4" 6))
           (images (nlk:short-digest "echo 1/2" 6)))
       (is (nck::note-board-post host (said-in-thread host "**SCORER** s2 · `echo 4/4` the sign-in" :message "100")))
       (is (nck::note-board-post host (said-in-thread host "**SCORER** s3 · `echo 1/2` the images"
-                                                     :user "888" :name "hindsight" :message "110")))
+                                                     :user "888" :name "beta" :message "110")))
       (is (equal sign-in (getf (nck:board-verify "42" :platform "test") :scorer)) "the board's first scorer by default")
       (is (getf (nck:board-post "42" :solved "sign-in works" :platform "test") :posted))
       (is-present (run (nck:board-verify "42" :command "cd /tmp && echo 1/2" :platform "test")) "the second scorer ran, wrapped in a cd"
@@ -407,7 +407,7 @@ its board posted."
                                :output :string)))
       (git "init" "-q")
       (git "commit" "-q" "--allow-empty" "-m" "one")
-      (with-team-thread (host "42" :peers '(("777" . "elektra")))
+      (with-team-thread (host "42" :peers '(("777" . "alpha")))
         (let ((nck::*hosts* (list host)))
           (running-thread-lane host)
           (push (list :score "4/4" :value 1 :at 1 :scorer "aaaaaa") (gethash (cons "test" "42") nck::*board-scores*))
@@ -421,9 +421,9 @@ its board posted."
 
 (deftest channel-team-the-brief-names-the-slots-and-the-verbs ()
   ;; A lane in a team's thread is told its slot, its peers' and the verbs.
-  (with-team-thread (host "42" :peers '(("777" . "elektra") ("888" . "hindsight")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha") ("888" . "beta")))
     (let ((where (nck::peers-where host (said-in-thread host "go" :user "u1" :bot nil) "Where you are.")))
-      (is (search "You are s1; @elektra is s2, @hindsight is s3." where))
+      (is (search "You are s1; @alpha is s2, @beta is s3." where))
       (is (search "(nck:board-verify \"42\"" where))
       (is (search "(nck:board-post \"42\" :claim" where))
       (is (search "no single measurable task" where))
@@ -431,16 +431,16 @@ its board posted."
       (is (search "a result ranks only against results from its own scorer" where) "and a race per scorer")
       (is (search "is talked through here instead" where) "a question is a conversation, not three answers")
       (is (search "goes up as a reply to it" where))
-      (is (search "goes up as a reply to it" (nck::peers-paragraph '(("777" . "elektra")))) "peers without a board talk the same way")
+      (is (search "goes up as a reply to it" (nck::peers-paragraph '(("777" . "alpha")))) "peers without a board talk the same way")
       (is (search "or reply to its message: either wakes it" where) "a reply wakes the peer it answers")
-      (is (search "replies to a message of yours, is an ask and" (nck::peers-paragraph '(("777" . "elektra")))))
+      (is (search "replies to a message of yours, is an ask and" (nck::peers-paragraph '(("777" . "alpha")))))
       (is (search "The talk ends in one final answer for the person" where) "a talk has an end")
-      (is (search "The talk ends in one final answer for the person" (nck::peers-paragraph '(("777" . "elektra"))))))))
+      (is (search "The talk ends in one final answer for the person" (nck::peers-paragraph '(("777" . "alpha"))))))))
 
 (deftest channel-team-verify-is-the-only-source-of-a-score ()
   ;; The scorer's last line is the score: kept as this bot's, put on its card,
   ;; and carried by its next scored post -- which no bot can type itself.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host))
           (nck::*hosts* (list host)))
       (is (signals-error error (nck:board-post "42" :finding "fixed it" :platform "test")) "no verify, no scored post")
@@ -465,7 +465,7 @@ its board posted."
   ;; post failed `no lane answers': the bot held its slot and the thread was
   ;; open. A post goes to the thread itself -- through a lane of the bot's
   ;; there, running or idle, else the thread's room -- from any turn, or none.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((nck::*hosts* (list host))
           (executor (nck::host-executor host)))
       (nlk:create-session :id "chat-100-t42")
@@ -487,7 +487,7 @@ its board posted."
   ;; A scorer's stderr comes after its last line: an EXIT trap's complaint
   ;; naming a pid scored that pid once, and higher is better, so the bogus
   ;; best outranked every real run after it.
-  (with-team-thread (host "42" :peers '(("777" . "elektra")))
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let* ((nck::*hosts* (list host))
            (lane (running-thread-lane host))
            (trapped "trap 'echo \"score.sh: line 28: /proc/2714128/environ: No such file or directory\" >&2' EXIT; echo 10/10"))
@@ -508,7 +508,7 @@ its board posted."
                                :output :string)))
       (git "init" "-q")
       (git "commit" "-q" "--allow-empty" "-m" "one")
-      (with-team-thread (host "42" :peers '(("777" . "elektra")))
+      (with-team-thread (host "42" :peers '(("777" . "alpha")))
         (let ((nck::*hosts* (list host)))
           (running-thread-lane host)
           (push (list :score "3/4" :value 3/4 :at 1) (gethash (cons "test" "42") nck::*board-scores*))

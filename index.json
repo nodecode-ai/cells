@@ -17,7 +17,7 @@
         "commit": "240890a71715375bc877b238491e414517e9d902",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-aave",
@@ -35,7 +35,7 @@
         "commit": "7132f6e952f9100f16577c33774a1e63948f7fab",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-abstract",
@@ -121,7 +121,7 @@
         "commit": "8eaebfb86152d754061375de881548bfa096dd2d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-acp",
@@ -143,7 +143,7 @@
           "name": "Agents (Claude Code, Codex, Gemini CLI, any ACP agent)"
         }
       ],
-      "category": "models"
+      "category": "dev"
     },
     {
       "name": "nodecode-actvox",
@@ -161,7 +161,7 @@
         "commit": "76e394d381c3cf56632d7fd6c91d442c68b181f2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-adaptive-effort",
@@ -197,7 +197,7 @@
         "commit": "02c08407abe21b4af76b6f066e5edf9490fb231e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-advisor",
@@ -215,7 +215,7 @@
         "commit": "37e55975611d38212cf082029ece504f207df656",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-adwave",
@@ -233,7 +233,7 @@
         "commit": "0b5ab18aa6ebcde1a33f7dcd399a8c07cebf342c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-affiliateo",
@@ -251,7 +251,7 @@
         "commit": "e08724753dda10a522b668ab10a81c87990dee11",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-afterforge",
@@ -269,7 +269,7 @@
         "commit": "067a739e5ab64097140c5200bde2cc5d52662ea5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-agenda-guardian",
@@ -287,7 +287,7 @@
         "commit": "2493df2b4b85985faf7f19e4d9b6fe838b9ed5dd",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-agent-batch",
@@ -323,7 +323,7 @@
         "commit": "6ed39da7c7054587cbe2a42e60c3e9cbe4969cf6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-agent-mail",
@@ -341,7 +341,7 @@
         "commit": "90c444bd7c0d2bf1955b8844ba3cf68d95f7f7fb",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-agent-router",
@@ -395,7 +395,7 @@
         "commit": "f31e9c3af6520cebda1c0712447b4b487ffc12a7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-agentpurse",
@@ -413,7 +413,7 @@
         "commit": "84a1ed7cc9dbac462a5bde8b65f6d105cc56b20b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-agentstatus-index",
@@ -431,7 +431,7 @@
         "commit": "8678c389f76a928a530d868eb9f51ead14e02783",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-agentvault",
@@ -449,7 +449,7 @@
         "commit": "6e0e3ded804cefb19b362736e5818c99cc061d48",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-agentwallet",
@@ -467,7 +467,7 @@
         "commit": "ae547a9c51dfc6060fe2441411f9ec846250ef75",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-agora",
@@ -521,7 +521,7 @@
         "commit": "06278fa89aef5ad40605722f494b069905f62732",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-aihubmix",
@@ -566,7 +566,7 @@
         "commit": "a35cf831045450e4f207a6843e2cbf912151236c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-aistupidlevel",
@@ -634,7 +634,7 @@
         "commit": "23cce292c867a42ccf9853b99d798add028788f0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-alibaba-coding-plan",
@@ -690,7 +690,7 @@
         "commit": "e31f2c8e65bb861c6806bd19e8f57a1e89726450",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-amazon-bedrock",
@@ -720,7 +720,7 @@
         "commit": "f203c3f897784d731ef48bc0974104a4d08cf5f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-ando",
@@ -738,7 +738,7 @@
         "commit": "1bfde877e1ed194ebf461d64e0468605d7e21a87",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-android-bridge",
@@ -756,7 +756,7 @@
         "commit": "5f185b2d5ac8b88d127815c13ee31970d31f678a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-android-emulator",
@@ -774,7 +774,7 @@
         "commit": "3b5cb61e8bd6c4600f797a44c44234a6371bd59a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-anki",
@@ -792,7 +792,7 @@
         "commit": "bc89df834fb104b8d69c6444f35a5ae6b3764dd7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-antidote",
@@ -810,7 +810,7 @@
         "commit": "c7f6a5428abbdba2b48f8b5fd3494b7ae2e3c5e8",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-antigravity-agy",
@@ -945,7 +945,7 @@
         "commit": "73d9d4bc060ad4814d0c95c9b3f5f328d07858d5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-apify",
@@ -1026,7 +1026,7 @@
         "commit": "94c31b8545e0d82a2d2e0eb1cb43da0e470b6d1f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-approval-ledger",
@@ -1044,7 +1044,7 @@
         "commit": "4a2ef866a51f1c99ed1d77e423136450340d901b",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "security"
     },
     {
       "name": "nodecode-approvals",
@@ -1062,7 +1062,7 @@
         "commit": "28be98a19539b29768398fb400f4c62f41337c26",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "security"
     },
     {
       "name": "nodecode-arcade",
@@ -1080,7 +1080,7 @@
         "commit": "2daa7bed248a916ed2058f4574d31283a506b571",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-archytan-lite",
@@ -1098,7 +1098,7 @@
         "commit": "38748165b089f776acf9d6119eaeafdb76eed83e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-arena",
@@ -1116,7 +1116,7 @@
         "commit": "0fdb521220f0d4507044e97a56eadee1cea9b65e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-ark",
@@ -1134,7 +1134,7 @@
         "commit": "a23e529c1f636aa49d974576cdc5cb15fc8242d3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-artifact-relay",
@@ -1152,7 +1152,7 @@
         "commit": "c91fa9229121dd616a275a45447301eacca45e6f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-artifacts",
@@ -1170,7 +1170,7 @@
         "commit": "57b61fca2872d15060d8a9b30b9e51242e9cb357",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-artil",
@@ -1188,7 +1188,7 @@
         "commit": "8dce90c47a7b0d9e9c5edcb3dd2dd09227fe6fea",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-aside",
@@ -1224,7 +1224,7 @@
         "commit": "105be9ce7c01edebf73dd8de1ac7431853c58a3e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-athena",
@@ -1242,7 +1242,7 @@
         "commit": "3ef0dbddf18545f2a2d5b2e192dada16e3b0eda8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-athletedata",
@@ -1260,7 +1260,7 @@
         "commit": "1ca2fa8d129c6b7c80a8af516a6653b7aa250679",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-attack-frameworks",
@@ -1296,7 +1296,7 @@
         "commit": "dcf5b271e76bb541e7822b029b6de08fa2244582",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-autosave",
@@ -1314,7 +1314,7 @@
         "commit": "57e902eb71c1945e117fe3132018d22a000db75e",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-aux-ledger",
@@ -1332,7 +1332,7 @@
         "commit": "aee39a67b4ffb1ff786c417fb92f997a8c7663b7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-axioma",
@@ -1350,7 +1350,7 @@
         "commit": "fdd1fee06a2e63ffa3eb74f8e894c626c9b0651e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-azure",
@@ -1380,7 +1380,7 @@
         "commit": "89b15726e6f44bc072bd6af5fc6a1402e50aafa3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-bankbridge",
@@ -1398,7 +1398,7 @@
         "commit": "c7fcda435eeaeee94cf4479983d646027befb467",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-basekit",
@@ -1416,7 +1416,7 @@
         "commit": "142bd48ea7755bda6a7c2aff707106bdfbf25ee6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-beads",
@@ -1434,7 +1434,7 @@
         "commit": "975263183c65b1ef94160344024187b64379dc32",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-beam",
@@ -1452,7 +1452,7 @@
         "commit": "d41448cb3f08bacbc368a4948ecbe310e5f6964c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-belive-aihub",
@@ -1495,7 +1495,7 @@
         "commit": "f490ed02c0e377acc9112bf57192bacedbbcd9b1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-bharatcode",
@@ -1574,7 +1574,7 @@
         "commit": "fd2485de51401db9dd9b25f0bc495bd36e9752c8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-blackbox",
@@ -1593,7 +1593,7 @@
         "commit": "f9224a3cda4a784ccac46576bb4f1b4fa02f5440",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-blueprint",
@@ -1611,7 +1611,7 @@
         "commit": "ee0a8d5bf19cf3341832b36b178b813f40be8d12",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-bluesky-feed",
@@ -1629,7 +1629,7 @@
         "commit": "d3c9497d3f62b7f49aa0fa6131a7cd30278d80a8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-booking",
@@ -1647,7 +1647,7 @@
         "commit": "8d013fcd7500f5b9e3b98588a6c32826f25c8252",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-bot-chat",
@@ -1666,7 +1666,7 @@
         "commit": "2bc1ba3a6543255c7cdda2cb03eee040f917649d",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-botsee",
@@ -1684,7 +1684,7 @@
         "commit": "f79c213703b600a48a1d4f949bbd82c113d117f0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-boxcompute",
@@ -1702,7 +1702,7 @@
         "commit": "de27f5719372905686474f8a7650c591c63e899c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-brave-search",
@@ -1738,7 +1738,7 @@
         "commit": "452358616b1b8d79d730693c927b1b398203496a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-broadband-outage",
@@ -1756,7 +1756,7 @@
         "commit": "452358616b1b8d79d730693c927b1b398203496a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-brownout",
@@ -1774,7 +1774,7 @@
         "commit": "6d983d5da32c6cdd6a3551426de87d44a78dbfea",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-browser-profiles",
@@ -1828,7 +1828,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-buildpilot",
@@ -1846,7 +1846,7 @@
         "commit": "037d8eda0ba53d741e4f0bcfdc246cc6bab1dcc7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-bulkpublish",
@@ -1864,7 +1864,7 @@
         "commit": "530589907c6f791aacd35e1f708dbe8949e7e87f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-bumblebee",
@@ -1882,7 +1882,7 @@
         "commit": "8cdf7e03493eedbd8fd7abb5a2aed53b230e53c6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-bunny-space",
@@ -1900,7 +1900,7 @@
         "commit": "c28e7985599c03a323ebb06f8ca28ac7cd5b05d6",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-by2kb",
@@ -1918,7 +1918,7 @@
         "commit": "5983ca8a479feb87321f5c37f59cf8ae28818451",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-cacheguard",
@@ -1936,7 +1936,7 @@
         "commit": "4648bc056c28b9453d92089ffd9db09f11dc3392",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-caduceus",
@@ -1954,7 +1954,7 @@
         "commit": "8dd0c77ac80ce3b56a4b3285fbeca6c0fe83b767",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-caldav",
@@ -1972,7 +1972,7 @@
         "commit": "00e8aed782ad3d81e1fbc30abb202e3caf9a4dc0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-call-me",
@@ -1990,7 +1990,7 @@
         "commit": "970952e72d633ebdbed20d8c60c327cc45475140",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-calling-mom",
@@ -2008,7 +2008,7 @@
         "commit": "e0daf7f1b293cdf41b685f856b02120f82c144d9",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "dev"
     },
     {
       "name": "nodecode-camel-guard",
@@ -2026,7 +2026,7 @@
         "commit": "4cbfca3a5f1d46f5d152280cccc496d0df14d097",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-camofox",
@@ -2062,7 +2062,7 @@
         "commit": "cbef2f98aee69cfacf59402e3d4fe98427d10b84",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-canvas",
@@ -2080,7 +2080,7 @@
         "commit": "feb66592881bf76198cd8d790fd1dae25e5057f6",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "dev"
     },
     {
       "name": "nodecode-caprover",
@@ -2098,7 +2098,7 @@
         "commit": "1d813b6e23c88c8641f8c891b46c2ae3f065e890",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-carbonvoice",
@@ -2116,7 +2116,7 @@
         "commit": "55867dba9c6645ce493fd955970302e59a4548ea",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "media"
     },
     {
       "name": "nodecode-cartograph",
@@ -2134,7 +2134,7 @@
         "commit": "e2e06db1c79f3de60760d9045ae6908ddf4e4b21",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-cash-desk",
@@ -2152,7 +2152,7 @@
         "commit": "26d5fabe5f50f250e5dc72c0751adbdb3625f732",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-cell-generator",
@@ -2170,7 +2170,7 @@
         "commit": "75899f960d8358731255172add8232344c9084b8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-certarc",
@@ -2188,7 +2188,7 @@
         "commit": "bdb74db3ddc7c5d14ecda710e6af077d71f415b2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-channel-chatwork",
@@ -2207,7 +2207,7 @@
         "commit": "8dbdff609b3c99768420a19a7ca646b6daad3dbe",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-email",
@@ -2219,7 +2219,7 @@
       "depends_on": [
         "nodecode-channel-kit"
       ],
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-imessage",
@@ -2231,7 +2231,7 @@
       "depends_on": [
         "nodecode-channel-kit"
       ],
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-matrix",
@@ -2243,7 +2243,7 @@
       "depends_on": [
         "nodecode-channel-kit"
       ],
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-max",
@@ -2261,7 +2261,7 @@
         "commit": "50c7a9a7c16b6207a079b7b883718dd863e9e951",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-nextcloud-talk",
@@ -2280,7 +2280,7 @@
         "commit": "03f27203fd983d4714891302c49f06b404c4b02f",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-onebot",
@@ -2298,7 +2298,7 @@
         "commit": "086dd7e5c13004e41301f5cea1f352c46b0f3c50",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-pidgeon",
@@ -2316,7 +2316,7 @@
         "commit": "d4448663b39ae0280a247bb3ea4cab7ef0a4e080",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-whatsapp",
@@ -2328,7 +2328,7 @@
       "depends_on": [
         "nodecode-channel-kit"
       ],
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-whatsapp-agent",
@@ -2347,7 +2347,7 @@
         "commit": "3a57b1da04499279d1af6c7d979c9c2d8b658ce0",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-x",
@@ -2360,7 +2360,7 @@
         "nodecode-channel-kit",
         "sb-concurrency"
       ],
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-channel-xchat",
@@ -2379,7 +2379,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-charts",
@@ -2398,7 +2398,7 @@
         "commit": "8eff93d1ea09a71975fa749116de633f1c952e88",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-chat-length",
@@ -2416,7 +2416,7 @@
         "commit": "1759b26a66c7b4d54703186cc867a5869baa4f12",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-chatto",
@@ -2434,7 +2434,7 @@
         "commit": "aab0a20635cb578253a8014bc8d93e1b32f020fc",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-checkin",
@@ -2470,7 +2470,7 @@
         "commit": "9690c41665c2de09043fa12f19c7c081247ab831",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-chmod-ref",
@@ -2488,7 +2488,7 @@
         "commit": "d2f543a0979eee73202a3fe06bb2c722b04d5765",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-chorepilot",
@@ -2506,7 +2506,7 @@
         "commit": "9b1843ac0a0c467c7ccc0fb3ae355f1bb5f70434",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-chronicle",
@@ -2542,7 +2542,7 @@
         "commit": "1abeae16c61d9e3939c1f29c74e81fb92299ba3f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-chutes",
@@ -2585,7 +2585,7 @@
         "commit": "6916b2ae7f561765883c57b32441db049e246113",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-cjk-sanitizer",
@@ -2603,7 +2603,7 @@
         "commit": "47d2a95c89e827fef6ea0bacbff433c6dc980351",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-clack",
@@ -2623,7 +2623,7 @@
         "commit": "a965b33051d35bcef1dd3fa15255d34aacdba99a",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-claude-code",
@@ -2664,7 +2664,7 @@
         "commit": "40adfd6db365d1279733ca541e8c25383302d74e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-clef",
@@ -2682,7 +2682,7 @@
         "commit": "f203c3f897784d731ef48bc0974104a4d08cf5f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-cline-pass",
@@ -2738,7 +2738,7 @@
         "commit": "9db37a6575852cc7bd4aa23b212ec6a52b915ac5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-cloudflare-ai-gateway",
@@ -2768,7 +2768,7 @@
         "commit": "75961d77109b185bdaeef650cc9f945df0aa0551",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-cloudflare-web-search",
@@ -2854,7 +2854,7 @@
         "commit": "98e023da379961702fb0ce0cf03b983176039321",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-codex-auth",
@@ -2956,7 +2956,7 @@
         "commit": "f05cf934fff3b446f2e00cc32e19432e9e41e87b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-colorado-traffic",
@@ -2974,7 +2974,7 @@
         "commit": "e7ae48527f7069ed4e311516773d4828e8453efb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-comfyrizz",
@@ -2992,7 +2992,7 @@
         "commit": "756feefcca4bee415b3bc950ad7fb40eff60c60d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-command-ledger",
@@ -3028,7 +3028,7 @@
         "commit": "f28afd1e21dd9ac18756a4ec8d48e8a0f6889ce2",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "dev"
     },
     {
       "name": "nodecode-commandcode",
@@ -3071,7 +3071,7 @@
         "commit": "4d707f7cfef14db6996bb25ee934193f921a5df5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-constraint-vault",
@@ -3089,7 +3089,7 @@
         "commit": "e7949720041458c6b23821fc4091343c7b3fd0d9",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "security"
     },
     {
       "name": "nodecode-construct",
@@ -3107,7 +3107,7 @@
         "commit": "24a1bc838076c94728376850d461b383d003caa9",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-coreweave",
@@ -3150,7 +3150,7 @@
         "commit": "53db664236201a885a3a7133ffe62476293faace",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-cortive",
@@ -3186,7 +3186,7 @@
         "commit": "535535a8006b5b6b44c6a3acefa6273cf9d26a0c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-costguard",
@@ -3204,7 +3204,7 @@
         "commit": "967e2b7ac9fed33698d430906bd6feba0339a6fe",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-covision",
@@ -3222,7 +3222,7 @@
         "commit": "373012bed0a36f7d4345a180eefc26352403cd3d",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-crashtest",
@@ -3240,7 +3240,7 @@
         "commit": "00f30620de92a470721b19a158fe26ceee8b0025",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-crawl4ai",
@@ -3312,7 +3312,7 @@
         "commit": "52acc397a7eb4ccf809e03afbc021a29f440b28b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-crontab",
@@ -3330,7 +3330,7 @@
         "commit": "c5a412f46ab5cc14bb82528481a46c8f8bb3fe2a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-crosodo",
@@ -3348,7 +3348,7 @@
         "commit": "0acc98a34c1d58251ff1047c67b74ed2bc1b905b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-crowbot",
@@ -3391,7 +3391,7 @@
         "commit": "49218a35f670ceae6f79dc07d40536b19da23cc6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-cursor",
@@ -3428,7 +3428,7 @@
         "commit": "d5b4ebfd2353a29380a51c8bcba84d4682cf4c91",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-cyber-security",
@@ -3440,7 +3440,7 @@
       "depends_on": [
         "nodecode"
       ],
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-daily-edition",
@@ -3476,7 +3476,7 @@
         "commit": "256ff08d0be04baf1916f5e7d841b1c2718aa1e4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-dashscope-image",
@@ -3494,7 +3494,7 @@
         "commit": "f13665c97eb852b3ef90e30e020dbdcf0c9dc38b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-dashscope-video",
@@ -3512,7 +3512,7 @@
         "commit": "229b5c93d498dfa25aab31f0bef47f32fccde69f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-davinci-resolve",
@@ -3530,7 +3530,7 @@
         "commit": "bbd5b207f823f16a20e756bfa80f44ad34790a3f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-deadbolt",
@@ -3548,7 +3548,7 @@
         "commit": "177fff79a8b6308f8d182146ed8a6e21dc84c565",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-debug-desk",
@@ -3566,7 +3566,7 @@
         "commit": "57cbd4d23eba978dc9a53ab6387a84c336992b74",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "dev"
     },
     {
       "name": "nodecode-decisions",
@@ -3584,7 +3584,7 @@
         "commit": "eeac2eac98a3d1f566dc020912bb378aece431f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-deepcanary",
@@ -3620,7 +3620,7 @@
         "commit": "2d31b885ec873ed6693edd7ad1a80f7023439ac0",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-deepinfra-sandbox",
@@ -3638,7 +3638,7 @@
         "commit": "259a477548f1862071c9e2462fda6a7bb9de68c8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-deepsec",
@@ -3656,7 +3656,7 @@
         "commit": "fff031fc01fb36b95348214c8ee359f6ede8aa8b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-deepseek-search",
@@ -3692,7 +3692,7 @@
         "commit": "6c1e28e5fa29d2473fe21d32b883091af681ba21",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-deferred-questions",
@@ -3710,7 +3710,7 @@
         "commit": "eb54ec9efc79539251603d4777cd084fb9d8587e",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "memory"
     },
     {
       "name": "nodecode-defuddle",
@@ -3747,7 +3747,7 @@
         "commit": "ffc28d0ab9ac6b6c0cbb118ed5fb0c06909a3dc1",
         "license": "Apache-2.0"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-deja",
@@ -3783,7 +3783,7 @@
         "commit": "13b2c1c9c8204bf333df240b2aacf98c3e6250b7",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "automation"
     },
     {
       "name": "nodecode-delphi",
@@ -3801,7 +3801,7 @@
         "commit": "9325a7b15d815ca05983885ddd6615eae5f2b7a6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-delx-recovery",
@@ -3819,7 +3819,7 @@
         "commit": "c1d4be02df59f05fe65a27000d0b06b28c9733c2",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-detox",
@@ -3837,7 +3837,7 @@
         "commit": "6efe12bea00546d0e200c67c7afec5e1ac056ce7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-developh",
@@ -3855,7 +3855,7 @@
         "commit": "c8899016509e112f218c28de578f99ed8a2a4fce",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-devin",
@@ -3892,7 +3892,7 @@
         "commit": "0475b45a3ac2abe14f54bb841fb44ba7ef230fe1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-devtune",
@@ -3910,7 +3910,7 @@
         "commit": "bb38e20a34a7577d359fd9a508caa1cf1ef8b1a7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-dexio",
@@ -3946,7 +3946,7 @@
         "commit": "ba7bb0e1c5c1e7cfc36bf627b960910c816cc697",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-dike",
@@ -3964,7 +3964,7 @@
         "commit": "9780e467ec31d4635eb559e4c09bd49f17e178de",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-disciplined-vibe-coding",
@@ -3982,7 +3982,7 @@
         "commit": "ac4de52dc8baf9ece90e3a2bab749152ae93a91b",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-discord-presence",
@@ -4000,7 +4000,7 @@
         "commit": "fb49ff562015b4ae3ed88b2306f2c1de518bfb8b",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-distro-reader",
@@ -4018,7 +4018,7 @@
         "commit": "57bfa385e6dd9e1dc1d5230d0907c1c07d248ae7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-doc-markdown",
@@ -4037,7 +4037,7 @@
         "commit": "4206b7f8066fe84f2c295f480a441f47154d9315",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-doctorpack",
@@ -4055,7 +4055,7 @@
         "commit": "ac00ace14ea9210e2e02a7b978cf4bc51eec2d8f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-doctrine",
@@ -4073,7 +4073,7 @@
         "commit": "1861b7820d5866e36b07dc54bb647f9eefa94bd5",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-document-ocr",
@@ -4091,7 +4091,7 @@
         "commit": "f3a0bed28e6c289942b899924d9e7cf8b93045e8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-dogmatic-skill-router",
@@ -4109,7 +4109,7 @@
         "commit": "5dddbeaac5be08281e6c3b372eeaba3639971f0a",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-doppler-geo",
@@ -4127,7 +4127,7 @@
         "commit": "14b4b0c841de0a77c0eb405a311acc540d3a1b58",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-dpapi-secrets",
@@ -4145,7 +4145,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-dreaming",
@@ -4181,7 +4181,7 @@
         "commit": "58174bb9d9fdd8941eda76a9b898424852c6407e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-duet-queue",
@@ -4217,7 +4217,7 @@
         "commit": "405dbae3ff3314fa7b8f1de3f56f27a9ee313563",
         "license": "Apache-2.0"
       },
-      "category": "desktop"
+      "category": "memory"
     },
     {
       "name": "nodecode-dyscalculia",
@@ -4235,7 +4235,7 @@
         "commit": "a8083b1ba3667998025ed1bab15500ed8096ac35",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-eatwise",
@@ -4253,7 +4253,7 @@
         "commit": "d482a1230703e3714abf187754608fd0704000d5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-edinet",
@@ -4271,7 +4271,7 @@
         "commit": "06171c84b23ab5e35b0c58203cebcbee33117110",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-edit-ledger",
@@ -4289,7 +4289,7 @@
         "commit": "c0a93cb23627ac1856cb29db163e2cbfff77251d",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "dev"
     },
     {
       "name": "nodecode-effort-router",
@@ -4325,7 +4325,7 @@
         "commit": "5444e7b130a74e1c03e826f224da65789abdffb5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-ego",
@@ -4361,7 +4361,7 @@
         "commit": "2e96dd28108250b374160077d6e1d9fa4dea55f1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-elevenlabs-music",
@@ -4379,7 +4379,7 @@
         "commit": "1e326ddd28ae261821d7714d106fe114999a0bba",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-emotion-chip",
@@ -4397,7 +4397,7 @@
         "commit": "f4afab1e0e23f1691ad3ecf56982df2ab94aef72",
         "license": "Apache-2.0"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-empiriolabs",
@@ -4440,7 +4440,7 @@
         "commit": "20f049d5913ec850e98bef3d289f6cb43645869e",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "media"
     },
     {
       "name": "nodecode-enchant",
@@ -4458,7 +4458,7 @@
         "commit": "b91e684c78d8a43a5346339a5091a1109424a28c",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-enhance-prompt",
@@ -4476,7 +4476,7 @@
         "commit": "8417827ff80db2335e18742c1f5317aeb4b036cb",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-enhance-scope",
@@ -4494,7 +4494,7 @@
         "commit": "cdb615a37ca7a453bd5859aef4dbf9accfcc330b",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-epistemic",
@@ -4512,7 +4512,7 @@
         "commit": "5abd0dc482096c3f64379115fc79cc96e4e7203a",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "memory"
     },
     {
       "name": "nodecode-equipdash",
@@ -4530,7 +4530,7 @@
         "commit": "64becfb220719b1c207efeaa78d9b5f641d53fa4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-error-ledger",
@@ -4548,7 +4548,7 @@
         "commit": "dd646070c662ebf1978e5623bf30d2d1f55f7bef",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-escalation-governor",
@@ -4584,7 +4584,7 @@
         "commit": "2cf442a83be2ed90b0a07cc4e8707d591f1e9196",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-ethics-filter",
@@ -4602,7 +4602,7 @@
         "commit": "f117850d99c9dbcac0aab84625f50cc7a6853108",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-evalroute",
@@ -4620,7 +4620,7 @@
         "commit": "12fc0397e47ae60bcf45eba4c1529971b3e032a9",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "dev"
     },
     {
       "name": "nodecode-eventforge",
@@ -4639,7 +4639,7 @@
         "commit": "1b556629b6a20d1f8194beaab8c38253cd837c64",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-experientiallabs",
@@ -4682,7 +4682,7 @@
         "commit": "5f30bd487be26ed9b074fddd3a4408709b92154c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-fabric",
@@ -4773,7 +4773,7 @@
         "commit": "1901c1a576e752cbd1496e79006882d2f6c61a36",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-fashion-design",
@@ -4791,7 +4791,7 @@
         "commit": "1fef81776333f8941a800e83a0db9236e0f1d82b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-fast-chat",
@@ -4827,7 +4827,7 @@
         "commit": "5d81776071ddf897abaf3a65ed9f203ca87372a5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-federated-search",
@@ -4863,7 +4863,7 @@
         "commit": "74b566dd49ce6a9f249b7d1e5e12d25895592d42",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-file-lineage",
@@ -4882,7 +4882,7 @@
         "commit": "5d9027158efd517930479bc35601d17a71452369",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-file-tray",
@@ -4900,7 +4900,7 @@
         "commit": "275f040af145b6b3f9660487b7d35821d33d5aca",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "dev"
     },
     {
       "name": "nodecode-financial-datasets",
@@ -4918,7 +4918,7 @@
         "commit": "6745cb6261f86895364579d897be2b6067f117f1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-fish-audio",
@@ -4936,7 +4936,7 @@
         "commit": "606afb54aa1a354cc8eac0b17f3da3a105ac55a7",
         "license": "Apache-2.0"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-fivedive",
@@ -4954,7 +4954,7 @@
         "commit": "d9e8ad1ad0f6e109d54a213e743d25284389f875",
         "license": "Apache-2.0"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-flashdata",
@@ -5008,7 +5008,7 @@
         "commit": "67c7334d21895cf38586d110d3dcc3c4e6cedeb9",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-flightlog",
@@ -5026,7 +5026,7 @@
         "commit": "c201d602219f6890c380954c1229692e6bfc3f44",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "dev"
     },
     {
       "name": "nodecode-flipletters",
@@ -5044,7 +5044,7 @@
         "commit": "460880225ce2f7b95b1020622b2552aaa1a580b2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-flow",
@@ -5062,7 +5062,7 @@
         "commit": "32a0ba9898ac650e5d38b0d22d8222f3d9a44828",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "automation"
     },
     {
       "name": "nodecode-fluent",
@@ -5080,7 +5080,7 @@
         "commit": "182c4301f2437e784e9022f1f38576e1d68c3f5f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-fluxer",
@@ -5098,7 +5098,7 @@
         "commit": "6d2ef9767d0a0811a3ae26a76290b9b1e4636d4c",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-fmsg",
@@ -5116,7 +5116,7 @@
         "commit": "562f45a48a6b10504c8d6ff5c677f1ec990e6b7b",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-follow-through",
@@ -5171,7 +5171,7 @@
         "commit": "18361bd74ffce667fbceb2a60a57d3eabff11854",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-fortytwo",
@@ -5214,7 +5214,7 @@
         "commit": "b2a0fc81f18dbd6f2068 (the Dread post)",
         "license": "MIT"
       },
-      "category": "security"
+      "category": "web"
     },
     {
       "name": "nodecode-found",
@@ -5232,7 +5232,7 @@
         "commit": "525b2bbfd02f5703253b260d2e1ac3af9c370e00",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-foundry",
@@ -5250,7 +5250,7 @@
         "commit": "9345a56954d219f923a05712a7a68e44df5099a2",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-freight",
@@ -5268,7 +5268,7 @@
         "commit": "160ed80ddf6333e48f176f299322aaf9ed2414b0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-freshdesk",
@@ -5286,7 +5286,7 @@
         "commit": "86d2f5312c1a1184516bef649ecb16f3fccc9011",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-frihet",
@@ -5304,7 +5304,7 @@
         "commit": "72493236b16c5e1e2b6a5ada3674781a6da180a1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-fusion",
@@ -5340,7 +5340,7 @@
         "commit": "9d07f0f9ba5303488b11cffd8133b5342f7e05c4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-game-editor",
@@ -5358,7 +5358,7 @@
         "commit": "3a2b23e8a60714b4346b3d8f7c9c2a12b29718a8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-gameforge",
@@ -5376,7 +5376,7 @@
         "commit": "ee4a07a7fdf26139ae53ad23156b8b275e99743b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-garmin",
@@ -5394,7 +5394,7 @@
         "commit": "1077ef6c02547cee8ed3ef90e5ae304979fd6cf2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-gatekeeper",
@@ -5412,7 +5412,7 @@
         "commit": "e6fb3d7547e5398df9ef72418ee4441386386c3a",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-gateway-guardian",
@@ -5430,7 +5430,7 @@
         "commit": "f9959e4b1006ced16d1c6d6647dabe7c99f5aeb1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-gbrain",
@@ -5485,7 +5485,7 @@
         "commit": "cf549e7f8af858568936ccb434c7e1104eb200e9",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-gemini-live-bridge",
@@ -5503,7 +5503,7 @@
         "commit": "a0016e33244ff2f74fd33bae1869e4a8c06f5034",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "models"
     },
     {
       "name": "nodecode-gemini-media",
@@ -5521,7 +5521,7 @@
         "commit": "44bc2dd0349c08cecdcb44333b9fa0000ef01d95",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-genesispay",
@@ -5539,7 +5539,7 @@
         "commit": "e10a628540aea384b6f12f9cea60c6d5bf76fe8a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-gensyn-ree",
@@ -5557,7 +5557,7 @@
         "commit": "9325a7b15d815ca05983885ddd6615eae5f2b7a6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-ghost-call",
@@ -5575,7 +5575,7 @@
         "commit": "b670ff8a930a02aff8afe2c39994bcf4645654ac",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-git-hook",
@@ -5593,7 +5593,7 @@
         "commit": "a7303c89b429704a31e2df4212ec4f08ee76692a",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-git-review",
@@ -5611,7 +5611,7 @@
         "commit": "a1944377c3f8d5699668b67379be9bf63ca0cee7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-github-app",
@@ -5630,7 +5630,7 @@
         "commit": "2adfd020f93a5d71a563e94c88738fb8e64335f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-github-copilot",
@@ -5667,7 +5667,7 @@
         "commit": "d8a88220a547180663fcec76a069c8fbbf63bff9",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "dev"
     },
     {
       "name": "nodecode-github-refs",
@@ -5685,7 +5685,7 @@
         "commit": "bb0001012c5b213ce5a09b5905d859635c440c17",
         "license": "MIT"
       },
-      "category": "web"
+      "category": "dev"
     },
     {
       "name": "nodecode-github-repos",
@@ -5703,7 +5703,7 @@
         "commit": "639f0cf0eb580d209b8bc55bbb05d316501ca77c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-gitlab-duo",
@@ -5741,7 +5741,7 @@
           "sign_in": "/gitlab-duo-agent login"
         }
       ],
-      "category": "models"
+      "category": "dev"
     },
     {
       "name": "nodecode-glasser",
@@ -5759,7 +5759,7 @@
         "commit": "79a2f5a343735548d270f87309a44ad4d32c2ecc",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-glasses",
@@ -5777,7 +5777,7 @@
         "commit": "dbc797b6cc4063261c5be298288e599322913b98",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "media"
     },
     {
       "name": "nodecode-glorya",
@@ -5795,7 +5795,7 @@
         "commit": "e6ffa2bb4e6180686ebf276ff5b9744c029842f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-gmi-image",
@@ -5813,7 +5813,7 @@
         "commit": "6760b29d6f9f93f47cef08702bda876fb10af652",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-gmi-speech",
@@ -5831,7 +5831,7 @@
         "commit": "6760b29d6f9f93f47cef08702bda876fb10af652",
         "license": "Apache-2.0"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-gmi-video",
@@ -5849,7 +5849,7 @@
         "commit": "6760b29d6f9f93f47cef08702bda876fb10af652",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-godot",
@@ -5867,7 +5867,7 @@
         "commit": "ab194154310cf4a44cee932d7c33f7fefb42c95d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-godot-studio",
@@ -5885,7 +5885,7 @@
         "commit": "6c1d42d22ae6274f0ed4a3a9a264d2effe461736",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-gogogoogle",
@@ -5903,7 +5903,7 @@
         "commit": "f293a64fab681b693fa9239c37258bc18b1552ae",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-gondola",
@@ -5946,7 +5946,7 @@
         "commit": "faf3e6a5f905522359e2fc7ab3468c814d00db01",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-good-student",
@@ -5964,7 +5964,7 @@
         "commit": "021375cf1cf0dad73d7a81b997f9a383be98c1ed",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-google-antigravity",
@@ -6032,7 +6032,7 @@
         "commit": "2d552cd1c67421cd5c9bbd8dd9b267f6dd5f0a0a",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-gowa",
@@ -6050,7 +6050,7 @@
         "commit": "a48546353fe79456bc193402905b17b3e1cd1be6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-grok-acp",
@@ -6136,7 +6136,7 @@
         "commit": "4709ca345cb55a1fab809b6b53523c5c0600be6e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-habitude",
@@ -6154,7 +6154,7 @@
         "commit": "5802d0c9680f93a56440439bbfba189c80f1ec3f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-hackertube",
@@ -6244,7 +6244,7 @@
         "commit": "3c085a5e21f312800ada2650db2a462462b5fa49",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "memory"
     },
     {
       "name": "nodecode-hardlight",
@@ -6262,7 +6262,7 @@
         "commit": "2254efe3ba6df2fa5962cd8ed352b5fad80306d4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-harnmem",
@@ -6323,7 +6323,7 @@
         "commit": "c6a64211c5411eeb4a15d912f9640906bc7c6ee3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-headroom",
@@ -6341,7 +6341,7 @@
         "commit": "a98a64bfb20595c2e26d88fb0a90f4205f37db31",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-health-data",
@@ -6359,7 +6359,7 @@
         "commit": "9f2db670a2669c9f3401fecb3b547ed52bcb2c3b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-health-insights",
@@ -6377,7 +6377,7 @@
         "commit": "d6d09c1f17ada6ca60368a1e0c7a7b5bd4efefc6",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-heartbeat",
@@ -6413,7 +6413,7 @@
         "commit": "c9dec797d9bf29fd5e09be538952c7db9bace8c8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-hermes-herald",
@@ -6431,7 +6431,7 @@
         "commit": "1d185a9e0f4fbfa141447be401903cc80407e1cb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-hermesmade",
@@ -6452,7 +6452,7 @@
         "commit": "8a99f1be66b0423d1a2166d70285974c5d39c584",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "apps"
     },
     {
       "name": "nodecode-hindsight",
@@ -6488,7 +6488,7 @@
         "commit": "4af68d73ac89e67f8bc5f4a68d1079f1dc2c8294",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-holidays",
@@ -6506,7 +6506,7 @@
         "commit": "d73f177b13c368c5c2445f6595f4008ed6c79a78",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-holographic",
@@ -6542,7 +6542,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-honcho",
@@ -6622,7 +6622,7 @@
         "commit": "c66a0dd354a034da1bad4fe56bd4945f1e5c8e24",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-household-tiers",
@@ -6640,7 +6640,7 @@
         "commit": "1896b63f63c8f1615d974e30c3c731e895fb8d70",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-hud-teach",
@@ -6658,7 +6658,7 @@
         "commit": "41741e4a970a8b32545ddd303f3fc4d0b965bd5f",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "apps"
     },
     {
       "name": "nodecode-hwiki",
@@ -6748,7 +6748,7 @@
         "commit": "ffa7526e949ed1c36545dd64cb060383ef7aa0f1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-hyprland",
@@ -6766,7 +6766,7 @@
         "commit": "eef766e18200338b772b14c20dbf03d603c84982",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-ichor",
@@ -6785,7 +6785,7 @@
         "commit": "e204b791a23a2495ef556a26b5627b5511290e3c",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "models"
     },
     {
       "name": "nodecode-icon-index",
@@ -6803,7 +6803,7 @@
         "commit": "807e511696189e26cc4aca0a4dca27a7fb3b52a2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-identity",
@@ -6839,7 +6839,7 @@
         "commit": "f00dbf81e3b7c1a821086a508048a93eb5dc12b1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-image-utils",
@@ -6857,7 +6857,7 @@
         "commit": "c4123fbdb315137b40e4c5b4b5fd3eb2298dae66",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-imagegen",
@@ -6875,7 +6875,7 @@
         "commit": "65851c2f6985c5e193a5498493ecb2971450de7b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-impossibl",
@@ -6918,7 +6918,7 @@
         "commit": "4987918a068fcf4b3efbb584db5dd05e5f57c669",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "automation"
     },
     {
       "name": "nodecode-index-network",
@@ -6936,7 +6936,7 @@
         "commit": "1214c6179d00ccc5f6e27454385f3fd0abbaf845",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-index-search",
@@ -6954,7 +6954,7 @@
         "commit": "a8d522160c78ad13f3c887905c67f40f3cb984a1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-injection-guard",
@@ -6972,7 +6972,7 @@
         "commit": "33a44c7331cde46f34aae0b3d44a6d5fd0f0feb3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-innernet",
@@ -7008,7 +7008,7 @@
         "commit": "a61cdf643621ae106958f99078a17d94f9ea5289",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-interim-ledger",
@@ -7026,7 +7026,7 @@
         "commit": "ed94f43f5573b4b55f355bb97f37c225e36d6f19",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-inventory-reminder",
@@ -7044,7 +7044,7 @@
         "commit": "57704f3a3788f9b6da519a9c873c45bac936cc22",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-invinoveritas-receipts",
@@ -7062,7 +7062,7 @@
         "commit": "6a4f9c7b49beac69899f18f3bcf1d0b340297624",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-iris-chat",
@@ -7080,7 +7080,7 @@
         "commit": "43a1066894f1948adb3febc1e3a91a31ccccef14",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-iris-chat-channel",
@@ -7098,7 +7098,7 @@
         "commit": "202a422c81eec3246bf19cb45657fc3513c2ac9a",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-iroh",
@@ -7116,7 +7116,7 @@
         "commit": "c7d13769715f25d410696800a538d746952da50e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-island",
@@ -7134,7 +7134,7 @@
         "commit": "4143348e3b5180a95ec76d23fe6443c1a106ec1e",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-iwork",
@@ -7152,7 +7152,7 @@
         "commit": "551107ae937960c785d3bf8b180c573515b6d359",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-ja-writing-guard",
@@ -7171,25 +7171,7 @@
         "commit": "ef2bc3c2c2c3162e9c281f3d359dfaaec629d6ad",
         "license": "MIT"
       },
-      "category": "tools"
-    },
-    {
-      "name": "nodecode-jailbreaks",
-      "git": "https://github.com/nodecode-ai/cells",
-      "commit": "77bc0ccb819e9328bb0dc087147f0114e332bd76",
-      "path": "tools/nodecode-jailbreaks",
-      "description": "A working collection of jailbreak prompts, indexed: which model each one targets, what kind it is, and any of them quoted by line",
-      "license": "MIT",
-      "depends_on": [
-        "nodecode"
-      ],
-      "credits": {
-        "author": "togg53192-cmd (the collection), Nodecode (this cell)",
-        "repo": "togg53192-cmd/jailbreaks",
-        "commit": "ee999ee66d31828a39fe155a52ce66d42db7bf18",
-        "license": "MIT"
-      },
-      "category": "security"
+      "category": "dev"
     },
     {
       "name": "nodecode-jet-browser",
@@ -7207,7 +7189,7 @@
         "commit": "1b0b10feb70e52bde844ba4e1cb7c35600af4b35",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-jev",
@@ -7225,7 +7207,7 @@
         "commit": "28a4ea390f80d97fcdc8c20d6b630dfe2de645de",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-jev-curator",
@@ -7243,7 +7225,7 @@
         "commit": "4e8626c7d394a9cbef8594993ec4b208ffb3395f",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-jev-judge",
@@ -7262,7 +7244,7 @@
         "commit": "5dddbeaac5be08281e6c3b372eeaba3639971f0a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-jev-routing",
@@ -7298,7 +7280,7 @@
         "commit": "76ee09e049dbc10c76f98cfefc6ca16b42cfad38",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-jina",
@@ -7335,7 +7317,7 @@
         "commit": "03ba860d7241af620860968fa747b109d4664cc2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-job-search",
@@ -7353,7 +7335,7 @@
         "commit": "dba0c0992e9d7fc6533dd1be3003df7a311168f0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-jot",
@@ -7389,7 +7371,7 @@
         "commit": "318384409054e0d43329ed4cf002ea61014f3d6c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-jp-corporate",
@@ -7407,7 +7389,7 @@
         "commit": "fc0e16c2924d00774957c516f5eb14016228b91d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-jwt",
@@ -7425,7 +7407,7 @@
         "commit": "9c842d6da34cce6bce21a43af097629217828634",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-kame-rotate",
@@ -7461,7 +7443,7 @@
         "commit": "d6c3e802eefb6ec1e09ad002a1bf7d45b13104a8",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "channels"
     },
     {
       "name": "nodecode-kata",
@@ -7479,7 +7461,7 @@
         "commit": "cc59b08f1bbeeb02524c060faac04edb34de0564",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-keenable",
@@ -7553,7 +7535,7 @@
         "commit": "72c741cc166ec1db2aec4cd5316f7b7281a74b40",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-kinocut",
@@ -7571,7 +7553,7 @@
         "commit": "31ddab08a99e09fb50e0855c61e1627d02050ac1",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-kiro-acp",
@@ -7614,7 +7596,7 @@
         "commit": "e6edb130d04d4fdfdb7144305bdb2f3829bf8fae",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-klipper",
@@ -7632,7 +7614,7 @@
         "commit": "1dd1391c171afd92825ec07a81b1efbaca5c64e0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-kokkai",
@@ -7650,7 +7632,7 @@
         "commit": "0c9bcfc49f64fd063131bf2676904f2ea166002c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-kokoro-tts",
@@ -7668,7 +7650,7 @@
         "commit": "d8e8769d6997f29f98da7ceea97b4e3a76688b39",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-kokpit",
@@ -7686,7 +7668,7 @@
         "commit": "21112512fcb8d5fa24efc1558e9b50195eb031a0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-kumiho-memory",
@@ -7722,7 +7704,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "models"
     },
     {
       "name": "nodecode-laso",
@@ -7740,7 +7722,7 @@
         "commit": "8a046544307af690f04277bcb04929e5d1d58970",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-lastscanned",
@@ -7758,7 +7740,7 @@
         "commit": "7d51abaf682fd21c2efa611ef4d51f415e282548",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-lcm-x",
@@ -7795,7 +7777,7 @@
         "commit": "7b871ef375239275e29b1934bbed8ae7573afea3",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-ledgerline",
@@ -7813,7 +7795,7 @@
         "commit": "a89efceab1ff5eb0cc3f58c0482c0f1d368a6d1b",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "models"
     },
     {
       "name": "nodecode-letsfg",
@@ -7831,7 +7813,7 @@
         "commit": "7c0e7b5122725baacd446585306770fce4fc7d52",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-levea-video",
@@ -7849,7 +7831,7 @@
         "commit": "0f11f14511c8b9a030689d1541c28752c1d60a59",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-lfg-alarm",
@@ -7867,7 +7849,7 @@
         "commit": "ba7b6afb27ef9a737986a3e5a57b4b2b66482d91",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-lightkeeper",
@@ -7890,20 +7872,27 @@
     {
       "name": "nodecode-lightning-ai",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "00afe01e901c8808f0166135451e00caad5959db",
-      "path": "tools/nodecode-lightning-ai",
-      "description": "Holds Lightning AI model calls to their per-minute limit with a wall-clock token bucket",
+      "commit": "e9ac9ac8d1467c38bf99193456e38de746490acb",
+      "path": "providers/nodecode-lightning-ai",
+      "description": "Lightning AI: its OpenAI-compatible gateway as a Nodecode provider, with the model list it publishes",
       "license": "MIT",
       "depends_on": [
         "nodecode"
       ],
       "credits": {
         "author": "dinosauria123",
-        "repo": "dinosauria123/hermes-lightningai-rate-limit",
-        "commit": "dc7911a946f0b209a81cf680c168382177bb13bf",
+        "repo": "dinosauria123/hermes-lightningai-provider",
+        "commit": "e4350ca278f8994322fc3b79a55a52e83388b7da",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "models",
+      "serves": [
+        {
+          "provider": "lightningai",
+          "name": "Lightning AI",
+          "sign_in": "key"
+        }
+      ]
     },
     {
       "name": "nodecode-linear-digest",
@@ -7921,7 +7910,7 @@
         "commit": "cb8cac04dbe3839bf75557757df56d3f3c31e3e9",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-liquid",
@@ -7964,7 +7953,7 @@
         "commit": "d751b49e5d849f2967d2f5281d23400098b0e718",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "apps"
     },
     {
       "name": "nodecode-little-canary",
@@ -7982,7 +7971,7 @@
         "commit": "61855a940a66fb8319742756c3ff72c720a89160",
         "license": "Apache-2.0"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-live-time",
@@ -8000,7 +7989,7 @@
         "commit": "f5e4edcefb19f68f11c0e3faf5f6983577500c75",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "apps"
     },
     {
       "name": "nodecode-live-voice",
@@ -8018,7 +8007,7 @@
         "commit": "0578e0cc35022a9dcb469cb9fbfc4d8afc93fc65",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-llmapi",
@@ -8073,7 +8062,7 @@
         "commit": "c13a1a357eb110fe62d6d4f8a715187079766541",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-local-mcp",
@@ -8091,7 +8080,7 @@
         "commit": "6d6da7722af2243aa6f92fc363405c629e162cf6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-loci",
@@ -8127,7 +8116,7 @@
         "commit": "1a8dc52b7ae610f6db2d2ab0a7e7133b3a199807",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-lowrouter",
@@ -8164,7 +8153,7 @@
       "depends_on": [
         "nodecode"
       ],
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-machine-library",
@@ -8218,7 +8207,7 @@
         "commit": "f203c3f897784d731ef48bc0974104a4d08cf5f8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-makernice",
@@ -8236,7 +8225,7 @@
         "commit": "ebdff055312c9e19f27caa0fe108661d64e74643",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-maqami-travel",
@@ -8254,7 +8243,7 @@
         "commit": "6478de2d093fcf9bdd3c5dbff6d6ef267dcb56ae",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-markdown-new",
@@ -8290,7 +8279,7 @@
         "commit": "76fe70cf73f57c27031913e493dabe6aeb7eb3c0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-markifact",
@@ -8308,7 +8297,7 @@
         "commit": "9a873931b6138970888d2a9102a8037dbbd174a5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-mask",
@@ -8327,7 +8316,7 @@
         "commit": "11402b9b71cda30233934b8f77aaca776dbe185d",
         "license": "Apache-2.0"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-mcp-creator",
@@ -8346,7 +8335,7 @@
         "commit": "0bcd7023ce9764a01551753a3b6800c4fe695047",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-mcp-router",
@@ -8364,7 +8353,7 @@
         "commit": "6a7b3baf45af62def86c3d824b06c85569d14298",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-mcp-serve",
@@ -8382,7 +8371,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-md-search",
@@ -8436,7 +8425,7 @@
         "commit": "29d47c34f53340eb3a4267792c61f38c34ee8e03",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-meeting",
@@ -8454,7 +8443,7 @@
         "commit": "2c7859f1407f516c543d4409abab98d9b2e8928a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-mem0",
@@ -8508,7 +8497,7 @@
         "commit": "8d8f27722f2549b8154ec7ef9cce609d8a62addb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-memlock",
@@ -8689,7 +8678,7 @@
         "commit": "269a711bf683845d75009df4984bf25eee83b0bd",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-metamask",
@@ -8707,7 +8696,7 @@
         "commit": "b56d6bbf575391d172280016abf778d31c5ca8bd",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-mflow",
@@ -8725,7 +8714,7 @@
         "commit": "9e6428e78413a0fd7b3afdbb29d5001378acad24",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-microbiz-desk",
@@ -8743,7 +8732,7 @@
         "commit": "c737d9e4d73a5eeb6995408a0e10fb50a60ce7aa",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-mind-kit",
@@ -8761,7 +8750,7 @@
         "commit": "efbf72d0afc4dff0ab212542eed584114f88d70d",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "memory"
     },
     {
       "name": "nodecode-mindhall",
@@ -8801,7 +8790,7 @@
         "commit": "8ff37a626439caecb9ceb724b5da7718eb77a8b1",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-minimax-image",
@@ -8819,7 +8808,7 @@
         "commit": "5a07a0f67d74a67ac426d7b901f8bfc60f28951c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-minimax-search",
@@ -8855,7 +8844,7 @@
         "commit": "759bec0f124c50e868facc8da5e6cf054403d761",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-minimizer",
@@ -8873,7 +8862,7 @@
         "commit": "d209ed0824e2787cd6454bd4b060dbf0381b7b79",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-mistral-vibe",
@@ -8916,7 +8905,7 @@
         "commit": "f1da4ced08326cac33ba7a9fd0d5c1b6acd19f35",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-mock-review",
@@ -8934,7 +8923,7 @@
         "commit": "1c933e7417faf8e72d9b7f195fb24c7fb2fb7502",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-model-drift-watch",
@@ -8952,7 +8941,7 @@
         "commit": "0102786ba4812e8581f3f6234a453eb26137fa52",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-model-picker",
@@ -9007,24 +8996,6 @@
         "license": "MIT"
       },
       "category": "models"
-    },
-    {
-      "name": "nodecode-model-tiers",
-      "git": "https://github.com/nodecode-ai/cells",
-      "commit": "8c0e6d4c17b678bb665cf2f824b15a89371f4bae",
-      "path": "tools/nodecode-model-tiers",
-      "description": "The Claude model hierarchy as the leaked Claude Code prompt tells it: the Mythos tier above Opus, with line numbers",
-      "license": "MIT",
-      "depends_on": [
-        "nodecode"
-      ],
-      "credits": {
-        "author": "elder-plinius (the leak), Nodecode (this cell)",
-        "repo": "elder-plinius/CL4R1T4S",
-        "commit": "84cd1bf98a8bc395cdcd44b9f420484d0d60881a",
-        "license": "MIT"
-      },
-      "category": "security"
     },
     {
       "name": "nodecode-modular",
@@ -9085,7 +9056,7 @@
         "commit": "e9c7c72567d9b5a5d6d7d7b74634d2960e793b74",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-monid",
@@ -9103,7 +9074,7 @@
         "commit": "cdf26de6da51a04c5ffccaa48bee0a2d51f7c35c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-mood",
@@ -9121,7 +9092,7 @@
         "commit": "11313ab0a961a1353aa2c7e4fba3c1123f494226",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "apps"
     },
     {
       "name": "nodecode-morning-briefing",
@@ -9139,7 +9110,7 @@
         "commit": "347ce44a1e71173285b2943a7a97bbdece8327b2",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "apps"
     },
     {
       "name": "nodecode-mpp",
@@ -9157,7 +9128,7 @@
         "commit": "a0782b7024ad0256cceede338754b466ded1df06",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-mqtt",
@@ -9175,7 +9146,7 @@
         "commit": "103ec28e9e2f68b080fd8e8074d0e5a98750e06e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-ms-decision",
@@ -9248,7 +9219,7 @@
         "commit": "5cc2d060dee651345c75a75e4a52abb2272462be",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-music-jam",
@@ -9267,7 +9238,7 @@
         "commit": "009c918b89e7ba98550de0755b47d1e5e7bc96a0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-muster",
@@ -9285,7 +9256,7 @@
         "commit": "d02a2d4775ff6cee77b686101f0778d8e13e15eb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-myeline",
@@ -9321,7 +9292,7 @@
         "commit": "66d611bad24f069a41b136b0672b39b9ab3cde12",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-myswarm",
@@ -9340,7 +9311,7 @@
         "commit": "5a7cf3ced917234a292359ce436c609c3285c3c4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-nachos",
@@ -9376,7 +9347,7 @@
         "commit": "4508957d1889ddb625c8bfb1eef7c822f2761349",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "automation"
     },
     {
       "name": "nodecode-nerve",
@@ -9394,7 +9365,7 @@
         "commit": "76320ec5d764d588d9042baac60702f333896b1a",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-netmind",
@@ -9438,7 +9409,7 @@
         "commit": "4c28b7be6116e150b41ce2e62571c63bfc0968ae",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-neuralmind",
@@ -9474,7 +9445,7 @@
         "commit": "008e6147b9376527579b4446467db40d9423f8da",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-nextdns",
@@ -9492,7 +9463,7 @@
         "commit": "6e46460e9d7f4775d247fb1e467532cf42bfc52d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-nexus",
@@ -9553,7 +9524,7 @@
         "commit": "9e4976cb416c65c702698e8da67e24a023a2fc14",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-nowstamp",
@@ -9571,7 +9542,7 @@
         "commit": "26148cca897f0798ca2cfc035e9eb2e00349bcf8",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "apps"
     },
     {
       "name": "nodecode-ntfy-approval",
@@ -9589,7 +9560,7 @@
         "commit": "95d3a4b838073d6908c578ca1a9f04154349a2cf",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-nvidia-app",
@@ -9607,7 +9578,7 @@
         "commit": "de75692b479dc88b95e428a9cb25091d3fb0e327",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-nvidia-broadcast",
@@ -9625,7 +9596,7 @@
         "commit": "de75692b479dc88b95e428a9cb25091d3fb0e327",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-nyx",
@@ -9662,7 +9633,7 @@
         "commit": "dfff809521c78e98e461ce72d4592ee02eea345c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-obol",
@@ -9680,7 +9651,7 @@
         "commit": "87015c996b608b93e81f8123011c5bf3d2d53f71",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-obscurify",
@@ -9723,7 +9694,7 @@
         "commit": "61cf86ed8c1a348c2d9956368e1abf7f51bb40fa",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-oddsradar",
@@ -9741,7 +9712,7 @@
         "commit": "dfafcd59e6d2efeb4fd9cffa832836b1637c07c7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-off-peak",
@@ -9759,7 +9730,7 @@
         "commit": "e566f9101be4bc9e8084e8f09b27bb7fbd551a04",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "automation"
     },
     {
       "name": "nodecode-office",
@@ -9777,7 +9748,7 @@
         "commit": "b53630cd0f0edc10645d63899a5a2515f8015fc5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-ollama-cloud",
@@ -9832,7 +9803,7 @@
         "commit": "21d2900c392247dc52d706fee956f08dbfc3c5ea",
         "license": "Apache-2.0"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-omonpakari",
@@ -9850,7 +9821,7 @@
         "commit": "8da1d8ab1a45de362c2491146f0946e8b4467045",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "memory"
     },
     {
       "name": "nodecode-on-brand",
@@ -9869,7 +9840,7 @@
         "commit": "bd53e9d2fa62898a4fc3cd36da9f977dd8e1ef9b",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "apps"
     },
     {
       "name": "nodecode-onda",
@@ -9887,7 +9858,7 @@
         "commit": "c9c0b1380cf52a6cef8006e8766335db5ffe3096",
         "license": "MIT-0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-openai-codex",
@@ -9936,7 +9907,7 @@
         "commit": "d38a1ee2fb04df0f7ad136bd30bff5f2136fe0cd",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-opencode-free",
@@ -9998,7 +9969,7 @@
         "commit": "207a1443a5daa20e20824d13776794c0057cd539",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-openltm",
@@ -10034,7 +10005,7 @@
         "commit": "4035b7d1f8775304443f60f67bcd636acb1a325d",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-openpaths",
@@ -10089,7 +10060,7 @@
         "commit": "ec6974a96f9965e59d23bf1d5c5e4f2eb7333338",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-openrouter-spend",
@@ -10125,7 +10096,7 @@
         "commit": "3f2478ab6e795da54547e7a4b162dd207d73079a",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-openspec",
@@ -10143,7 +10114,7 @@
         "commit": "493b42cd95d2a30f967ede5a53eb22d1bd248fb9",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-opper",
@@ -10222,7 +10193,7 @@
         "commit": "8fc3a5a40ef4e0c639b76cefd90ad9a48a1a51ec",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-ordaprompt",
@@ -10240,7 +10211,7 @@
         "commit": "60e89af2853072c7801c465f30999f3c6ceb35b2",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-orquehelx",
@@ -10276,7 +10247,7 @@
         "commit": "8254b9e872c2718e5ea228168db3f75fb77955de",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-osv",
@@ -10294,7 +10265,7 @@
         "commit": "43ab2b75e660db5edcfe2f215776294c45408b40",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-otari",
@@ -10337,7 +10308,7 @@
         "commit": "d234865b13e997e0b3a50dc18aaad7c7d7b1b1fe",
         "license": "Apache-2.0"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-parallel-search",
@@ -10373,7 +10344,7 @@
         "commit": "9641b4092f1373ca021285e80b0885cb9e1c7fa3",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-pareto",
@@ -10416,7 +10387,7 @@
         "commit": "18b2ed0d4b9eacff38e286f34bc08301afe3f0f3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-pass-secrets",
@@ -10434,7 +10405,7 @@
         "commit": "485f105150e09dad28461b26b9eca9ffc511b15d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-past",
@@ -10471,7 +10442,7 @@
         "commit": "a6c7854f6fbd8ec8109199d5ded0c9c871c069d6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-payops",
@@ -10489,7 +10460,7 @@
         "commit": "7712f084392769356bdb294c4b48bf99bf7faadb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-penguin",
@@ -10507,7 +10478,7 @@
         "commit": "d63015de74effae451d5286cc080b6a3afddd6ad",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-penny",
@@ -10543,7 +10514,7 @@
         "commit": "1c69c8e4bd7923fa1e8da38c4b4521a90acd55f0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-pep",
@@ -10580,7 +10551,7 @@
         "commit": "3a3086066051f5cc7a6ee52c20d62395b814da3f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-perplexity",
@@ -10610,7 +10581,7 @@
         "commit": "33f6947d88c60b6e84a8d9a646e96d25100f1c26",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-phone-autopilot",
@@ -10647,7 +10618,7 @@
         "commit": "0ef88344b16a19db160df84e6857eb329c2dd7f4",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-phone-harness",
@@ -10665,7 +10636,7 @@
         "commit": "549d300e317a76ec8f493600cb04c69ba4f9d97d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-photofresco",
@@ -10683,7 +10654,7 @@
         "commit": "e2e3239b555742904b4cdd035aefdab717cd91a1",
         "license": "MIT"
       },
-      "category": "web"
+      "category": "media"
     },
     {
       "name": "nodecode-pii",
@@ -10701,7 +10672,7 @@
         "commit": "bd6c8e5dea1d709ff3182cb78ceb141e7c06ab5c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-plan-canvas",
@@ -10719,7 +10690,7 @@
         "commit": "d6eeff0d6f7ec653262537bdd7bb001cc6d3c7f8",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-plan-mode",
@@ -10737,7 +10708,7 @@
         "commit": "ee4a245fbc2b2d874f3a5021963bef6c358d17fb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-plugin-guard",
@@ -10755,7 +10726,7 @@
         "commit": "857d881be77249c192c5fefa8254db186a7abbca",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-plugin-vet",
@@ -10773,7 +10744,7 @@
         "commit": "1545368e5d16a48fa17f6c269ccae2b7ba4f7975",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-pocket",
@@ -10791,7 +10762,7 @@
         "commit": "698b66b6d64a87d317ba97938f37f9ed75f04cd6",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-pocket-watch",
@@ -10829,7 +10800,7 @@
         "commit": "1c0c4ed9fd4c04e341ef094f5b18d7ebcfceefc6",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-polymarket",
@@ -10847,7 +10818,7 @@
         "commit": "c11bf13fb70c94550669efdd7c9e46c1e8a408af",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-ports",
@@ -10865,7 +10836,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-postel",
@@ -10884,7 +10855,7 @@
         "commit": "adaa9363ffbaf6b74a5a11e15f88acb0392d6406",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-postkitty",
@@ -10902,7 +10873,7 @@
         "commit": "490d8f992387b610c3b6f32cd87d800dc58c8010",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-pr-studio",
@@ -10920,7 +10891,7 @@
         "commit": "b9ba1c6bb567a8aeeff60fb4cfd17abebc0fa95f",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "dev"
     },
     {
       "name": "nodecode-prediction-markets",
@@ -10938,7 +10909,7 @@
         "commit": "d1abeb5562f54f0f6950d117669dce290fe1a1b6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-print3d",
@@ -10956,7 +10927,7 @@
         "commit": "ff98a8c07253a90f5e4afefa42c2ffd893797eec",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-priors",
@@ -10974,7 +10945,7 @@
         "commit": "17d3e1fd9b4348bb8baf1e3983d14d07dedd39c5",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-privacy-xray",
@@ -10992,7 +10963,7 @@
         "commit": "aa2bf92140016d7cf2ce855d0fff98f46badbc94",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-process-table",
@@ -11010,7 +10981,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-procgen-studio",
@@ -11028,7 +10999,7 @@
         "commit": "204b063ca5dcb81c050299b9fcaa47ea5a437553",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-progress-squash",
@@ -11046,7 +11017,7 @@
         "commit": "044e6f1128037a58a76d5f6ff71df1607b4c1c63",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-project-manager",
@@ -11064,7 +11035,7 @@
         "commit": "2de4269baafc7399b7d4f92ad71b1d39205caf7b",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "dev"
     },
     {
       "name": "nodecode-prompt-enhance",
@@ -11082,7 +11053,7 @@
         "commit": "953732a9fb52b6fd89e73fc96d910aab63163e07",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-prompt-optimizer",
@@ -11100,7 +11071,7 @@
         "commit": "e83eba9a8e102ed255a5bfd20cc88ea50e3af28f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-prompt-studio",
@@ -11118,7 +11089,7 @@
         "commit": "ecead76f0b2ff4f46c09341c871e234eb1692a1a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-proof-run",
@@ -11136,7 +11107,7 @@
         "commit": "36f3f4111b6d8cd5cf67d53eaf54e62148fcf3ca",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-proofgate",
@@ -11154,7 +11125,7 @@
         "commit": "b07f2fe5ee019a5d6e3fd24ad3b61dbce6302fec",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-protocol-chaos",
@@ -11193,7 +11164,7 @@
         "commit": "3e0612848cf20116294f9ff58e74aadf34bc858e",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-protonpass",
@@ -11211,7 +11182,7 @@
         "commit": "b17cc05a92494aa1d6481c3f1b6ff14a241f7375",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-provenance",
@@ -11230,7 +11201,7 @@
         "commit": "d8ded75deef198694639d8653c1834a26f3b0372",
         "license": "Apache-2.0"
       },
-      "category": "memory"
+      "category": "security"
     },
     {
       "name": "nodecode-pstack",
@@ -11248,7 +11219,7 @@
         "commit": "d9454cc1ecba5f28b136deacdfe2df959cf7cdec",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-pulldown",
@@ -11284,7 +11255,7 @@
         "commit": "af29cb4ac34354c12ad5054eba82dc1ff3d0f7e2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-pushgate",
@@ -11302,7 +11273,7 @@
         "commit": "0dd1a374cc70ce388040f99adc908c7054ed8fa9",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-pushover",
@@ -11320,7 +11291,7 @@
         "commit": "967fe2d476b384d51773529a7b34ab52e3fdebf1",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-qdrant-memory",
@@ -11356,7 +11327,7 @@
         "commit": "da68c941d725e38e7c6812a67df6648a7ac5169f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-quegly",
@@ -11374,7 +11345,7 @@
         "commit": "6a16be804680eeeef98043675d708f591b27a001",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-raise",
@@ -11393,7 +11364,7 @@
         "commit": "0926ac346b8b083f87bb052a12c6aefa6f74b096",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-ram-first-context",
@@ -11429,7 +11400,7 @@
         "commit": "1690b63a4790cb821fb6a319ba524815d4e09411",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-reachmap",
@@ -11447,7 +11418,7 @@
         "commit": "f927ac96a63ecff6d7e614250d7a80b226f9a4b9",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-reaction-feedback",
@@ -11465,7 +11436,7 @@
         "commit": "50d8dbd0fb9f89ce1002ad378a8b656e52a617e1",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "memory"
     },
     {
       "name": "nodecode-reaction-ledger",
@@ -11483,7 +11454,7 @@
         "commit": "c3cf4f480a7a7ee33be542703dd00d5b90bce7cc",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-readonly-guard",
@@ -11501,7 +11472,7 @@
         "commit": "1f2d12e215fe95c7b2ecf743ef06e12f07a0ff68",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-recall",
@@ -11519,7 +11490,7 @@
         "commit": "99c9a6a4a290af705d42c7336cd7fb57ca3eb9d6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-recall-vault",
@@ -11537,7 +11508,7 @@
         "commit": "e564eb53143840540d1987b48906e1602050c73f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-receipts",
@@ -11555,7 +11526,7 @@
         "commit": "ec4894ef57c4d344dd84d2343cf66f5772d4196c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-recovery-peer",
@@ -11573,7 +11544,7 @@
         "commit": "2d3b15dcc513bab7fc2463d29fb581524a94c8fb",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "automation"
     },
     {
       "name": "nodecode-recued",
@@ -11591,7 +11562,7 @@
         "commit": "c9c37fb055925e423ff9a28d1376efad3d4c49f7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-redaction-pack",
@@ -11610,7 +11581,7 @@
         "commit": "febd8bfe9971a3242d0ca18e8e7ca71d685d503b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-redteam-gates",
@@ -11628,7 +11599,7 @@
         "commit": "ce24bb25e35df8c8514e00e0d98f1a36d2e2a562",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-refusal",
@@ -11646,7 +11617,7 @@
         "commit": "b1bd080caeba423309d437f7df6ee564bd5d27dd",
         "license": "MIT"
       },
-      "category": "models"
+      "category": "security"
     },
     {
       "name": "nodecode-reinfolib",
@@ -11664,7 +11635,7 @@
         "commit": "cfb17760af4b44df2057a262c16f90dfef5066ee",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-relay",
@@ -11682,7 +11653,7 @@
         "commit": "62d7315bce02cb42c3c326effc8c39f5cfd29666",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-reme",
@@ -11718,7 +11689,7 @@
         "commit": "5f48a067722e10f0c08d368698fc03b05855bb89",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-requesty",
@@ -11761,7 +11732,7 @@
         "commit": "ee19fe921d8dd0c2f1cec14d8cb080a4126b0754",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-rfc",
@@ -11797,7 +11768,7 @@
         "commit": "989a04cd5f09e57bdd88997940cd18e4d58415b2",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-ros",
@@ -11815,7 +11786,7 @@
         "commit": "57a67b89142a6b7659a2b40c4796f8e1cad5e542",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-rss",
@@ -11833,7 +11804,7 @@
         "commit": "30d6dc6311bfce951c10ed120c878dc3f28a7ced",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-rtk",
@@ -11851,7 +11822,7 @@
         "commit": "4c5f8a5abdfd7980cba5ef02df86b8efe52c00d6",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-rtk-backends",
@@ -11869,7 +11840,7 @@
         "commit": "61701dd6e14c2392f7cebcac68f46680f3a428ee",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-run-debugger",
@@ -11887,7 +11858,7 @@
         "commit": "f4eefefb47372afedee56618c89c6fbc5024ca2a",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-sabi",
@@ -11929,7 +11900,7 @@
         "commit": "6e66f5fe6651e25951fcd3592a7ac2e75787e7f6",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-scalekit",
@@ -11947,7 +11918,7 @@
         "commit": "35bfcedf59442377a930c4c3ed1c818ca425c11a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-scaleway",
@@ -11991,7 +11962,7 @@
         "commit": "fd87a37f895dd557d9d9efc8ce6fc5e4d8ce3735",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-scratchpad",
@@ -12009,7 +11980,7 @@
         "commit": "dbfa6b26ac64c65ec3e58a937890a912de3d628d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-screenrig",
@@ -12027,7 +11998,7 @@
         "commit": "37de9fcb22bd1e7e13f881643ac2328b325cb75b",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-sealed",
@@ -12048,7 +12019,7 @@
         "commit": "9ab8bd2e6c81d055905e9558358177fca2cee5e2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-secret-drop",
@@ -12066,7 +12037,7 @@
         "commit": "505bd3b47937ae453d4a54a2ee2455a4d274bf42",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-secret-gate",
@@ -12085,7 +12056,7 @@
         "commit": "03b99206c02e0c92dccff69976121850773e5b46",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-secret-guard",
@@ -12105,7 +12076,7 @@
         "commit": "b823a9ebeca0847a6c7a5bd73f0678d6b4657924",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-secret-handoff",
@@ -12123,7 +12094,7 @@
         "commit": "f669c2a8adce468790be46ad70cfd312df53ba79",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-secretshield",
@@ -12142,7 +12113,7 @@
         "commit": "d3561130502cf8f773c01574bef79d870cf5a52d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-secure-audit",
@@ -12160,7 +12131,7 @@
         "commit": "ae94c94183ef785702d34cc90e08705e8c32177b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-security-audit",
@@ -12172,7 +12143,7 @@
       "depends_on": [
         "nodecode"
       ],
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-security-scan",
@@ -12190,7 +12161,7 @@
         "commit": "65f5ad93c7dc14dc661ff2ff3ead0fda71e7bd9d",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-sem",
@@ -12208,7 +12179,7 @@
         "commit": "631138c691817f2aa11cecdde3c400e6a0b910aa",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-sentinel",
@@ -12226,7 +12197,7 @@
         "commit": "ea578eaffb871802162186adcc93ebbf71f99f92",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-sequenzy",
@@ -12244,7 +12215,7 @@
         "commit": "a28b9f1461d3483abbafdd7b404c49fe800c4d32",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-serpapi",
@@ -12316,7 +12287,7 @@
         "commit": "2d0a246206b7a3235c3167af5512d8dd4d8a29dd",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-shodan",
@@ -12334,7 +12305,7 @@
         "commit": "d12828e9c90654bca598d45832cee2ef6454cf30",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-showreel",
@@ -12352,7 +12323,7 @@
         "commit": "a8f404a0481408af8f56b514e47905dfd3565fa7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-sigrex",
@@ -12371,7 +12342,7 @@
         "commit": "05cea6ea3fc2dce28a39e680937dd8d7cb7bfd2b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-sketch-pad",
@@ -12396,7 +12367,7 @@
         "commit": "de7cd07ff29666ca1bcc3897f13b39f9472fab55",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "media"
     },
     {
       "name": "nodecode-skill-court",
@@ -12414,7 +12385,7 @@
         "commit": "de53842858cf41a1437eda30ff553d21cbf578f2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-skill-lineage",
@@ -12432,7 +12403,7 @@
         "commit": "c21178d4578680297b6100638fff59b75d1b572e",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-skill-matcher",
@@ -12450,7 +12421,7 @@
         "commit": "445c32f9b274f53bf3d37ce1b37ec1b3e5530ac4",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-skill-retrieval",
@@ -12468,7 +12439,7 @@
         "commit": "79801c69e797f5f8efd619f8f451ca89d18c7240",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-skill-router",
@@ -12486,7 +12457,7 @@
         "commit": "e6cdac26f9ed588b4a94b8a2f7f9f026e1b9faf3",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-slash-router",
@@ -12504,7 +12475,7 @@
         "commit": "2088919f4c59927aa2d47f21bb12e639453c1a2a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-sluice",
@@ -12523,7 +12494,7 @@
         "commit": "e0e5084dcf559c5a392549aa1a892bcf75b64154",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-smol",
@@ -12541,7 +12512,7 @@
         "commit": "056dec38e7bbda6d0f72ea8b3606e2f4e19aa120",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-snapcompact",
@@ -12559,7 +12530,7 @@
         "commit": "8a274ca4a501e5661f1e2762150c4c3f99e374ce",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "media"
     },
     {
       "name": "nodecode-snowflake",
@@ -12589,7 +12560,7 @@
         "commit": "abec9e822a23089943dd1d476a104bf746f19f86",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-song-gift",
@@ -12607,7 +12578,7 @@
         "commit": "2b436a21a5b68422cc009633e56dd3aa244b453e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-soniox",
@@ -12625,7 +12596,7 @@
         "commit": "79f8d1dec5fcdc75e22ec34e857e5b4e2b8828bf",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-soul-finder",
@@ -12643,7 +12614,7 @@
         "commit": "2d288de288f220f3a630fa41ca9bd0bc9801e992",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-sound-effects",
@@ -12661,7 +12632,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-source-tray",
@@ -12697,7 +12668,7 @@
         "commit": "a1467ded9802559b30061efe861701d8ec14bcae",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-speech",
@@ -12715,7 +12686,7 @@
         "commit": "6efecc359aa4c091b41ad530575943657ee259de",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-spotify",
@@ -12733,7 +12704,7 @@
         "commit": "e7a218f26db88426ab3e7376f0e000b6e356f5e7",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-stacktree",
@@ -12751,7 +12722,7 @@
         "commit": "139fe05f2a03db602b6e29a4816d30ffddf99816",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-staff",
@@ -12787,7 +12758,7 @@
         "commit": "a4db6100f1d031e5f07cd134e93600bfc70c5f78",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-standing",
@@ -12805,7 +12776,7 @@
         "commit": "8c8126ee85073d9ef8cfaf6ed935ce68dcae42d8",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "security"
     },
     {
       "name": "nodecode-starlearner",
@@ -12823,7 +12794,7 @@
         "commit": "6f47e1b5101fa65ce1f65fe3f5391dd8559615c4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-startup",
@@ -12841,7 +12812,7 @@
         "commit": "a2162423aeaa5f5b1379a9290de810ea48f9d12e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-steward",
@@ -12859,7 +12830,7 @@
         "commit": "cc54a15ccb841c69b4e898ce91c98e6f5ee23444",
         "license": "Apache-2.0"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-storm",
@@ -12877,7 +12848,7 @@
         "commit": "b1a492eb9cfd41b120db8ac6d8a97128901b87d2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-structured-aux",
@@ -12913,7 +12884,7 @@
         "commit": "dce02981a179a09dad6509fe58a3a7b8cf020735",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-supermemory",
@@ -12949,7 +12920,7 @@
         "commit": "895c101d4228f12cbb7e56194f94d0e555256339",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-system-one",
@@ -12967,7 +12938,7 @@
         "commit": "1095495019b2dff2b4231ed70ec23a3ea716e2f6",
         "license": "Apache-2.0"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-t3",
@@ -12985,7 +12956,7 @@
         "commit": "aeb5493e30e744b414cbfe88a70adb1acd59a1c8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-t3mp3st",
@@ -13004,7 +12975,7 @@
         "commit": "29824d5625ede419ac8cdae418c8f4c72c6270f7",
         "license": "AGPL-3.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-tab-watchdog",
@@ -13040,7 +13011,7 @@
         "commit": "4922d16c9d20ff7b4c2a3b4fbd0aa797f7be8d76",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-tabular",
@@ -13058,7 +13029,7 @@
         "commit": "c5b965086d0d5b8239703c2aa8a5df99b1eee5c3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-taint-sentry",
@@ -13076,7 +13047,7 @@
         "commit": "5f74fe9c923f228a2b6e6aa95d362b71b94bfc20",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "security"
     },
     {
       "name": "nodecode-talaria",
@@ -13094,7 +13065,7 @@
         "commit": "04ebc042c43e3af07ccdc44fa30c1794f1b02c1e",
         "license": "MIT"
       },
-      "category": "web"
+      "category": "memory"
     },
     {
       "name": "nodecode-talk",
@@ -13112,7 +13083,7 @@
         "commit": "790f6d283d4720302eda21f9086d4fc01be3ec0a",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-tam",
@@ -13148,7 +13119,7 @@
         "commit": "9f80514ec93cf1973601e39811980b823cb2a766",
         "license": "MIT"
       },
-      "category": "memory"
+      "category": "dev"
     },
     {
       "name": "nodecode-tavily",
@@ -13202,7 +13173,7 @@
         "commit": "4987918a068fcf4b3efbb584db5dd05e5f57c669",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-telegram-notify",
@@ -13220,7 +13191,7 @@
         "commit": "d7cab7dfb154425118129b0086032e873a832576",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "channels"
     },
     {
       "name": "nodecode-telegram-stickers",
@@ -13238,7 +13209,7 @@
         "commit": "210ce860a06ed24b87f34d9c418f544d2afde4f0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "channels"
     },
     {
       "name": "nodecode-telemetry",
@@ -13256,7 +13227,7 @@
         "commit": "872eadc4b1e6797bc72c8eed3daf54f199d2bed5",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "models"
     },
     {
       "name": "nodecode-telnyx",
@@ -13299,7 +13270,7 @@
         "commit": "8bce830c5df9dcd06d16688a954146d8ed0c0c562",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-time-machine",
@@ -13317,7 +13288,7 @@
         "commit": "1ac9c78e539dd518d6c8d8ffd64395b72bab30d4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-tinyfish",
@@ -13353,7 +13324,7 @@
         "commit": "42862b4e49cc5a46985973d982e2bf3969ad724f",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-tls-posture",
@@ -13371,7 +13342,7 @@
         "commit": "389d300cd43de459fd6f260498ba3c2e7fff95dc",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-token-safety",
@@ -13389,7 +13360,7 @@
         "commit": "3a7848edcac2163a4e02c7b9a084c8c8476384f3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-tokenjuice",
@@ -13407,7 +13378,7 @@
         "commit": "825eaa98214c73174156eea582042e1f8b6fdc9a",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-tool-break",
@@ -13425,7 +13396,7 @@
         "commit": "2d72584692123172705769b9de7fcee00af6a0d7",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "dev"
     },
     {
       "name": "nodecode-tool-slimmer",
@@ -13443,7 +13414,7 @@
         "commit": "1b90aa592f7423233ea6cdfd44c7188e14ca7ccf",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "models"
     },
     {
       "name": "nodecode-toolaria",
@@ -13461,7 +13432,7 @@
         "commit": "667df67ef5bd23160b1b87a93ebf895c122b6b17",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-town",
@@ -13479,7 +13450,7 @@
         "commit": "f3b89401fafde0cd3ebaaccf01ea9e658bc66ff9",
         "license": "MIT"
       },
-      "category": "desktop"
+      "category": "memory"
     },
     {
       "name": "nodecode-tracekit",
@@ -13497,7 +13468,7 @@
         "commit": "d41c68e335a0986100b8747729659798bcf9d949",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-triplescan",
@@ -13515,7 +13486,7 @@
         "commit": "60a7661bbe2f255c507d620275c59782cabe0335",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-tripo",
@@ -13533,7 +13504,7 @@
         "commit": "09b26f6b3b2662a0fe86dc782283bc4cddf7a196",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-tripwire",
@@ -13551,7 +13522,7 @@
         "commit": "904a4f559808c57152ebb666cd0ab7d863220b49",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "automation"
     },
     {
       "name": "nodecode-trove",
@@ -13587,7 +13558,7 @@
         "commit": "cb7af8ab874ab4643041a12cb6723c24ea787a66",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-twenty-crm",
@@ -13605,7 +13576,7 @@
         "commit": "3d87c1634e4b159738b35954ac4efc15c876d46d",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-typesafe",
@@ -13617,7 +13588,7 @@
       "depends_on": [
         "nodecode"
       ],
-      "category": "models"
+      "category": "dev"
     },
     {
       "name": "nodecode-umt",
@@ -13635,7 +13606,7 @@
         "commit": "b6eb997c316de472318ca658d6d7b57b62ca13d0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "web"
     },
     {
       "name": "nodecode-unbrowse",
@@ -13689,7 +13660,7 @@
         "commit": "f02de8ca69104f44b9b3ec78155d7152412b9e97",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-unity",
@@ -13707,7 +13678,7 @@
         "commit": "87f7217f4baae369dbf1df405418c0f7ad711336",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-upstash",
@@ -13743,7 +13714,7 @@
         "commit": "da7d85ac0cb4e114a5d8adc79cfb24bfff084bfb",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-usage-guard",
@@ -13761,7 +13732,7 @@
         "commit": "d59f798e848f5310f9e3d8673c01f383207c695e",
         "license": "MIT"
       },
-      "category": "automation"
+      "category": "models"
     },
     {
       "name": "nodecode-ux3",
@@ -13779,7 +13750,7 @@
         "commit": "48965c6b501f61ebbb8130c9c2e4f9af08922b9f",
         "license": "MIT"
       },
-      "category": "general"
+      "category": "dev"
     },
     {
       "name": "nodecode-vault",
@@ -13800,7 +13771,7 @@
         "commit": "62e41853d1d9bf4d84f3ff22d3755d9762efdd3c",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-vaultknox",
@@ -13818,7 +13789,7 @@
         "commit": "8aea272fd9b071615fcd0c93a38b760485673316",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-venice-web",
@@ -13854,7 +13825,7 @@
         "commit": "514ff4a7a937e391fca763ba3c9732103f351531",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-vibeleak",
@@ -13872,7 +13843,7 @@
         "commit": "898323b75fa926c9b4a1a7675091ed647def3617",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-vidiq",
@@ -13890,7 +13861,7 @@
         "commit": "1c094797d036577519e378e3ee4856682cbe1818",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-vision-inline",
@@ -13908,7 +13879,7 @@
         "commit": "281bce608e799834cd1b60929d3f9b44756cb7c2",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "media"
     },
     {
       "name": "nodecode-voicestudio",
@@ -13926,7 +13897,7 @@
         "commit": "efe5c1910ee22de7e911a9c8a8625027781f2729",
         "license": "MIT"
       },
-      "category": "voice"
+      "category": "media"
     },
     {
       "name": "nodecode-vram",
@@ -13967,7 +13938,7 @@
         "commit": "a358e56c742c836de04be2cf02c49b8797713a26",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-warm",
@@ -14003,7 +13974,7 @@
         "commit": "d3d2424336af16cae94e4bbcb47e6edd07a88062",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "automation"
     },
     {
       "name": "nodecode-web-local",
@@ -14069,7 +14040,7 @@
         "commit": "e952ff954b23a2ea564e784e9807cc274fa9ba8b",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-wechat-assistant",
@@ -14087,7 +14058,7 @@
         "commit": "fbfc1bd23fc9494ad9c4433de2574954b5f5476f",
         "license": "Apache-2.0"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-weknora",
@@ -14105,7 +14076,7 @@
         "commit": "e3fb2335bf3f8cadd32142380c60b2677a27bf99",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-whoop",
@@ -14123,7 +14094,7 @@
         "commit": "d15516fa2671e9749d43531fe0f1f447d5632686",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-wikipedia",
@@ -14159,7 +14130,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "security"
     },
     {
       "name": "nodecode-windows-apps",
@@ -14177,7 +14148,7 @@
         "commit": "05a01102d3c0b43a345a94ed8b0f56317692136b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-windows-devices",
@@ -14195,7 +14166,7 @@
         "commit": "125c0399da5506f92482e316ccbbd6bee5a4697e",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-windows-eventlog",
@@ -14213,7 +14184,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-windows-ops",
@@ -14231,7 +14202,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-windows-services",
@@ -14249,7 +14220,7 @@
         "commit": "1d1027f864aa3c1388eac08e6eee84fb862fbe91",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-windows-tasks",
@@ -14267,7 +14238,7 @@
         "commit": "9778252252aeec293e0d234ffe24d20de9eb2fc4",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-windows-updates",
@@ -14285,7 +14256,7 @@
         "commit": "3e46cc3c57288489b7343b706018cd0a8fdeda83",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-witness",
@@ -14303,7 +14274,7 @@
         "commit": "cabc8f70e8d8eb8d058c3e14365b212152d9900b",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-wolfmarkdown",
@@ -14321,7 +14292,7 @@
         "commit": "d9c1b4a7e31df41ed1e555f5d7c0a8f27e16c5ad",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-woof",
@@ -14339,7 +14310,7 @@
         "commit": "2c82b34eb386a490d25439757556f6bab84048af",
         "license": "Apache-2.0"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-workflow-record",
@@ -14394,7 +14365,7 @@
         "commit": "c18ef190635e386a627ba921c816dceeb28c2de8",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-wslc",
@@ -14412,7 +14383,7 @@
         "commit": "5bad3fb2baf04ce6befecfefce6d14f4c9c98934",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "dev"
     },
     {
       "name": "nodecode-xai-collections",
@@ -14430,7 +14401,7 @@
         "commit": "8fd9bf8ecef1f8e9cb2cb7921fc86527acd9ede3",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "memory"
     },
     {
       "name": "nodecode-xai-oauth",
@@ -14522,7 +14493,7 @@
         "commit": "cad2a6b8e1cad82753b9f57d4f388645210702a0",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-yandex-disk",
@@ -14540,7 +14511,7 @@
         "commit": "32250084b6406169d18c9c98e985a6d53342d173",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-yandex-mail",
@@ -14561,7 +14532,7 @@
         "commit": "f44cf3aff9393d4dc3d420879469d1ebe4735c66",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-you",
@@ -14616,7 +14587,7 @@
         "commit": "5a989368d0877c930e76fcc75ea125e7af7ea872",
         "license": "MIT"
       },
-      "category": "platform"
+      "category": "channels"
     },
     {
       "name": "nodecode-zatca",
@@ -14634,7 +14605,7 @@
         "commit": "fc8696db3579360ed226e52db6fd8b6d7e9f0515",
         "license": "MIT"
       },
-      "category": "tools"
+      "category": "apps"
     },
     {
       "name": "nodecode-zeromem",

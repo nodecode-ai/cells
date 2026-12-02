@@ -1274,7 +1274,7 @@ holds, and one lane of it in room 123, torn down after BODY."
                               "filename" name "media_type" type "seconds" seconds)))
       (nlk:bind (((prompt anchors) (nck::compose-prompt
                                     (list "bob [m1 u2]: morning"
-                                          (cons "v1se [m2 u3]:" (list (file "note.ogg" "audio/ogg" 5.52))))
+                                          (cons "bob [m2 u3]:" (list (file "note.ogg" "audio/ogg" 5.52))))
                                     "kim [m3 u4]: what does this say?"
                                     :anchors (list (cons (length "kim [m3 u4]: what does this say?")
                                                          (list (file "good.png" "image/png")
@@ -1286,7 +1286,7 @@ holds, and one lane of it in room 123, torn down after BODY."
                  ((prompt images) (nck::ask-prompt-and-attachments ask)))
         (is (equal '(("image/png" . "QUJD")) images))
         (is (equal "bob [m1 u2]: morning
-v1se [m2 u3]: [Audio #1, 5.5s, transcribed] \"ship it\"
+bob [m2 u3]: [Audio #1, 5.5s, transcribed] \"ship it\"
 kim [m3 u4]: what does this say? [Image #1] [the attachment \"bad.png\" could not be read: its bytes open no image (PNG, JPEG, GIF, WebP) and no recording] [the recording \"broken.ogg\" could not be transcribed: the local transcriber failed: out of memory] [the recording \"long.ogg\" could not be transcribed: 15:00 long, over the 5:00 cap (transcription.max_seconds)]"
                    prompt))
         (is (not (member "long.ogg" read :test #'equal)))))))
@@ -1392,12 +1392,12 @@ transcribes to TRANSCRIPT and lasts SECONDS — by default the length it declare
 
 (deftest channel-voice-note-rides-the-chatter-to-the-next-ask (let ((nck:*transcription* nil)
                                                                     (host (test-host))))
-  ;; v1se's voice note in a room that wants a mention: nobody addressed the
+  ;; bob's voice note in a room that wants a mention: nobody addressed the
   ;; bot, so it is chatter — and chatter a voice note is: its line rides with
   ;; the recording, and the ask that asks about it reads the transcript in
   ;; right after the person who spoke it, not after the asker.
   (nck:observe-candidate
-   host (test-candidate :text "" :user-name "v1se" :message "7"
+   host (test-candidate :text "" :user-name "bob" :message "7"
                         :attachments (vector (nlk:json-object "url" "https://cdn/voice-message.ogg"
                                                               "media_type" "audio/ogg"
                                                               "filename" "voice-message.ogg"
@@ -1412,20 +1412,20 @@ transcribes to TRANSCRIPT and lasts SECONDS — by default the length it declare
   (let ((ask (nck:build-ask host (test-candidate :text "<@999> do you see the voice msg above"
                                                  :message "9" :user-name "mike")
                             "chat-100-m9" nil)))
-    (is (equal "v1se [m7 uu1]:
+    (is (equal "bob [m7 uu1]:
 bob [m8 uu1]: did anyone hear that?
 mike [m9 uu1]: do you see the voice msg above"
                (nck:ask-prompt ask)))
     (with-recordings-heard ("can you check why the build is red")
       (multiple-value-bind (prompt images) (nck::ask-prompt-and-attachments ask)
         (is (null images))
-        (is (equal "v1se [m7 uu1]: [Audio #1, 5.5s, transcribed] \"can you check why the build is red\"
+        (is (equal "bob [m7 uu1]: [Audio #1, 5.5s, transcribed] \"can you check why the build is red\"
 bob [m8 uu1]: did anyone hear that?
 mike [m9 uu1]: do you see the voice msg above"
                    prompt)))))
   ;; A voice note that is itself the ask, replying to a message: the
   ;; transcript follows the speaker's line, above the reply it answers.
-  (let ((candidate (test-candidate :text "" :user-name "v1se" :message "10"
+  (let ((candidate (test-candidate :text "" :user-name "bob" :message "10"
                                    :reply "the deploy is done" :reply-to "5"
                                    :reply-name "bob"
                                    :attachments (vector (nlk:json-object
@@ -1433,7 +1433,7 @@ mike [m9 uu1]: do you see the voice msg above"
                                                          "media_type" "audio/ogg" "seconds" 2)))))
     (let ((ask (nck:build-ask host candidate "chat-100-m10" nil)))
       (with-recordings-heard ("" :seconds 2.0)
-        (is (equal "v1se [m10 uu1 r5]: [Audio #1, 2.0s, transcribed: no speech heard]
+        (is (equal "bob [m10 uu1 r5]: [Audio #1, 2.0s, transcribed: no speech heard]
 ↩ bob [m5]: the deploy is done"
                    (nck::ask-prompt-and-attachments ask)))))))
 
@@ -1449,31 +1449,31 @@ mike [m9 uu1]: do you see the voice msg above"
         (note (nlk:json-object "id" "att-1" "url" "https://cdn/qb8rzbq.ogg"
                                "media_type" "audio/ogg" "filename" "qb8rzbq.ogg"
                                "seconds" 5.52)))
-    (nck:observe-candidate host (test-candidate :text "" :user-name "peas" :message "7"
+    (nck:observe-candidate host (test-candidate :text "" :user-name "alice" :message "7"
                                                 :attachments (vector note)))
     (let ((ask (test-candidate :text "<@999> do u hear this" :message "9"
-                               :user-name "peas" :reply "" :reply-to "7"
-                               :reply-name "peas")))
+                               :user-name "alice" :reply "" :reply-to "7"
+                               :reply-name "alice")))
       ;; The same file, as the platform ships it again inside the reply.
       (setf (gethash "attachments" (gethash "reply" ask))
             (vector (nlk:json-object "id" "att-1" "url" "https://cdn/qb8rzbq.ogg?ex=2"
                                      "media_type" "audio/ogg" "seconds" 5.52)))
       (with-recordings-heard ("is the bot hearing this" :on-read (incf read))
-        (is (equal "peas [m7 uu1]:
-peas [m9 uu1 r7]: do u hear this
-↩ peas [m7] [Audio #1, 5.5s, transcribed] \"is the bot hearing this\""
+        (is (equal "alice [m7 uu1]:
+alice [m9 uu1 r7]: do u hear this
+↩ alice [m7] [Audio #1, 5.5s, transcribed] \"is the bot hearing this\""
                    (nck::ask-prompt-and-attachments
                     (nck:build-ask host ask "chat-100-m9" nil))))
         (is (= 1 read) "the note is fetched and transcribed once")))
     ;; The voice note edited to mention the bot: its own ask, its own file.
     (setf read 0)
-    (nck:observe-candidate host (test-candidate :text "" :user-name "peas" :message "7"
+    (nck:observe-candidate host (test-candidate :text "" :user-name "alice" :message "7"
                                                 :attachments (vector note)))
-    (let ((edited (test-candidate :text "<@999>" :user-name "peas" :message "7"
+    (let ((edited (test-candidate :text "<@999>" :user-name "alice" :message "7"
                                   :attachments (vector note))))
       (with-recordings-heard ("is the bot hearing this" :on-read (incf read))
-        (is (equal "peas [m7 uu1]:
-peas [m7 uu1]: [Audio #1, 5.5s, transcribed] \"is the bot hearing this\""
+        (is (equal "alice [m7 uu1]:
+alice [m7 uu1]: [Audio #1, 5.5s, transcribed] \"is the bot hearing this\""
                    (nck::ask-prompt-and-attachments
                     (nck:build-ask host edited "chat-100-m7" nil))))
         (is (= 1 read) "the chatter's copy is not read again")))))
@@ -2035,7 +2035,7 @@ card message c1, and the press's data."
                    :picture (list :rows '("0011") :palette '("" "context-prompt") :strip "0011")
                    :rows (list (list :label "standing prompt" :detail "400    10%" :mark "██" :mark-tone :context-prompt
                                      :run (list :enter "/context prompt"))
-                               (list :label "peas (operator) [m15 u93]: hello" :run (list :enter "/context history"))
+                               (list :label "alice (operator) [m15 u93]: hello" :run (list :enter "/context history"))
                                (list :label "free" :detail "2k"))))))
     (is square "the palette paints the part's tone")
     (multiple-value-bind (text controls panel) (nck::dialog-card dialog "/context")
@@ -2044,7 +2044,7 @@ card message c1, and the press's data."
       (is (equal '("Context" "2k of 4k · 50%" :done "evicts past 85%")
                  (list (getf panel :title) (getf panel :context) (getf panel :tone) (getf panel :text))) "its rows are lines, not the panel's words")
       (is (equal `((:row ,square "standing prompt" "400 · 10%" ("Open" "/context prompt" :secondary nil))
-                   (:row nil "peas (operator): hello" nil ("Open" "/context history" :secondary nil))
+                   (:row nil "alice (operator): hello" nil ("Open" "/context history" :secondary nil))
                    (:row nil "free" "2k" nil)
                    (("Refresh" "/context" :secondary nil)))
                  (press-lines controls))))
@@ -2743,7 +2743,7 @@ it would have done on the way out (STOP-HOST's hand-off)."
           (is (await (:timeout 10) (= 2 (closes))) "so does an operator's"))))))
 
 (deftest channel-close-press-says-what-the-platform-did ()
-  ;; Operator report, 2026-11-01: Close under Elektra's answer told the presser
+  ;; Operator report, 2026-11-01: Close under Alpha's answer told the presser
   ;; Closed, then Discord refused the archive and the thread stayed open. A
   ;; press is told Closed only once the platform has closed the thread. Where
   ;; the press's answer may follow the close, it says what happened, a refusal
