@@ -1,0 +1,34 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The token belongs in the environment, not in this file.
+{
+  "notion": {
+    "enabled": true,
+
+    // Where Notion's API answers. https://, or http:// on this machine.
+    "base_url": "https://api.notion.com",
+
+    // The environment variable holding the internal integration's token
+    // (https://www.notion.so/profile/integrations). "token" may hold it
+    // instead. The integration sees only the pages shared with it.
+    "token_env": "NOTION_TOKEN",
+
+    // The Notion-Version header this cell was written against.
+    "notion_version": "2026-03-11",
+
+    // true refuses notion_create_page, notion_update_page and
+    // notion_append_blocks. A read-only integration in Notion is the
+    // stronger guarantee.
+    "read_only": false,
+
+    // One API call's ceiling, in seconds.
+    "timeout": 30,
+
+    // The most search results or rows one call asks for (Notion's ceiling
+    // is 100), how many blocks one read takes in, and how many characters
+    // one answer carries.
+    "max_results": 25,
+    "max_blocks": 300,
+    "max_chars": 30000
+  }
+}

@@ -1,0 +1,24 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. Context7 works without a key; a key belongs in the environment.
+{
+  "context7": {
+    "enabled": true,
+
+    // Where Context7's API answers. https://, or http:// on this machine.
+    "base_url": "https://context7.com",
+
+    // The environment variable holding an optional key (a free one from
+    // https://context7.com/dashboard raises the rate limit). "api_key" may
+    // hold it instead.
+    "api_key_env": "CONTEXT7_API_KEY",
+
+    // One API call's ceiling, in seconds.
+    "timeout": 30,
+
+    // How many characters of docs one context7_docs answer carries, and how
+    // many libraries one context7_resolve answer lists.
+    "max_chars": 20000,
+    "max_results": 10
+  }
+}

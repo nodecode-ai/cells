@@ -1,0 +1,25 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The API key belongs in the environment, not in this file.
+{
+  "exa": {
+    "enabled": true,
+
+    // Where Exa's API answers. https://, or http:// on this machine.
+    "base_url": "https://api.exa.ai",
+
+    // The environment variable holding the key from
+    // https://dashboard.exa.ai/api-keys. "api_key" may hold it instead.
+    "api_key_env": "EXA_API_KEY",
+
+    // One API call's ceiling, in seconds.
+    "timeout": 60,
+
+    // The most results one call asks for (and the default), how many
+    // characters of one page's text, passages or summary an answer carries,
+    // and how many characters one answer carries in all.
+    "max_results": 10,
+    "max_chars_per_result": 3000,
+    "max_chars": 30000
+  }
+}
