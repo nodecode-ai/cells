@@ -269,7 +269,7 @@ EXIT-CODE NIL when it outlived TIMEOUT and was stopped."
          (pushed (repo-string repo "pushed_at"))
          (description (repo-string repo "description")))
     (with-output-to-string (out)
-      (format out "~a~@[ [private]~]~@[ [fork]~]~@[ [archived]~]  stars ~d  forks ~d"
+      (format out "~a~:[~; [private]~]~:[~; [fork]~]~:[~; [archived]~]  stars ~d  forks ~d"
               (repo-name repo)
               (repo-flag repo "private")
               (repo-flag repo "fork")
