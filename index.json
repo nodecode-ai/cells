@@ -3061,6 +3061,18 @@
       "category": "dev"
     },
     {
+      "name": "nodecode-context7",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "719ef6f5564927c4a603bbe506ca3be91408660a",
+      "path": "tools/nodecode-context7",
+      "description": "Up-to-date, version-pinned library documentation from Context7: resolve a library, then read its docs for a question",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "dev"
+    },
+    {
       "name": "nodecode-coreweave",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "b4426ed98562546ec246fa02d68c6aed3b65f288",
@@ -4591,6 +4603,18 @@
         "license": "Apache-2.0"
       },
       "category": "automation"
+    },
+    {
+      "name": "nodecode-exa",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "719ef6f5564927c4a603bbe506ca3be91408660a",
+      "path": "tools/nodecode-exa",
+      "description": "Exa web search, page contents, similar pages and cited answers through its REST API",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "web"
     },
     {
       "name": "nodecode-experientiallabs",
@@ -9489,6 +9513,18 @@
       "category": "dev"
     },
     {
+      "name": "nodecode-notion",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "719ef6f5564927c4a603bbe506ca3be91408660a",
+      "path": "tools/nodecode-notion",
+      "description": "Notion search, pages, databases and blocks through its REST API, read-only on request",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "memory"
+    },
+    {
       "name": "nodecode-nowstamp",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "f1a30b992f7449f9b1a431ed69ace71a2235ad64",
@@ -10685,6 +10721,18 @@
       "category": "dev"
     },
     {
+      "name": "nodecode-playwright",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "719ef6f5564927c4a603bbe506ca3be91408660a",
+      "path": "tools/nodecode-playwright",
+      "description": "Open, snapshot, extract, screenshot, print to PDF and evaluate web pages in a headless Playwright browser",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "web"
+    },
+    {
       "name": "nodecode-plugin-guard",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "63ef59b25e88d5a482088bfe4148e081879283b9",
@@ -10830,6 +10878,18 @@
         "license": "MIT"
       },
       "category": "apps"
+    },
+    {
+      "name": "nodecode-postgres",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "719ef6f5564927c4a603bbe506ca3be91408660a",
+      "path": "tools/nodecode-postgres",
+      "description": "PostgreSQL schemas, tables, indexes, EXPLAIN and queries through psql, read-only by default",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "dev"
     },
     {
       "name": "nodecode-postkitty",
