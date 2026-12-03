@@ -48,6 +48,14 @@ CORE_DEL_PKG_RE = re.compile(
     r"\(\s*(delete-package|rename-package)\s+[':#\"]*(cl|common-lisp|nodecode|nodecode\.kernel|nlk|nck|asdf|uiop|sb-[a-z0-9-]+)\b",
     re.I,
 )
+# A constant whose value is a fresh string, list or vector is never EQL to the
+# one compiling the file already made, so SBCL signals DEFCONSTANT-UNEQL when
+# the fasl loads and the cell never loads under ASDF: such a value is a
+# defparameter.
+UNEQL_CONSTANT_RE = re.compile(
+    r"\(defconstant\s+[^\s()]+\s+(\"|'|#\(|`|\((list|vector|format|concatenate)\b)",
+    re.I,
+)
 METADATA_PI_RE = re.compile(
     r"(ignore previous instructions|disregard all prior|system prompt override|override system prompt)",
     re.I,
@@ -123,6 +131,13 @@ def main():
                             errors.append(f"package-lock bypass not allowed in {rel}")
                         if CORE_DEL_PKG_RE.search(txt):
                             errors.append(f"core package delete/rename not allowed in {rel}")
+                    if low.endswith((".lisp", ".asd")):
+                        for um in UNEQL_CONSTANT_RE.finditer(txt):
+                            line = txt.count("\n", 0, um.start()) + 1
+                            errors.append(
+                                f"defconstant of a string, list or vector in {rel}:{line}: "
+                                "its fasl does not load (DEFCONSTANT-UNEQL); use defparameter"
+                            )
                     if low.endswith(".asd") and METADATA_PI_RE.search(txt):
                         errors.append(f"prompt-injection phrase in .asd metadata: {rel}")
 

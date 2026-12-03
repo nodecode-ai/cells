@@ -100,7 +100,9 @@
 
 (deftest checkin-cell-the-morning-brief-is-one-a-day ()
   (with-checkin ("morning_brief" t)
-    (setf *now* (at-hour 8))
+    ;; the brief waits 0-20 minutes past active_start, a wait fixed per day:
+    ;; the test reads the day's own time, not 08:10
+    (setf *now* (nodecode-checkin::brief-at (at-hour 8) 0 8))
     (nodecode-checkin::tick)
     (is (= 1 (length (prompts))) "the day's brief goes out when the hours open")
     (is (uiop:string-prefix-p "[Morning brief]" (first (prompts))) "and says it is the brief")

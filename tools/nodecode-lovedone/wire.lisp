@@ -10,7 +10,7 @@
 
 (in-package #:nodecode-lovedone)
 
-(defconstant +protocol-version+ "2025-06-18"
+(defparameter +protocol-version+ "2025-06-18"
   "The MCP revision this client speaks: initialize, tools/call, text results.")
 
 (defvar *session* nil
