@@ -2912,7 +2912,7 @@
     {
       "name": "nodecode-colorado-traffic",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "4f37daaf7699fc980d5f801333a68470317fb192",
+      "commit": "ff2e3f593726e0b5d8fdfa68f56071cfe626e87f",
       "path": "tools/nodecode-colorado-traffic",
       "description": "Live Colorado highway events from CDOT COtrip: now, upcoming and Waze, by corridor",
       "license": "MIT",
