@@ -20,7 +20,7 @@
 (in-package #:nodecode-cline)
 
 (defun served-p (provider)
-  "True when PROVIDER is the lane this add-on serves."
+  "True when PROVIDER is the lane this cell serves."
   (and (stringp provider) (string-equal provider (setting :provider))))
 
 (defun client-headers ()
@@ -73,13 +73,14 @@ deadline."
   (values (nle:http-fetch (setting :feed) :headers '(("accept" . "application/json"))
                           :timeout nle::*provider-models-fetch-timeout-seconds*)))
 
-(defun list-with-feed (next provider)
+(defun list-with-feed (next provider &rest keys)
   "LIST-PROVIDER-MODELS advice: the served lane's listing gains the feed's
-rows ahead of its own; any other lane's passes through."
+rows ahead of its own; any other lane's passes through. KEYS, the listing's
+:key and :base, go to NEXT as they came."
   ;; => (values ROWS ERROR), NEXT's contract. The listing's error stands only
   ;; when nothing at all was listed: the cache keeps rows beside an error, and
   ;; the picker shows an error only for a lane with no rows.
-  (multiple-value-bind (rows error) (funcall next provider)
+  (multiple-value-bind (rows error) (apply next provider keys)
     (if (served-p provider)
         (let* ((feed (let ((body (fetch-feed)))
                        (and body (feed-rows-from body (coerce (setting :buckets) 'list)))))

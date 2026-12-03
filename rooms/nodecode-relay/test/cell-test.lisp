@@ -125,6 +125,27 @@
       (multiple-value-bind (status) (relay-http port "GET" "/" :headers (list (cons "cookie" cookie)))
         (is (= 200 status) "and carries a browser through to the page"))))))
 
+(deftest relay-cell-a-stopped-listener-answers-nothing-after-its-stop ()
+  ;; One listener after another, as a restart or the next test opens them: the
+  ;; second socket may get the first's descriptor number, so a first loop left
+  ;; waiting would answer the second's requests with the first's handler.
+  (flet ((answering (text)
+           (nodecode-relay::start-listener "127.0.0.1" 0
+                                           (lambda (request)
+                                             (declare (ignore request))
+                                             (values 200 nil text)))))
+    (let ((first (answering "first")))
+      (nodecode-relay::stop-listener first)
+      (let ((loop-thread (nodecode-relay::listener-thread first)))
+        (is (not (bt2:thread-alive-p loop-thread)) "a stop returns once the listener's loop has ended"))
+      (let ((second (answering "second")))
+        (unwind-protect
+             (let ((bodies (loop repeat 20
+                                 collect (nth-value 2 (relay-http (nodecode-relay::listener-port second)
+                                                                  "GET" "/")))))
+               (is (equal '("second") (remove-duplicates bodies :test #'equal)) "and the next listener's requests all reach the next listener"))
+          (nodecode-relay::stop-listener second))))))
+
 (deftest relay-cell-pairs-a-device-once-and-revokes-it ()
   (let* ((store (nodecode-relay::new-store))
          (code (nodecode-relay::mint-code store)))

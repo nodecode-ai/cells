@@ -178,14 +178,22 @@ worker that sends it."
     (is (not (null nodecode-discord-presence::*paused*)) "and nothing more is published")
     (let ((before (length (card-frames))))
       (nodecode-discord-presence::tick)
-      (is (= before (length (card-frames))) "a paused card sends nothing"))
+      (is (= before (length (card-frames))) "a paused card sends nothing")
+      ;; The worker's tick reads the pause before it publishes: one that read
+      ;; it before the clear publishes after it, and must still send nothing.
+      (nodecode-discord-presence::publish)
+      (is (= before (length (card-frames))) "nor a tick that saw the card up before the clear"))
     (is (search "the card is off" (tool-answer "presence_status" "{}")) "the status says the card is off")))
 
 (deftest discord-presence-cell-without-a-discord-client-says-so (with-no-client)
   (with-cell-stop ((discord-presence-start))
+    ;; The worker stopped and its reason forgotten, so what follows is the
+    ;; tool's own publish and not however far the worker's first tick got.
+    (setf nodecode-discord-presence::*worker* (nlk:worker-stop nodecode-discord-presence::*worker*)
+          nodecode-discord-presence::*last-error* nil)
     (let ((answer (tool-answer "presence_show" "{\"details\":\"a line\"}")))
       (is (search "no Discord client answered" answer) "the tool's failure names the missing client"))
-    (is (search "no Discord client answered" nodecode-discord-presence::*last-error*) "and the tick kept the same reason")))
+    (is (search "no Discord client answered" nodecode-discord-presence::*last-error*) "and the status keeps the same reason")))
 
 ;;; --- /presence --------------------------------------------------------------------
 

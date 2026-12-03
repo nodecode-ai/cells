@@ -240,19 +240,25 @@ interleave."
   t)
 
 (defun publish ()
-  "Send the card when it changed. => the card, or a PRESENCE-ERROR."
+  "Send the card when it changed and the card is not paused. => the card, or
+a PRESENCE-ERROR, whose reason *LAST-ERROR* keeps whichever thread published."
+  ;; The pause is read under the lock: a tick that saw the card up before a
+  ;; clear took the lock finds it down here, and sends nothing after the clear.
   (with-presence-lock
     (let* ((card (compose-card))
            (key (format nil "~s" card)))
-      (unless (equal key *last-key*)
-        (ensure-transport)
-        (handler-case
-            (progn (send-card card)
-                   (setf *last-key* key
-                         *last-error* nil))
-          (error (condition)
-            (drop-transport)
-            (fail "~a" (nlk:one-line (princ-to-string condition))))))
+      (unless (or *paused* (equal key *last-key*))
+        (handler-bind ((discord-presence-error
+                         (lambda (condition)
+                           (setf *last-error* (discord-presence-error-detail condition)))))
+          (ensure-transport)
+          (handler-case
+              (progn (send-card card)
+                     (setf *last-key* key
+                           *last-error* nil))
+            (error (condition)
+              (drop-transport)
+              (fail "~a" (nlk:one-line (princ-to-string condition)))))))
       card)))
 
 (defun tick ()
@@ -262,8 +268,7 @@ interleave."
           *last-key* nil))
   (unless *paused*
     (handler-case (publish)
-      (discord-presence-error (condition)
-        (setf *last-error* (discord-presence-error-detail condition)))
+      (discord-presence-error () nil)
       (error (condition)
         (setf *last-error* (nlk:one-line (princ-to-string condition))))))
   nil)
@@ -292,10 +297,12 @@ error."
 
 (defun clear-presence (&key (pause t))
   "Take the card down, and keep it down until something asks for it again."
-  (ensure-transport)
-  (send-clear)
-  (setf *paused* pause
-        *override* nil)
+  ;; Under the lock, so no tick's card lands between the clear and the pause.
+  (with-presence-lock
+    (ensure-transport)
+    (send-clear)
+    (setf *paused* pause
+          *override* nil))
   (if pause
       "the Discord card is down, and stays down until /presence on or presence_show"
       "the Discord card is down; the next change puts it back"))

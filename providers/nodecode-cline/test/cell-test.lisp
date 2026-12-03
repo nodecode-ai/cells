@@ -1,4 +1,4 @@
-;;;; addon-test.lisp --- the cline add-on against a scripted store and feed.
+;;;; cell-test.lisp --- the cline cell against a scripted store and feed.
 ;;;;
 ;;;; SPDX-License-Identifier: MIT
 ;;;;
@@ -11,11 +11,9 @@
 
 (in-package #:nodecode.test)
 
-(define-test-slice "cline" "CLINE-ADDON-")
+(define-test-slice "cline" "CLINE-CELL-" :start nodecode-cline:start-cell)
 
-(define-addon-config "cline" nodecode-cline:start-addon)
-
-(define-addon-lifecycle-tests "cline"
+(define-cell-lifecycle-tests "cline"
   (:hooks 'nle::resolve-provider-credential 'nle::list-provider-models)
   (:refused ("client_type" 5)))
 
@@ -31,7 +29,7 @@
   "A feed in api.cline.bot's shape: four buckets of {id, name}, one id in two.")
 
 (defun cline-served-start ()
-  "The add-on started on the openai-completions lane."
+  "The cell started on the openai-completions lane."
   (cline-start "provider" "openai-completions"))
 
 (defmacro with-cline-feed ((&optional (body '+cline-feed+)) &body forms)
@@ -44,6 +42,10 @@ refused dial when BODY is :unreachable."
             ,body))
      ,@forms))
 
+(defun cline-header (headers name)
+  "The value HEADERS, an alist, carries for NAME, case-insensitively."
+  (cdr (assoc name headers :test #'string-equal)))
+
 (defun cline-ids (rows)
   "The ids of listing ROWS, in order."
   (mapcar (lambda (row) (getf row :id)) rows))
@@ -55,7 +57,7 @@ refused dial when BODY is :unreachable."
 
 ;;; --- the client header ------------------------------------------------------
 
-(deftest cline-addon-names-the-client-on-the-served-lane (with-addon-stop ((cline-served-start)))
+(deftest cline-cell-names-the-client-on-the-served-lane (with-cell-stop ((cline-served-start)))
   ;; The key is auth.json's — the tier the :CREDENTIAL point never sees,
   ;; which is why this is advice on the resolver — and the header rides it
   ;; into the frozen config the request path reads.
@@ -64,8 +66,8 @@ refused dial when BODY is :unreachable."
            (headers (getf (nle:credential-attributes credential) :headers)))
       (is (equal "sk-cline" (nle:credential-key credential)) "the key is untouched")
       (is (eq :api-key (nle:credential-source credential)) "and so is where it came from")
-      (is (equal "nodecode" (nlk:header-value headers "x-client-type")) "named nodecode")
-      (is (equal nle::*user-agent-version* (nlk:header-value headers "x-client-version"))))
+      (is (equal "nodecode" (cline-header headers "x-client-type")) "named nodecode")
+      (is (equal nle::*user-agent-version* (cline-header headers "x-client-version"))))
     ;; another lane's credential is untouched
     (is (null (nle:credential-attributes
                (nle::resolve-provider-credential "anthropic" :auth-path auth))))
@@ -73,14 +75,14 @@ refused dial when BODY is :unreachable."
                (nle::*auth-file-path* auth)
                (config (nle::compiled-turn-context-provider-config (user-context))))
       ;; the frozen config carries the header to the request
-      (is (equal "nodecode" (nlk:header-value (nle::credential-attribute config :headers)
+      (is (equal "nodecode" (cline-header (nle::credential-attribute config :headers)
                                               "x-client-type"))))))
 
-(deftest cline-addon-client-type-is-the-section-s ()
-  (with-addon-stop ((cline-start "provider" "openai-completions" "client_type" "my-shell"))
+(deftest cline-cell-client-type-is-the-section-s ()
+  (with-cell-stop ((cline-start "provider" "openai-completions" "client_type" "my-shell"))
     (with-temp-auth (auth "{\"api_keys\":{\"openai-completions\":{\"provider\":\"openai-completions\",\"key\":\"k\"}}}")
       (is (equal "my-shell"
-                 (nlk:header-value (getf (nle:credential-attributes
+                 (cline-header (getf (nle:credential-attributes
                                           (nle::resolve-provider-credential "openai-completions"
                                                                             :auth-path auth))
                                          :headers)
@@ -88,7 +90,7 @@ refused dial when BODY is :unreachable."
 
 ;;; --- the feed ---------------------------------------------------------------
 
-(deftest cline-addon-reads-the-feed-s-buckets-in-order ()
+(deftest cline-cell-reads-the-feed-s-buckets-in-order ()
   ;; clinePass then free by default; an id in two buckets is listed once,
   ;; under the first; the free bucket's rows say they are free, once; a name
   ;; that is only the id again is no display.
@@ -104,7 +106,7 @@ refused dial when BODY is :unreachable."
   ;; a body that is not the feed lists nothing
   (is (null (nodecode-cline::feed-rows-from "<html>captive portal</html>" '("free")))))
 
-(deftest cline-addon-adds-the-feed-to-the-served-listing (with-addon-stop ((cline-served-start)))
+(deftest cline-cell-adds-the-feed-to-the-served-listing (with-cell-stop ((cline-served-start)))
   (with-cline-feed ()
     ;; The advice over a listing that answered: the feed's rows lead, and
     ;; an id both carry is the feed's row.
@@ -123,7 +125,7 @@ refused dial when BODY is :unreachable."
       ;; another lane's listing is its own
       (is (null (member "cline-free/deepseek-v4.1-flash" (cline-ids rows) :test #'equal))))))
 
-(deftest cline-addon-unreachable-feed-leaves-the-listing (with-addon-stop ((cline-served-start)))
+(deftest cline-cell-unreachable-feed-leaves-the-listing (with-cell-stop ((cline-served-start)))
   (with-cline-feed (:unreachable)
     (multiple-value-bind (rows error) (cline-listing '((:id "a/b")))
       (is (equal '("a/b") (cline-ids rows)) "the listing stands")
