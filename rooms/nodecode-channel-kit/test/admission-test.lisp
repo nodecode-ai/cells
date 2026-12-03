@@ -81,6 +81,29 @@
                 :reject "bot_not_mentioned" "a bot let in by mention only")
     (is-inbound policy (test-candidate :text "status?") :answer nil "a person needs no mention")))
 
+(deftest channel-admission-a-mention-in-code-asks-nobody ()
+  ;; Discord shows a <@id> in a code span or block as typed and leaves it out
+  ;; of the message's mentions, so the matcher reads it as text too: a table a
+  ;; bot fenced, its cells quoting bots, asks none of them. Code is markdown's:
+  ;; a run of N backticks closes at the next run of exactly N, so a span inside
+  ;; a fence is the fence's text, and a backtick nothing closes is text.
+  (is (not (nck:discord-mention-p (format nil "```~%| `<@123>` | `<@!123>` |~%```") "123")) "a span inside a fence is code")
+  (is (not (nck:discord-mention-p "see `<@123>` and ``<@!123>``" "123")) "an inline span is code")
+  (is (not (nck:discord-mention-p "`<@&456>`" "123" '("456"))) "a role in code is code")
+  (is (nck:discord-mention-p (format nil "```~%x `y` z~%``` <@123> look") "123") "after the fence is text")
+  (is (nck:discord-mention-p "it`s <@123>" "123") "a backtick nothing closes is text")
+  (is (nck:discord-mention-p "\\`<@123>\\`" "123") "an escaped backtick opens nothing")
+  (dolist (text (list "a `b` c" (format nil "```~%| `x` |~%``` y") "it`s" "``a`b``" "\\`x\\`" "" "```"))
+    (is (equal text (format nil "~{~a~}" (mapcar #'cdr (nck::code-pieces text)))) "the pieces are the text again"))
+  (let ((policy (channel-policy :allow-bots :mentions :self-id "999" :mention-target "999"
+                                :mention-test #'nck:discord-mention-p))
+        (table (format nil "which bots?~%```~%| bot | role |~%| `<@999>` | reviewer |~%```")))
+    (is-inbound policy (test-candidate :is-bot t :text table)
+                :reject "bot_not_mentioned" "a bot's table quoting this bot in code asks it nothing")
+    (let ((peer (test-candidate :is-bot t :user "777" :thread "t1" :parent "100" :text table)))
+      (setf (gethash "peer" (nck::candidate-source peer)) t)
+      (is-inbound policy peer :observe "peer_not_mentioned" "nor a peer's"))))
+
 (deftest channel-admission-a-peer-talks-by-name ()
   ;; A peer -- a bot a person called into this thread beside this one -- is let
   ;; in whatever allow_bots says, and talks to it by name or by a reply to its

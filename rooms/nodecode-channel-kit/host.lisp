@@ -4069,20 +4069,22 @@ thread's peers, then each other bot this kit has seen on its platform."
 spelled as the platform's mention of it, outside code: a post that names a
 bot asks it."
   (let ((bots (and (stringp text) (addressable-bots host target))))
+    ;; Code is what markdown reads as code (CODE-PIECES): inside a fenced
+    ;; block a backtick is the block's text, so a table's `@NAME` stays a name.
     (if (null bots)
         text
-        (format nil "~{~a~^`~}"
-                (loop for piece in (uiop:split-string text :separator "`")
-                      for code = nil then (not code)
+        (format nil "~{~a~}"
+                (loop for (code . piece) in (code-pieces text)
                       collect (if code piece (peer-mentions-in host bots piece)))))))
 
 (defun addressed-bot-ids (host target text)
   "The ids of the bots TEXT spells the platform's mention of, among those a
 post to TARGET may mean: the ids the post must reach."
   (and (stringp text)
-       (loop for (id . nil) in (addressable-bots host target)
+       (loop with prose = (text-outside-code text)
+             for (id . nil) in (addressable-bots host target)
              for spelling = (funcall (platform-mention host.platform) id)
-             when (and (stringp spelling) (plusp (length spelling)) (search spelling text))
+             when (and (stringp spelling) (plusp (length spelling)) (search spelling prose))
                collect id)))
 
 (defun candidate-taken-p (host candidate &aux (prefix (platform-session-prefix host.platform))
