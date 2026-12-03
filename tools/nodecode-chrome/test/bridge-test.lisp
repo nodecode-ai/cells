@@ -181,14 +181,17 @@
                                  (values t (nlk:json-object "label" label))))
       (let ((result (chrome::bridge-send bridge "page.snapshot" nil :timeout 10)))
         (is (equal (nlk:json-value result :text "label") label)))))
+  ;; A body past the cap, sent whole: refused unread, so its id is never
+  ;; looked up (read, it would answer 404, an unknown id). Declaring a length
+  ;; the client never sends would not test the cap: the acceptor reads a body
+  ;; to its declared end before it answers, so such a client waits out its
+  ;; own timeout.
   (multiple-value-bind (status)
       (bridge-http port :post "/result" :origin +fake-origin+ :secret bridge.secret
-                   :headers (list (cons "content-length"
-                                        (princ-to-string (+ chrome::+max-body-bytes+ 1))))
-                   :body (nlk:json-object "id" "x"))
-    ;; dexador may refuse to send a mismatched content-length itself; either
-    ;; way the bridge never accepts the declared size.
-    (is (or (null status) (member status '(413 400))))))
+                   :body (nlk:json-object "id" "x"
+                                          "pad" (make-string chrome::+max-body-bytes+
+                                                             :initial-element #\a)))
+    (is (eql status 413))))
 
 (deftest chrome-cell-bridge-command-route-round-trips-for-local-processes ()
   (with-chrome-bridge (port bridge)
