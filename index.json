@@ -2912,7 +2912,7 @@
     {
       "name": "nodecode-colorado-traffic",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "c5ff6156349223dd92cb8eab4cd075c188d63714",
+      "commit": "4f37daaf7699fc980d5f801333a68470317fb192",
       "path": "tools/nodecode-colorado-traffic",
       "description": "Live Colorado highway events from CDOT COtrip: now, upcoming and Waze, by corridor",
       "license": "MIT",
@@ -3950,7 +3950,7 @@
     {
       "name": "nodecode-discord-presence",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "92dd13040e7e50936be0c01bd4ec95df9332924c",
+      "commit": "4f37daaf7699fc980d5f801333a68470317fb192",
       "path": "tools/nodecode-discord-presence",
       "description": "Discord Rich Presence for the agent's work: the session, the tool it runs, the model and the turn's tokens",
       "license": "MIT",
@@ -11698,7 +11698,7 @@
     {
       "name": "nodecode-relay",
       "git": "https://github.com/nodecode-ai/cells",
-      "commit": "7e4728fcd855f1afef6eb6992f091ee308727e4b",
+      "commit": "4f37daaf7699fc980d5f801333a68470317fb192",
       "path": "rooms/nodecode-relay",
       "description": "Relay: a second listener in front of your page, with a password and paired devices",
       "license": "MIT",
