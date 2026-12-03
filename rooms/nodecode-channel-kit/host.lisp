@@ -1856,6 +1856,10 @@ the thread and the ask as they stand."
                                :controls (answer-controls host lane choices))
                (error (condition) (values nil nil (princ-to-string condition))))
            (bind-addresses host lane target message-ids)
+           ;; An answer that landed in a thread takes part in it: the thread's
+           ;; next line needs no mention (MARK-JOINED-THREAD).
+           (when (and delivered (getf target :thread-id))
+             (note-took-part (target-room-id (platform-session-prefix host.platform) target) t))
            ;; The whole answer rode along as a file and the post holds it now.
            (when (and delivered (second cut))
              (ignore-errors
@@ -3059,6 +3063,9 @@ PANEL when the answer is a card (OFFER-CARD)."
                                     candidate))
              (press (and (platform-choices host.platform) (candidate-press candidate))))
         (ensure-room host room :parent (room-parent-session-id host target))
+        ;; A command run in a thread takes part in it (MARK-JOINED-THREAD).
+        (when (getf target :thread-id)
+          (note-took-part room t))
         ;; The room's own session names the model its lanes run on, so what
         ;; a command reads of it -- /context's window, /status's model -- is
         ;; that model's before the room has run an ask.
@@ -3677,25 +3684,67 @@ for this very ask. A copy — the adapter's own candidate is its event's."
                                   "thread_id" thread-id
                                   "joined" (not (candidate-bot-p candidate)))))
 
+;;; A thread the bot takes part in is one it said something in: an answer
+;;; that landed there, a command run there, or the thread itself, opened by the
+;;; bot. Kept in the thread's room, so it outlives the lane and the image.
+;;; 2026-12-03: it was the room existing, which the first ask admitted there
+;;; makes -- a role's ping that woke four bots in a person's thread made one
+;;; for each, and the three that were stopped or answered NO_REPLY, having
+;;; posted nothing there, answered every unmentioned line after it.
+
+(defparameter +took-part-key+ "channel-took-part"
+  "The thread room's state key saying whether the bot takes part there: true
+once it opened the thread for an ask, an answer of its landed there or it ran
+a command there, false once it was removed from the thread.")
+
+(defun took-part (room)
+  "What ROOM's state says of the bot taking part in its thread: :YES, :NO --
+removed from it since -- or NIL when it never said."
+  (when (and room (nlk:store-open-p) (nlk:session-exists-p room))
+    (handler-case
+        (let ((json (nlk:session-state-get room +took-part-key+)))
+          (cond ((equal json "true") :yes)
+                ((equal json "false") :no)))
+      (error (condition)
+        (warn "whether the bot takes part in ~a could not be read: ~a" room condition)
+        nil))))
+
+(defun note-took-part (room taking-part)
+  "Keep in ROOM, a thread's room, that the bot takes part there, or with
+TAKING-PART NIL that it was removed from the thread."
+  (when (and room (nlk:store-open-p) (nlk:session-exists-p room)
+             (not (eq (took-part room) (if taking-part :yes :no))))
+    (handler-case (working-state-put room +took-part-key+ (if taking-part "true" "false"))
+      (error (condition)
+        (warn "that the bot ~:[left~;takes part in~] ~a could not be kept: ~a"
+              taking-part room condition)))))
+
+(defun leave-thread (host thread-id parent-channel-id)
+  "The bot was removed from THREAD-ID, a thread of PARENT-CHANNEL-ID: it
+takes no part there now, so a line there reaches it only by its mention,
+until an answer of its lands there again. Queued on HOST's worker: an
+adapter calls it from its connection thread."
+  (let ((room (target-room-id (platform-session-prefix host.platform)
+                              (list :channel-id parent-channel-id :thread-id thread-id))))
+    (on-worker host (note-took-part room nil))))
+
 (defun mark-joined-thread (host candidate)
   "CANDIDATE, marked source.joined when a person typed it inside a thread
-HOST already takes part in; NIL stays NIL."
+HOST takes part in (TOOK-PART); NIL stays NIL."
   ;; An adapter's opt-in, called on its own ingress before HANDLE-CANDIDATE:
-  ;; a Discord thread is one conversation, so once the bot is in it — it
-  ;; answered an ask there, or opened the thread for one — a follow-up needs
-  ;; no mention, and a line typed while a turn runs steers it
+  ;; a Discord thread is one conversation, so once the bot is in it -- it
+  ;; opened the thread for an ask, or an answer of its landed there -- a
+  ;; follow-up needs no mention, and a line typed while a turn runs steers it
   ;; (CONVERSATION-LANE). A platform whose threads are standing topics
-  ;; (Telegram's forum topics) leaves it uncalled. Taking part is the thread's
-  ;; room existing in the store — made by the first ask admitted there, or by
-  ;; a command run there — so it outlives the lane and the image. A bot's line
-  ;; is never marked: two bots that each answer every line of a thread would
-  ;; answer each other forever.
+  ;; (Telegram's forum topics) leaves it uncalled. A bot's line is never
+  ;; marked: two bots that each answer every line of a thread would answer
+  ;; each other forever.
   (let ((source (and candidate (candidate-source candidate))))
     (when (and source
                (source-field candidate "thread_id")
                (not (candidate-bot-p candidate))
-               (nlk:session-exists-p (room-session-id (platform-session-prefix host.platform)
-                                                      candidate)))
+               (eq :yes (took-part (room-session-id (platform-session-prefix host.platform)
+                                                    candidate))))
       (setf (gethash "joined" source) t)))
   candidate)
 
@@ -4186,6 +4235,9 @@ named from its first words — and admit the ask inside it."
                    ;; First ensure wins; the ask's own admission then finds
                    ;; the room already made.
                    (ensure-room host ask.room :parent parent-room)
+                   ;; The thread is the ask's, opened for it: the bot takes
+                   ;; part from the first line (MARK-JOINED-THREAD).
+                   (note-took-part ask.room t)
                    (when peers
                      (save-thread-peers host thread-id ask.room))
                    (when slots
