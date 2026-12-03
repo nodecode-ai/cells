@@ -71,6 +71,16 @@
                                                   \"endTime\":{\"time\":1794556800000}}]}}}]}"
   "active:true, and the schedule is three days out: the tag, not the flag.")
 
+(defparameter *schedule*
+  "{\"features\":[
+     {\"properties\":{\"id\":\"7790\",\"route\":\"I-70\",\"title\":\"Both shoulders closed\",
+       \"eventType\":\"RoadWork\",
+       \"eventReport\":{\"location\":{\"linkDirection\":\"POSITIVE_DIRECTION\",
+                                     \"routePositiveBearing\":\"E\",
+                                     \"primaryPoint\":{\"linearReference\":266.0}},
+                        \"eventDescription\":{\"descriptionFull\":\"<p>Full schedule below:<br/> <strong>&nbsp;&nbsp;&nbsp;&nbsp;&bull; December 4, 7:00AM - December 4, 5:00PM</strong></p>\"}}}}]}"
+  "Scheduled work whose schedule COtrip bullets with &bull;, as the feed writes it.")
+
 (defparameter *waze*
   "{\"features\":[
      {\"properties\":{\"id\":\"Waze-55\",\"route\":\"I-70\",\"title\":\"Waze: heavy traffic\",
@@ -188,3 +198,14 @@ collection."
   (is (equal "2026-11-08 10:00 MST" (nodecode-colorado-traffic::stamp 1794157200000)) "November is standard time")
   (is (equal "2026-07-04 12:00 MDT" (nodecode-colorado-traffic::stamp 1783188000000)) "July is daylight time")
   (is (null (nodecode-colorado-traffic::stamp nil)) "and an absent time stamps nothing"))
+
+(deftest colorado-traffic-cell-a-schedule-s-bullet-reads-as-a-bullet ()
+  (with-cell-stop ((colorado-traffic-start))
+    (with-cotrip (list (cons "roadWork" *schedule*))
+      (let ((answer (cotrip:events :layers "work" :include-ended t)))
+        (is (search "• December 4, 7:00AM" answer) "the feed's &bull; reads as the bullet it names")
+        (is (not (search "&bull;" answer)) "and is never shown as written"))))
+  (let ((plain #'nodecode-colorado-traffic::plain))
+    (is (equal "it’s 5–7 °F" (funcall plain "it&#8217;s 5&#x2013;7 &deg;F")) "a numeric reference, decimal or hex, and any HTML 4 name")
+    (is (equal "&bull; is <b>" (funcall plain "&amp;bull; is &lt;b&gt;")) "an escaped reference is read once, as written")
+    (is (equal "&bogus; & &#xD800;" (funcall plain "&bogus; &amp; &#xD800;")) "a name or code that is no character stays as written")))
