@@ -274,22 +274,24 @@ THREAD-IDS: their peers and their runs."
       (is (equal "@alpha hi" (nck::peer-addressed-text host '(:channel-id "100" :thread-id "80")
                                                          "@alpha hi")) "a thread without peers keeps its words"))))
 
-(deftest channel-peers-a-fenced-table-keeps-its-names ()
-  ;; Bug report: a fenced table whose cells quote a peer's `@name' had each quoted
-  ;; name spelled as a mention -- the backticks inside the fence flipped the
-  ;; prose and the code -- and a mention only in code reaches nobody.
+(deftest channel-peers-a-name-in-a-fence-stays-a-name ()
+  ;; Code is markdown's, never the parity of backticks: in a fenced table a
+  ;; cell's `@alpha` is the fence's text and stays a name, and so does a bare
+  ;; @alpha inside it, while a backtick nothing closes leaves the words after
+  ;; it prose. A mention spelled in code joins no post's reach.
   (with-thread-peers ("81")
     (let* ((platform (test-platform :threads t))
            (host (test-host :platform platform))
-           (target '(:channel-id "100" :thread-id "81")))
+           (target '(:channel-id "100" :thread-id "81"))
+           (table (format nil "see `x`~%```~%| bot | `@alpha` |~%| y | @alpha |~%```~%")))
       (setf (nck::platform-mention platform) (lambda (id) (format nil "<@~a>" id)))
       (nck::note-thread-peers host "81" '(("777" . "Alpha")))
-      (let ((said (format nil "ask @alpha.~%```~%| who | `@alpha` |~%| row | @alpha |~%```~%and `@alpha` inline."))
-            (sent (format nil "ask <@777>.~%```~%| who | `@alpha` |~%| row | @alpha |~%```~%and `@alpha` inline."))
-            (quoted (format nil "```~%<@777>~%``` and `<@777>`")))
-        (is (equal sent (nck::peer-addressed-text host target said)) "only the prose @alpha is her mention")
-        (is (null (nck::addressed-bot-ids host target quoted)) "a mention only in code is no id the post reaches")
-        (is (equal '("777") (nck::addressed-bot-ids host target "<@777> and `<@777>`")) "one in the prose is")))))
+      (is (equal (format nil "~a<@777> over to you" table)
+                 (nck::peer-addressed-text host target (format nil "~a@alpha over to you" table))))
+      (is (equal table (nck::peer-addressed-text host target table)) "a fenced table names nobody")
+      (is (equal "it`s <@777>" (nck::peer-addressed-text host target "it`s @alpha")) "a backtick nothing closes is text")
+      (is (null (nck::addressed-bot-ids host target (format nil "```~%| `<@777>` |~%```"))) "a mention spelled in code reaches nobody")
+      (is (equal '("777") (nck::addressed-bot-ids host target "`x` <@777>"))))))
 
 (defun posted-bodies (executor)
   "The JSON bodies of the posts EXECUTOR recorded, oldest first."

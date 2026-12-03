@@ -749,8 +749,8 @@ whose d object is D-JSON. KEYS reach the router as they are."
 (deftest channel-discord-a-bot-quoting-a-mention-in-code-is-not-let-in ()
   ;; Bug report: under allow_bots "mentions" a peer bot's fenced table quoting
   ;; this bot's mention woke it, though Discord's mentions array left it out.
-  ;; A real mention still lets the bot in, and a wake word in code wakes
-  ;; nobody either.
+  ;; Through the whole Discord policy: a mention in code lets no bot in, a real
+  ;; one does, and a wake word quoted in code wakes nobody either.
   (let ((ncd:*self-role-ids* (make-hash-table :test #'equal))
         (policy (ncd:discord-inbound-policy :allowed-guilds '("g1") :allow-bots "mentions"
                                             :require-mention t :mention-patterns '("hey scribe")
