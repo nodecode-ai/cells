@@ -7,6 +7,8 @@ agent you run in the terminal: same tools, same models, same store.
 By default each ask typed in a channel opens a thread off the asker's
 message, and the answer lands in that thread. Inside a thread the bot is
 part of, follow-ups need no mention. Direct messages work the same way.
+A mention or a wake word inside code (a fenced block or inline code) is
+quoted, not said: it wakes nobody, as Discord itself pings nobody there.
 While a longer turn runs you see a card of its steps with Stop and Details
 buttons, and it stays above the answer as the turn's record.
 

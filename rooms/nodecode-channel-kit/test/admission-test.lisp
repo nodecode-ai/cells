@@ -37,6 +37,21 @@
   (is (nck:telegram-mention-p "ping @mybot" "@MyBot"))
   (is (not (nck:telegram-mention-p "no ping" "mybot"))))
 
+(deftest channel-admission-a-mention-in-code-pings-nobody ()
+  ;; Bug report: a bot quoted `@Hindsight' and `@Elektra' in a fenced table and
+  ;; both woke, though Discord's mentions array named neither -- the test read
+  ;; the raw text, code and all. Code is quoted, never said.
+  (is (equal '((2 . 5) (8 . 15)) (nck::code-spans "a `b` c ```x```")) "an inline span and a fence, backticks and all")
+  (is (equal '((0 . 9)) (nck::code-spans "``a ` b``")) "a double run closes only on a double run")
+  (is (null (nck::code-spans "an escaped \\`x\\` and ```never closed")) "an escaped backtick, or a fence nothing closes, is literal")
+  (is (equal "a     c" (nck::prose-outside-code "a `b` c")) "the prose keeps its places")
+  (is (not (nck:discord-mention-p (format nil "the map:~%```~%| bots | `@x`, <@123> |~%```") "123")) "a mention in a fence pings nobody")
+  (is (not (nck:discord-mention-p "call it with `<@123>`" "123")) "nor one in inline code")
+  (is (not (nck:discord-mention-p "``<@!123>``" "123")) "nor in a double-backtick span")
+  (is (not (nck:discord-mention-p "`<@&456>`" "123" '("456"))) "nor a role pill in code")
+  (is (nck:discord-mention-p (format nil "```~%`x`~%``` <@123>") "123") "a mention after the fence closes is said")
+  (is (nck:discord-mention-p "`<@123>" "123") "a backtick nothing closes quotes nothing"))
+
 (deftest channel-admission-allowlists ()
   (let ((policy (channel-policy :allowed-channels '("100")
                                 :allowed-users '("42"))))

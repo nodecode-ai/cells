@@ -458,9 +458,57 @@ spelling, else the key's name underscored (:user-not-allowed is
 
 ;;; --- the two live mention matchers ---------------------------------------
 
-(defun discord-mention-p (text user-id &optional role-ids)
+;;; Code is quoted, never said: Discord draws a mention inside a code span or
+;;; a fenced block as its literal characters and pings nobody -- the message's
+;;; mentions array leaves it out -- so a mention test reads only the prose, and
+;;; a post spells an @NAME as a mention only there.
+
+(defun code-spans (text &aux (size (length text)) (spans '()))
+  "The code in TEXT as Discord's markdown reads it, ((START . END) ...) left
+to right, each END exclusive and each span carrying its own backticks: a
+fence -- ``` to the next ``` -- and an inline span -- a run of one or two
+backticks to the next run of exactly as many. A run nothing closes is
+literal, and so is a backtick a backslash escapes."
+  (let ((at 0))
+    (loop
+      (let ((open (position #\` text :start at)))
+        (unless open (return))
+        (let* ((run-end (or (position #\` text :start open :test-not #'char=) size))
+               (run (- run-end open)))
+          (cond
+            ((and (plusp open) (char= #\\ (char text (1- open))))
+             (setf at (1+ open)))
+            ((>= run 3)
+             (let ((close (search "```" text :start2 (+ open 3))))
+               (cond (close (push (cons open (+ close 3)) spans)
+                            (setf at (+ close 3)))
+                     (t (setf at run-end)))))
+            (t
+             (let ((close (loop for from = run-end then (or next size)
+                                for found = (position #\` text :start from)
+                                for next = (and found (or (position #\` text :start found :test-not #'char=)
+                                                          size))
+                                while found
+                                when (= (- next found) run) return found)))
+               (cond (close (push (cons open (+ close run)) spans)
+                            (setf at (+ close run)))
+                     (t (setf at run-end)))))))))
+    (nreverse spans)))
+
+(defun prose-outside-code (text)
+  "TEXT with each of its CODE-SPANS blanked to spaces: what it says, at the
+places it says it."
+  (let ((spans (and (stringp text) (code-spans text))))
+    (if (null spans)
+        (or text "")
+        (let ((prose (copy-seq text)))
+          (loop for (start . end) in spans
+                do (fill prose #\Space :start start :end end))
+          prose))))
+
+(defun discord-mention-p (text user-id &optional role-ids &aux (text (prose-outside-code text)))
   "Discord mentions are entity references, not names: <@id> or <@!id> for a
-user, <@&id> for a role."
+user, <@&id> for a role, in the prose -- one inside code pings nobody."
   ;; ROLE-IDS are the roles the bot itself holds — Discord gives every bot a
   ;; managed role carrying its own name, so the room's picker offers that pill
   ;; beside the user pill and either one addresses it.

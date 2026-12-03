@@ -1101,13 +1101,14 @@ or NIL for every other payload."
    :require-mention-channels require-mention-channels
    :ignored-channels ignored-channels
    :mention-target bot-user-id
-   ;; An entity mention of the bot's user or a role it holds, else a wake word.
-   :mention-test (lambda (text target)
-                   (or (discord-mention-p text target (discord-self-role-ids))
+   ;; An entity mention of the bot's user or a role it holds, else a wake word,
+   ;; either one in the prose: code quotes a name, it never says it.
+   :mention-test (lambda (text target &aux (prose (nck::prose-outside-code text)))
+                   (or (discord-mention-p prose target (discord-self-role-ids))
                        (some (lambda (pattern)
                                (and (stringp pattern)
                                     (plusp (length pattern))
-                                    (search pattern (or text "") :test #'char-equal)))
+                                    (search pattern prose :test #'char-equal)))
                              mention-patterns)))
    :allow-bots (cond ((equal allow-bots "all") :all)
                      ((equal allow-bots "mentions") :mentions)

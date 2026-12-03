@@ -4068,21 +4068,27 @@ thread's peers, then each other bot this kit has seen on its platform."
   "TEXT with each @NAME of a bot a post to TARGET may mean (ADDRESSABLE-BOTS)
 spelled as the platform's mention of it, outside code: a post that names a
 bot asks it."
+  ;; Code by Discord's markdown (CODE-SPANS): a backtick inside a fence opens
+  ;; nothing, so a fenced table of `@name' cells stays a table of names.
   (let ((bots (and (stringp text) (addressable-bots host target))))
     (if (null bots)
         text
-        (format nil "~{~a~^`~}"
-                (loop for piece in (uiop:split-string text :separator "`")
-                      for code = nil then (not code)
-                      collect (if code piece (peer-mentions-in host bots piece)))))))
+        (with-output-to-string (out)
+          (let ((at 0))
+            (loop for (start . end) in (code-spans text)
+                  do (write-string (peer-mentions-in host bots (subseq text at start)) out)
+                     (write-string text out :start start :end end)
+                     (setf at end))
+            (write-string (peer-mentions-in host bots (subseq text at)) out))))))
 
 (defun addressed-bot-ids (host target text)
   "The ids of the bots TEXT spells the platform's mention of, among those a
 post to TARGET may mean: the ids the post must reach."
   (and (stringp text)
-       (loop for (id . nil) in (addressable-bots host target)
+       (loop with prose = (prose-outside-code text)
+             for (id . nil) in (addressable-bots host target)
              for spelling = (funcall (platform-mention host.platform) id)
-             when (and (stringp spelling) (plusp (length spelling)) (search spelling text))
+             when (and (stringp spelling) (plusp (length spelling)) (search spelling prose))
                collect id)))
 
 (defun candidate-taken-p (host candidate &aux (prefix (platform-session-prefix host.platform))

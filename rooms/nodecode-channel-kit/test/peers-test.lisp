@@ -274,6 +274,23 @@ THREAD-IDS: their peers and their runs."
       (is (equal "@alpha hi" (nck::peer-addressed-text host '(:channel-id "100" :thread-id "80")
                                                          "@alpha hi")) "a thread without peers keeps its words"))))
 
+(deftest channel-peers-a-fenced-table-keeps-its-names ()
+  ;; Bug report: a fenced table whose cells quote `@Hindsight' had each quoted
+  ;; name spelled as a mention -- the backticks inside the fence flipped the
+  ;; prose and the code -- and a mention only in code reaches nobody.
+  (with-thread-peers ("81")
+    (let* ((platform (test-platform :threads t))
+           (host (test-host :platform platform))
+           (target '(:channel-id "100" :thread-id "81")))
+      (setf (nck::platform-mention platform) (lambda (id) (format nil "<@~a>" id)))
+      (nck::note-thread-peers host "81" '(("777" . "Alpha")))
+      (let ((said (format nil "ask @alpha.~%```~%| who | `@alpha` |~%| row | @alpha |~%```~%and `@alpha` inline."))
+            (sent (format nil "ask <@777>.~%```~%| who | `@alpha` |~%| row | @alpha |~%```~%and `@alpha` inline."))
+            (quoted (format nil "```~%<@777>~%``` and `<@777>`")))
+        (is (equal sent (nck::peer-addressed-text host target said)) "only the prose @alpha is her mention")
+        (is (null (nck::addressed-bot-ids host target quoted)) "a mention only in code is no id the post reaches")
+        (is (equal '("777") (nck::addressed-bot-ids host target "<@777> and `<@777>`")) "one in the prose is")))))
+
 (defun posted-bodies (executor)
   "The JSON bodies of the posts EXECUTOR recorded, oldest first."
   (loop for plan in (nck:recording-executor-plans executor)
