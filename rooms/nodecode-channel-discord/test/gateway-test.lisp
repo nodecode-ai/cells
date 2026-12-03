@@ -746,6 +746,24 @@ whose d object is D-JSON. KEYS reach the router as they are."
       (is-inbound policy (dgw-said "m1" "<@&456> oi" :author "42")
                   :answer nil "an ask that mentioned the bot with the role pill answers"))))
 
+(deftest channel-discord-a-bot-quoting-a-mention-in-code-is-not-let-in ()
+  ;; Bug report: under allow_bots "mentions" a peer bot's fenced table quoting
+  ;; this bot's mention woke it, though Discord's mentions array left it out.
+  ;; Through the whole Discord policy: a mention in code lets no bot in, a real
+  ;; one does, and a wake word quoted in code wakes nobody either.
+  (let ((ncd:*self-role-ids* (make-hash-table :test #'equal))
+        (policy (ncd:discord-inbound-policy :allowed-guilds '("g1") :allow-bots "mentions"
+                                            :require-mention t :mention-patterns '("hey scribe")
+                                            :bot-user-id "999")))
+    (flet ((from-bot (id text) (dgw-said id text :author "77" :user-name "peerbot" :bot "true")))
+      (is-inbound policy (from-bot "m1" "the map: ``` | bots | `<@999>` | row | <@999> | ```")
+                  :reject "bot_not_mentioned" "a mention only in a fence lets no bot in")
+      (is-inbound policy (from-bot "m2" "call it with `<@999>`")
+                  :reject "bot_not_mentioned" "nor one in inline code")
+      (is-inbound policy (from-bot "m3" "<@999> your turn") :answer nil "a real mention does"))
+    (is (not (nck:mention-involves-p policy "`hey scribe`")) "a wake word in code wakes nobody")
+    (is (nck:mention-involves-p policy "hey scribe, look") "one in the prose does")))
+
 (deftest channel-discord-speaking-policy-is-per-channel ()
   (let ((policy (ncd:discord-inbound-policy
                  :allowed-channels '("free" "gated" "off")
