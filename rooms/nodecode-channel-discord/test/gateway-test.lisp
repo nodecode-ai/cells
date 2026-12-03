@@ -755,7 +755,7 @@ whose d object is D-JSON. KEYS reach the router as they are."
         (policy (ncd:discord-inbound-policy :allowed-guilds '("g1") :allow-bots "mentions"
                                             :require-mention t :mention-patterns '("hey scribe")
                                             :bot-user-id "999")))
-    (flet ((from-bot (id text) (dgw-said id text :author "77" :user-name "redsight" :bot "true")))
+    (flet ((from-bot (id text) (dgw-said id text :author "77" :user-name "peerbot" :bot "true")))
       (is-inbound policy (from-bot "m1" "the map: ``` | bots | `<@999>` | row | <@999> | ```")
                   :reject "bot_not_mentioned" "a mention only in a fence lets no bot in")
       (is-inbound policy (from-bot "m2" "call it with `<@999>`")

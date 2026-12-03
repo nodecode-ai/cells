@@ -38,7 +38,7 @@
   (is (not (nck:telegram-mention-p "no ping" "mybot"))))
 
 (deftest channel-admission-a-mention-in-code-pings-nobody ()
-  ;; Bug report: a bot quoted `@Hindsight' and `@Elektra' in a fenced table and
+  ;; Bug report: a bot quoted two peer bots' mentions in a fenced table and
   ;; both woke, though Discord's mentions array named neither -- the test read
   ;; the raw text, code and all. Code is quoted, never said.
   (is (equal '((2 . 5) (8 . 15)) (nck::code-spans "a `b` c ```x```")) "an inline span and a fence, backticks and all")

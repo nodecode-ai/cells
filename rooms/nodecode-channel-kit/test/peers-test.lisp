@@ -275,7 +275,7 @@ THREAD-IDS: their peers and their runs."
                                                          "@alpha hi")) "a thread without peers keeps its words"))))
 
 (deftest channel-peers-a-fenced-table-keeps-its-names ()
-  ;; Bug report: a fenced table whose cells quote `@Hindsight' had each quoted
+  ;; Bug report: a fenced table whose cells quote a peer's `@name' had each quoted
   ;; name spelled as a mention -- the backticks inside the fence flipped the
   ;; prose and the code -- and a mention only in code reaches nobody.
   (with-thread-peers ("81")
