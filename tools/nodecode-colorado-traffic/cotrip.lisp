@@ -169,32 +169,38 @@
   "The day of MONTH's first Sunday."
   (+ 1 (mod (- 7 (weekday-of year month 1)) 7)))
 
-(defun mountain-offset (unix)
-  "The seconds added to UTC to read UNIX as US Mountain civil time."
+(defconstant +unix-epoch+ 2208988800
+  "1970-01-01 00:00 UTC as a universal time: COtrip's times count millis from
+there, Lisp's clock counts seconds from 1900.")
+
+(defun mountain-offset (universal)
+  "The seconds added to UTC to read UNIVERSAL as US Mountain civil time."
   ;; DST begins 02:00 on March's second Sunday and ends 02:00 on November's
   ;; first: the rule is fixed, so no timezone database is carried.
   (multiple-value-bind (second minute hour day month year)
-      (decode-universal-time unix 0)
+      (decode-universal-time universal 0)
     (declare (ignore second minute hour day month))
     (let* ((starts (+ (encode-universal-time 0 0 2 (+ (first-sunday year 3) 7) 3 year 0)
                       (* 7 3600)))
            (ends (+ (encode-universal-time 0 0 2 (first-sunday year 11) 11 year 0)
                     (* 6 3600))))
-      (if (and (>= unix starts) (< unix ends)) -21600 -25200))))
+      (if (and (>= universal starts) (< universal ends)) -21600 -25200))))
 
 (defun stamp (millis)
-  "MILLIS since the epoch as US Mountain civil time, or NIL."
+  "MILLIS since the Unix epoch, as COtrip writes a time, as US Mountain civil
+time, or NIL."
   (when (and (numberp millis) (plusp millis))
-    (let* ((unix (floor millis 1000))
-           (offset (mountain-offset unix)))
+    (let* ((universal (+ (floor millis 1000) +unix-epoch+))
+           (offset (mountain-offset universal)))
       (multiple-value-bind (second minute hour day month year)
-          (decode-universal-time (+ unix offset) 0)
+          (decode-universal-time (+ universal offset) 0)
         (declare (ignore second))
         (format nil "~4,'0d-~2,'0d-~2,'0d ~2,'0d:~2,'0d ~a"
                 year month day hour minute (if (= offset -21600) "MDT" "MST"))))))
 
 (defun now-ms ()
-  (* 1000 (get-universal-time)))
+  "Now as millis since the Unix epoch, the clock COtrip's times are on."
+  (* 1000 (- (get-universal-time) +unix-epoch+)))
 
 ;;; --- one feature as a value ----------------------------------------------------
 
