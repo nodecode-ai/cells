@@ -456,22 +456,65 @@ spelling, else the key's name underscored (:user-not-allowed is
         (observe :addressed-elsewhere))
       (values :answer nil))))
 
+;;; --- code, where a mention is only text ------------------------------------
+
+(defun code-pieces (text)
+  "TEXT cut into its pieces in order, each (CODE-P . STRING), the code as
+markdown reads it: a run of N backticks opens a span, the next run of exactly
+N closes it, and a run nothing closes is text."
+  ;; A fence is a run of three, so a fenced block and an inline span are one
+  ;; rule, and a backtick inside a block is the block's own text -- never a
+  ;; span's edge. A backslash makes the character after it text. Concatenated,
+  ;; the pieces are TEXT again.
+  (let ((pieces '()) (start 0) (i 0) (n (length text)))
+    (labels ((run-end (j) (or (position #\` text :start j :test-not #'char=) n))
+             (closing-run (from len)
+               ;; Where the next run of exactly LEN backticks from FROM starts.
+               (loop with j = (position #\` text :start from)
+                     while j
+                     do (let ((k (run-end j)))
+                          (when (= (- k j) len) (return j))
+                          (setf j (position #\` text :start k))))))
+      (loop while (< i n)
+            do (case (char text i)
+                 (#\\ (incf i 2))
+                 (#\` (let* ((end (run-end i))
+                             (close (closing-run end (- end i))))
+                        (if (null close)
+                            (setf i end)
+                            (let ((after (+ close (- end i))))
+                              (when (< start i) (push (cons nil (subseq text start i)) pieces))
+                              (push (cons t (subseq text i after)) pieces)
+                              (setf start after i after)))))
+                 (t (incf i)))))
+    (when (< start n) (push (cons nil (subseq text start)) pieces))
+    (nreverse pieces)))
+
+(defun text-outside-code (text)
+  "TEXT with each code span and block (CODE-PIECES) left out, a space in its
+place: the words a platform reads a mention in."
+  (format nil "~{~a~}" (loop for (code . piece) in (code-pieces text)
+                             collect (if code " " piece))))
+
 ;;; --- the two live mention matchers ---------------------------------------
 
 (defun discord-mention-p (text user-id &optional role-ids)
   "Discord mentions are entity references, not names: <@id> or <@!id> for a
-user, <@&id> for a role."
+user, <@&id> for a role -- outside code, where Discord mentions nobody."
   ;; ROLE-IDS are the roles the bot itself holds — Discord gives every bot a
   ;; managed role carrying its own name, so the room's picker offers that pill
-  ;; beside the user pill and either one addresses it.
+  ;; beside the user pill and either one addresses it. A <@id> in a code span
+  ;; or block is shown as typed and never reaches the message's mentions: a
+  ;; table that quotes a bot asks it nothing.
   (and (stringp user-id) (plusp (length (string-trim " " user-id)))
-       (or (search (format nil "<@~a>" user-id) text)
-           (search (format nil "<@!~a>" user-id) text)
-           (some (lambda (role)
-                   (and (stringp role)
-                        (plusp (length role))
-                        (search (format nil "<@&~a>" role) text)))
-                 role-ids))
+       (let ((text (text-outside-code text)))
+         (or (search (format nil "<@~a>" user-id) text)
+             (search (format nil "<@!~a>" user-id) text)
+             (some (lambda (role)
+                     (and (stringp role)
+                          (plusp (length role))
+                          (search (format nil "<@&~a>" role) text)))
+                   role-ids)))
        t))
 
 (defun telegram-mention-p (text username)
