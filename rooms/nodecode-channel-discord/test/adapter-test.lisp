@@ -467,6 +467,49 @@ adapter and the fake gateway have stopped."
   (clrhash ncd::*thread-owners*)
   (clrhash ncd::*thread-restatements*))
 
+(deftest channel-discord-a-bot-removed-from-a-thread-takes-no-part-there ()
+  ;; When a person removes the bot from a thread it takes part in, Discord
+  ;; sends the bot its own THREAD_MEMBERS_UPDATE: the thread is no longer one
+  ;; it takes part in, so an unmentioned line there is not its own, until an
+  ;; answer of its lands there again.
+  (clrhash ncd::*known-threads*)
+  (clrhash ncd::*thread-owners*)
+  (with-temp-store ()
+    (let* ((host (test-host :platform (ncd:discord-platform :bot-user-id "999")
+                            :name "discord-thread-removal"))
+           (adapter (ncd::%make-discord-adapter :host host :bot-user-id "999")))
+      (setf (nck:host-worker host) :inline
+            (nck:host-policy host) (ncd:discord-inbound-policy :bot-user-id "999"))
+      (flet ((dispatch (event d-json)
+               (ncd:discord-handle-dispatch adapter (dgw-dispatch event d-json)))
+             (joined (id)
+               (nck:candidate-joined-p
+                (nck:mark-joined-thread
+                 host (ncd:route-discord-message
+                       (dgw-dispatch "MESSAGE_CREATE" (dgw-d id "and the logs?" :channel "t1" :author "u2"))
+                       :bot-user-id "999"))))
+             (the-room () (nck::target-room-id (nck::platform-session-prefix (nck::host-platform host))
+                                          '(:channel-id "c1" :thread-id "t1"))))
+        (with-stubbed-fdefinition (nck:delivery-worker-enqueue (worker job)
+                                    (declare (ignore worker))
+                                    (funcall job)
+                                    t)
+          (dispatch "THREAD_CREATE" "{\"id\": \"t1\", \"parent_id\": \"c1\", \"owner_id\": \"555\"}")
+          (nck::ensure-room host (the-room))
+          (nck::note-took-part (the-room) t)
+          (is (joined "m1") "a line in a thread the bot takes part in needs no mention")
+          ;; The bot's own removal is read.
+          (is (eq :left (dispatch "THREAD_MEMBERS_UPDATE"
+                                  "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"999\"]}")))
+          (is (not (joined "m2")) "removed, the bot takes no part in the thread")
+          ;; Another member's removal is not the bot's.
+          (is (null (dispatch "THREAD_MEMBERS_UPDATE"
+                              "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"555\"]}")))
+          (nck::note-took-part (the-room) t)
+          (is (joined "m3") "an answer landing there again brings it back")))))
+  (clrhash ncd::*known-threads*)
+  (clrhash ncd::*thread-owners*))
+
 (deftest channel-discord-edit-involves-the-bot ()
   ;; The edit path asks the room's own mention rule — MENTION-INVOLVES-P
   ;; through the host policy — rather than a copy of it: an entity mention

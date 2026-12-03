@@ -850,11 +850,12 @@ semaphore."
 ;;; --- a thread the bot takes part in is one conversation ------------------------------
 
 (deftest channel-thread-joined-marks-a-thread-the-bot-is-in (with-temp-store ())
-  ;; Taking part is the thread's room existing: a person's line typed in such
-  ;; a thread is marked joined, and so reaches the bot without a mention; a
-  ;; thread the bot never spoke in, a bot's line and a channel line are left
-  ;; alone. The candidate the kit moves into the thread it opened is joined
-  ;; from the start.
+  ;; Taking part is said, not the thread's room existing (2026-12-03,
+  ;; CHANNEL-THREAD-A-BOT-TAKES-PART-WHERE-IT-SAID-SOMETHING): a person's line
+  ;; typed in a thread the bot took part in is marked joined, and so reaches
+  ;; the bot without a mention; a thread the bot never spoke in, a bot's line
+  ;; and a channel line are left alone. The candidate the kit moves into the
+  ;; thread it opened is joined from the start.
   (let ((host (thread-ask-host :name "thread-joined")))
     (unwind-protect
          (flet ((joined-p (&rest keys)
@@ -863,7 +864,9 @@ semaphore."
                                                        keys)))))
            (is (not (joined-p)) "a thread the bot has no room in")
            (nlk:create-session :id "chat-100-t42")
-           (is (joined-p) "a thread whose room exists")
+           (is (not (joined-p)) "a thread whose room exists, the bot silent there")
+           (nck::note-took-part "chat-100-t42" t)
+           (is (joined-p) "a thread the bot took part in")
            (is (not (joined-p :is-bot t)) "never a bot's line")
            ;; A channel line is no thread's.
            (is (not (nck:candidate-joined-p (nck:mark-joined-thread host (test-candidate :channel "100")))))
@@ -889,6 +892,67 @@ semaphore."
                 "a joined thread's line reaches the bot")
     (is-inbound policy (funcall joined "<@555> can you check?") :observe "addressed_elsewhere"
                 "a line for somebody else is still theirs")))
+
+(deftest channel-thread-a-bot-takes-part-where-it-said-something ()
+  ;; 2026-12-03: a role's ping woke four bots in a person's thread. Each made
+  ;; the thread's room on admission, and taking part was that room existing:
+  ;; the three that were stopped or answered NO_REPLY, having posted nothing
+  ;; there, answered every unmentioned line after it. Taking part is said:
+  ;; an answer that landed there, a command run there, or the thread being
+  ;; the bot's own -- until the bot is removed from it.
+  (with-temp-store ()
+    (let ((host (test-host :platform (test-platform :threads t) :name "took-part")))
+      (setf (nck:host-policy host)
+            (channel-policy :allowed-channels '("100") :self-id "999"))
+      (flet ((line (&key is-bot)
+               (nck:candidate-joined-p
+                (nck:mark-joined-thread
+                 host (test-candidate :thread "42" :parent "100" :message "7"
+                                      :text "and the logs?" :is-bot is-bot))))
+             (the-room () (nck::room-session-id (nck::platform-session-prefix (nck::host-platform host))
+                                            (test-candidate :thread "42" :parent "100"))))
+        (nck::ensure-room host (the-room))
+        (is (not (line)) "a thread whose room a wake made, the bot silent there, is not joined")
+        (nck::note-took-part (the-room) t)
+        (is (line) "a thread an answer of its landed in is joined")
+        (is (not (line :is-bot t)) "a bot's line never is")
+        (nck::note-took-part (the-room) nil)
+        (is (not (line)) "removed from the thread, the bot is out of it")
+        (nck::note-took-part (the-room) t)
+        (is (line) "and an answer landing there again brings it back")))))
+
+(deftest channel-thread-a-silent-answer-in-a-persons-thread-joins-nothing ()
+  ;; End to end: woken by its mention in a thread a person opened, a turn that
+  ;; answers NO_REPLY leaves the next unmentioned line there to the people; a
+  ;; turn whose answer lands there takes part, and the next line needs no
+  ;; mention.
+  (with-ask-host (host thread-ask-host :answers ("NO_REPLY" "the logs say ok")
+                  :name "thread-silent-join")
+    (setf (nck:host-policy host)
+          (channel-policy :allowed-channels '("100") :channel-match :discord
+                          :require-mention t :mention-target "999" :self-id "999"
+                          :mention-test #'nck:discord-mention-p))
+    (flet ((said (message text)
+             (nck:handle-candidate
+              host (nck:mark-joined-thread
+                    host (test-candidate :thread "42" :parent "100" :message message :text text))))
+           (idle () (await (:timeout 10)
+                      (notany #'nck:lane-active-turn-id (nck::map-lanes (nck:host-lanes host)
+                                                                        #'identity)))))
+      (is (eq :answer (said "5" "<@999> anything to add?")) "the mention reaches the bot")
+      (is (await (:timeout 15) (= 1 (count-session-events "chat-100-t42-m5" "turn.completed"))))
+      (is (idle))
+      ;; The silence posted nothing.
+      (is (null (plan-matching (recorded-plans executor) :path "/rooms/42/messages")))
+      ;; The next unmentioned line is the people's.
+      (is (eq :observe (said "6" "we can handle it ourselves")))
+      (is (eq :answer (said "7" "<@999> what do the logs say?")))
+      (is (await-plan executor :path "/rooms/42/messages" :content "the logs say ok"))
+      (is (idle))
+      (let ((follow-up (nck:mark-joined-thread
+                        host (test-candidate :thread "42" :parent "100" :message "8"
+                                             :text "thanks, and yesterday's?"))))
+        (is (nck:candidate-joined-p follow-up) "an answer that landed takes part in the thread")))))
 
 (deftest channel-thread-a-line-in-a-joined-thread-talks-to-its-lane ()
   ;; The thread is one conversation: a line typed in a joined thread talks to

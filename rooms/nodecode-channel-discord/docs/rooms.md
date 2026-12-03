@@ -204,8 +204,12 @@ even when threads are on. Use it for busy channels where a thread per ask
 would crowd the channel list.
 
 A thread the bot takes part in is one conversation. The bot takes part once
-it has taken an ask there or run a command there, which includes every
-thread it opened itself; this survives restarts. In such a thread:
+it has opened the thread for an ask, posted an answer there, or run a command
+there; this survives restarts. Being woken there is not enough: a mention or a
+role ping that the bot answers with silence (`NO_REPLY`), or a turn stopped
+before it answers, leaves the next unmentioned message to the people.
+Removing the bot from the thread ends its part; a mention brings it back. In
+such a thread:
 
 - a message needs no mention;
 - a message typed while a turn runs steers that turn (see

@@ -259,11 +259,31 @@ falls through."
     (restate-thread-link adapter.host restated))
   (when (route-voice-dispatch adapter payload)
     (return-from discord-handle-dispatch :voice))
+  (when (route-thread-removal adapter payload)
+    (return-from discord-handle-dispatch :left))
   ;; A person's line in a thread this image saw no bot post in waits for one
   ;; read of who posted there, which ranks its owner (HOLD-FOR-POSTERS).
   (when (hold-for-posters adapter payload)
     (return-from discord-handle-dispatch :posters))
   (route-after-posters adapter payload))
+
+(defun route-thread-removal (adapter payload)
+  "A THREAD_MEMBERS_UPDATE that removes the bot from a thread -- Discord sends
+the bot's own whatever the intents: it takes no part there now
+(NCK::LEAVE-THREAD), so a line there needs its mention again. => the
+thread's id, or NIL for any other dispatch."
+  (when (and (eql (payload-op payload) +op-dispatch+)
+             (equal "THREAD_MEMBERS_UPDATE" (gethash "t" payload)))
+    (let* ((data (gethash "d" payload))
+           (thread (and (hash-table-p data) (nlk:json-value data :string "id")))
+           (parent (thread-channel-parent thread)))
+      (when (and parent adapter.bot-user-id
+                 (find adapter.bot-user-id (or (nlk:json-array data "removed_member_ids") #())
+                       :test #'equal))
+        ;; Two colons: an image of the release before this one reads this
+        ;; file before the kit's new DEFPACKAGE has run.
+        (nck::leave-thread adapter.host thread parent)
+        thread))))
 
 (defun route-after-posters (adapter payload)
   "Route PAYLOAD, a dispatch whose thread's posters are known: a role's ping
