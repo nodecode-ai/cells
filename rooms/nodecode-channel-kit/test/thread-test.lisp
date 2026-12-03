@@ -942,10 +942,10 @@ semaphore."
       (is (eq :answer (said "5" "<@999> anything to add?")) "the mention reaches the bot")
       (is (await (:timeout 15) (= 1 (count-session-events "chat-100-t42-m5" "turn.completed"))))
       (is (idle))
-      (is (null (plan-matching (recorded-plans executor) :path "/rooms/42/messages"))
-          "the silence posted nothing")
-      (is (eq :observe (said "6" "we can handle it ourselves"))
-          "the next unmentioned line is the people's")
+      ;; The silence posted nothing.
+      (is (null (plan-matching (recorded-plans executor) :path "/rooms/42/messages")))
+      ;; The next unmentioned line is the people's.
+      (is (eq :observe (said "6" "we can handle it ourselves")))
       (is (eq :answer (said "7" "<@999> what do the logs say?")))
       (is (await-plan executor :path "/rooms/42/messages" :content "the logs say ok"))
       (is (idle))

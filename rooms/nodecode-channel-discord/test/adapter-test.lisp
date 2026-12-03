@@ -498,13 +498,13 @@ adapter and the fake gateway have stopped."
           (nck::ensure-room host (the-room))
           (nck::note-took-part (the-room) t)
           (is (joined "m1") "a line in a thread the bot takes part in needs no mention")
+          ;; The bot's own removal is read.
           (is (eq :left (dispatch "THREAD_MEMBERS_UPDATE"
-                                  "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"999\"]}"))
-              "the bot's own removal is read")
+                                  "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"999\"]}")))
           (is (not (joined "m2")) "removed, the bot takes no part in the thread")
+          ;; Another member's removal is not the bot's.
           (is (null (dispatch "THREAD_MEMBERS_UPDATE"
-                              "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"555\"]}"))
-              "another member's removal is not the bot's")
+                              "{\"id\": \"t1\", \"guild_id\": \"g1\", \"member_count\": 1, \"removed_member_ids\": [\"555\"]}")))
           (nck::note-took-part (the-room) t)
           (is (joined "m3") "an answer landing there again brings it back")))))
   (clrhash ncd::*known-threads*)
