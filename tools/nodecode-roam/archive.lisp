@@ -19,10 +19,10 @@
 (in-package #:nodecode-roam)
 
 (defconstant +format+ 1 "The bundle's own format, so a later one can tell.")
-(defconstant +magic+ "NROAM1
+(defparameter +magic+ "NROAM1
 " "Seven bytes at the front: what this file is.")
-(defconstant +bundle-info+ "roam-bundle-v1" "HKDF info for the GCM key.")
-(defconstant +head-info+ "roam-head-v1" "HKDF info for the head's MAC key, a subkey of its own.")
+(defparameter +bundle-info+ "roam-bundle-v1" "HKDF info for the GCM key.")
+(defparameter +head-info+ "roam-head-v1" "HKDF info for the head's MAC key, a subkey of its own.")
 (defconstant +max-bundle+ (* 64 1024 1024) "A bundle larger than this is refused, not read into memory.")
 
 ;;; --- octets -----------------------------------------------------------------

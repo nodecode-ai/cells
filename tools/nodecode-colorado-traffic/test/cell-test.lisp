@@ -27,7 +27,7 @@
 (defparameter *incidents*
   "{\"features\":[
      {\"properties\":{\"id\":\"4471\",\"route\":\"I-70\",\"title\":\"Crash on I-70 eastbound\",
-       \"eventType\":\"Incident\",\"updated\":4003140000000,
+       \"eventType\":\"Incident\",\"updated\":1794151200000,
        \"eventReport\":{\"location\":{\"linkDirection\":\"POSITIVE_DIRECTION\",
                                      \"routePositiveBearing\":\"E\",
                                      \"primaryPoint\":{\"linearReference\":260.1},
@@ -67,8 +67,8 @@
        \"eventReport\":{\"location\":{\"linkDirection\":\"BOTH_DIRECTIONS\",
                                      \"routePositiveBearing\":\"E\",
                                      \"primaryPoint\":{\"linearReference\":265.0}},
-                        \"scheduleOccurrences\":[{\"startTime\":{\"time\":4003459200000},
-                                                  \"endTime\":{\"time\":4003545600000}}]}}}]}"
+                        \"scheduleOccurrences\":[{\"startTime\":{\"time\":1794470400000},
+                                                  \"endTime\":{\"time\":1794556800000}}]}}}]}"
   "active:true, and the schedule is three days out: the tag, not the flag.")
 
 (defparameter *waze*
@@ -91,15 +91,21 @@
   (nlk:json-value (nlk:decode-json (if (plusp (length text)) text "{\"features\":[]}"))
                    :array "features"))
 
+(defparameter +cotrip-now+ 1794312000000
+  "The clock a fixture is read at: 2026-11-10 12:00 UTC in Unix milliseconds,
+before the night work's window and after the incident's update.")
+
 (defmacro with-cotrip (layers &body body)
   "BODY with FETCH-FEATURES answering one classification from LAYERS, a
-((CLASSIFICATION . JSON-TEXT) ...) alist; a classification it does not name
-answers an empty feature collection."
+((CLASSIFICATION . JSON-TEXT) ...) alist, and the cell's clock at
++COTRIP-NOW+; a classification it does not name answers an empty feature
+collection."
   `(let ((routes (or ,layers *layers*)))
      (with-stubbed-fdefinition (nodecode-colorado-traffic::fetch-features (classification)
                                    (features-of (or (cdr (assoc classification routes :test #'string=))
                                                     "")))
-       ,@body)))
+       (with-stubbed-fdefinition (nodecode-colorado-traffic::now-ms () +cotrip-now+)
+         ,@body))))
 
 ;;; --- what the corridor does with the answer -----------------------------------
 
@@ -176,6 +182,9 @@ answers an empty feature collection."
         (is (search "i70-golden-denver" bogus) "and names the ones there are")))))
 
 (deftest colorado-traffic-cell-a-mountain-time-stamp-follows-daylight-saving ()
-  (is (equal "2026-11-08 10:00 MST" (nodecode-colorado-traffic::stamp 4003146000000)) "November is standard time")
-  (is (equal "2026-07-04 12:00 MDT" (nodecode-colorado-traffic::stamp 3992176800000)) "July is daylight time")
+  ;; COtrip's times are Unix epoch milliseconds: 1796392800000 is a window
+  ;; start a live roadWork feature carried, utcOffset -25200000 beside it.
+  (is (equal "2026-12-04 07:00 MST" (nodecode-colorado-traffic::stamp 1796392800000)) "a feed time reads on the Unix epoch")
+  (is (equal "2026-11-08 10:00 MST" (nodecode-colorado-traffic::stamp 1794157200000)) "November is standard time")
+  (is (equal "2026-07-04 12:00 MDT" (nodecode-colorado-traffic::stamp 1783188000000)) "July is daylight time")
   (is (null (nodecode-colorado-traffic::stamp nil)) "and an absent time stamps nothing"))

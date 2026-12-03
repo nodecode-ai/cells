@@ -294,13 +294,31 @@
                    (write-response stream 502 nil (format nil "relay: ~a" condition))))))))
     (ignore-errors (usocket:socket-close connection))))
 
+(defparameter +accept-poll-seconds+ 0.2
+  "How long the accept loop waits for a connection before it looks at its
+listener's open flag again.")
+
+(defparameter +stop-wait-seconds+ 2
+  "How long STOP-LISTENER waits for the accept loop to end before it closes
+the socket anyway.")
+
 (defun accept-loop (listener)
-  (loop while (listener-open listener)
-        do (let ((connection (handler-case
-                                 (usocket:socket-accept (listener-socket listener)
-                                                        :element-type '(unsigned-byte 8))
-                               (error () nil))))
-             (when connection (serve-connection listener connection)))))
+  "Serve LISTENER's connections one at a time until its open flag clears."
+  ;; The loop waits with a timeout rather than in a bare accept, so it sees a
+  ;; stop on its own and STOP-LISTENER can close the socket after it ends: a
+  ;; closed descriptor's number goes to the next socket opened, and an accept
+  ;; still waiting on that number would take the new socket's connections.
+  (let ((socket (listener-socket listener)))
+    (loop while (listener-open listener)
+          do (when (handler-case (usocket:wait-for-input socket :timeout +accept-poll-seconds+
+                                                                :ready-only t)
+                     (error () (sleep +accept-poll-seconds+) nil))
+               (let ((connection (and (listener-open listener)
+                                      (handler-case
+                                          (usocket:socket-accept socket
+                                                                 :element-type '(unsigned-byte 8))
+                                        (error () nil)))))
+                 (when connection (serve-connection listener connection)))))))
 
 (defun start-listener (host port handler)
   "HANDLER, a function of one REQUEST, on HOST:PORT (PORT 0: any free one)."
@@ -315,10 +333,17 @@
     listener))
 
 (defun stop-listener (listener)
+  "End LISTENER: clear its open flag, wait up to +STOP-WAIT-SECONDS+ for its
+accept loop to end, then close its socket. A loop still serving a connection
+past the wait ends when that connection is done, without accepting again."
   (when (and listener (listener-open listener))
     (setf (listener-open listener) nil)
+    (let ((thread (listener-thread listener))
+          (deadline (+ (get-internal-real-time)
+                       (* +stop-wait-seconds+ internal-time-units-per-second))))
+      (unless (eq thread (bt2:current-thread))
+        (loop while (and thread (bt2:thread-alive-p thread)
+                         (< (get-internal-real-time) deadline))
+              do (sleep 0.01))))
     (ignore-errors (usocket:socket-close (listener-socket listener)))
-    (let ((thread (listener-thread listener)))
-      (when (and thread (bt2:thread-alive-p thread))
-        (ignore-errors (bt2:join-thread thread :timeout 2))))
     t))

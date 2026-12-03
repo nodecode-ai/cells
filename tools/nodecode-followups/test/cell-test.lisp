@@ -156,5 +156,6 @@
 
 (deftest followups-cell-an-iso-time-is-read ()
   (with-followups ()
-    (followups:add :subject "the interview" :why "care" :at "2026-11-10T09:00")
-    (is-carrying (text (followups:board)) ("at 2026-11-10T09:00" "the stamp is kept as written"))))
+    (let ((stamp (subseq (nlk:iso-time (+ (nlk:unix-now) (* 30 86400)) :millis nil) 0 16)))
+      (followups:add :subject "the interview" :why "care" :at stamp)
+      (is-carrying (text (followups:board)) (is (search (format nil "at ~a" stamp) text) "the stamp is kept as written")))))

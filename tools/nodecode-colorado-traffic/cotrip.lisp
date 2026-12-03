@@ -169,32 +169,35 @@
   "The day of MONTH's first Sunday."
   (+ 1 (mod (- 7 (weekday-of year month 1)) 7)))
 
-(defun mountain-offset (unix)
-  "The seconds added to UTC to read UNIX as US Mountain civil time."
+(defun mountain-offset (unix &aux (universal (+ unix nlk:+unix-epoch+)))
+  "The seconds added to UTC to read UNIX, seconds since the Unix epoch, as US
+Mountain civil time."
   ;; DST begins 02:00 on March's second Sunday and ends 02:00 on November's
   ;; first: the rule is fixed, so no timezone database is carried.
   (multiple-value-bind (second minute hour day month year)
-      (decode-universal-time unix 0)
+      (decode-universal-time universal 0)
     (declare (ignore second minute hour day month))
     (let* ((starts (+ (encode-universal-time 0 0 2 (+ (first-sunday year 3) 7) 3 year 0)
                       (* 7 3600)))
            (ends (+ (encode-universal-time 0 0 2 (first-sunday year 11) 11 year 0)
                     (* 6 3600))))
-      (if (and (>= unix starts) (< unix ends)) -21600 -25200))))
+      (if (and (>= universal starts) (< universal ends)) -21600 -25200))))
 
 (defun stamp (millis)
-  "MILLIS since the epoch as US Mountain civil time, or NIL."
+  "MILLIS since the Unix epoch, as COtrip's feed carries every time, as US
+Mountain civil time, or NIL."
   (when (and (numberp millis) (plusp millis))
     (let* ((unix (floor millis 1000))
            (offset (mountain-offset unix)))
       (multiple-value-bind (second minute hour day month year)
-          (decode-universal-time (+ unix offset) 0)
+          (decode-universal-time (+ unix nlk:+unix-epoch+ offset) 0)
         (declare (ignore second))
         (format nil "~4,'0d-~2,'0d-~2,'0d ~2,'0d:~2,'0d ~a"
                 year month day hour minute (if (= offset -21600) "MDT" "MST"))))))
 
 (defun now-ms ()
-  (* 1000 (get-universal-time)))
+  "Now, in the feed's own reckoning: milliseconds since the Unix epoch."
+  (* 1000 (nlk:unix-now)))
 
 ;;; --- one feature as a value ----------------------------------------------------
 

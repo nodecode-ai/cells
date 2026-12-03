@@ -1,4 +1,4 @@
-;;;; addon.lisp --- the add-on: two advices on one lane.
+;;;; cell.lisp --- the cell: two advices on one lane.
 ;;;;
 ;;;; SPDX-License-Identifier: MIT
 ;;;;
@@ -16,7 +16,7 @@
 
 (in-package #:nodecode-cline)
 
-(nle:define-addon cline
+(nle:define-cell cline
   (:section ("cline")
     (:guide "provider is the lane a Cline API key serves; buckets are the feed's lists its /models picker gains")
     ("provider" :string :default "cline-pass"

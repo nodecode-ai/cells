@@ -54,12 +54,31 @@ one of ROWS itself, with LEFT of its cell characters still free."
 
 ;;; --- drawing ----------------------------------------------------------------
 
-(defun table-temp-path (type)
-  "A fresh path in the host's temp directory for one render artifact."
-  (merge-pathnames
-   (format nil "nck-table-~d-~a.~a" (get-universal-time)
-           (symbol-name (gensym "T")) type)
-   (uiop:temporary-directory)))
+(defvar *table-renders* 0
+  "How many table pictures this process has named, so no two of its own
+renders share a name.")
+
+(defun table-temp-path (stem type)
+  "STEM's render artifact of TYPE in the host's temp directory."
+  (merge-pathnames (format nil "~a.~a" stem type) (uiop:temporary-directory)))
+
+(defun claim-table-stem ()
+  "A name for one render's TSV and PNG that no other render on this host
+holds: nck-table-PID-N, its TSV created empty here, a name some earlier
+process left behind stepped over. NIL when none is free."
+  ;; The temp directory is the host's, shared by every gateway and test run on
+  ;; it, and processes that loaded the same code in the same order count the
+  ;; same: a name from the clock and a counter alone is one two of them can
+  ;; both pick, each then deleting the other's files. The pid keeps live
+  ;; processes apart; the exclusive create settles the rest.
+  (loop repeat 64
+        for stem = (format nil "nck-table-~d-~d" (sb-posix:getpid) (incf *table-renders*))
+        for stream = (open (table-temp-path stem "tsv") :direction :output
+                                                       :if-exists nil
+                                                       :if-does-not-exist :create)
+        when stream
+          do (close stream)
+             (return stem)))
 
 (defun render-table-image (rows)
   "ROWS -> a PNG pathname drawn through tools/table-png.py, or NIL when
@@ -71,9 +90,9 @@ monospace font, a table too wide."
     (let ((script (ignore-errors
                     (asdf:system-relative-pathname "nodecode-channel-kit"
                                                    "tools/table-png.py"))))
-      (when (and script (probe-file script))
-        (let ((tsv (table-temp-path "tsv"))
-              (png (table-temp-path "png"))
+      (alexandria:when-let ((stem (and script (probe-file script) (claim-table-stem))))
+        (let ((tsv (table-temp-path stem "tsv"))
+              (png (table-temp-path stem "png"))
               (result nil))
           (nlk:with-cleanup ((ignore-errors (delete-file tsv))
                              (unless result (ignore-errors (delete-file png))))

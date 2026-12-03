@@ -160,3 +160,25 @@
     (let ((magic (subseq (alexandria:read-file-into-byte-vector png) 0 8)))
       (is (equalp #(137 80 78 71 13 10 26 10) magic) "the file is a PNG"))
     (ignore-errors (delete-file png))))
+
+(deftest channel-tables-a-render-never-takes-a-name-another-holds ()
+  ;; The temp directory is the host's: a name an earlier process left there,
+  ;; or one another render holds, is stepped over and left as it was.
+  (let ((held (nck::table-temp-path (format nil "nck-table-~d-~d" (sb-posix:getpid)
+                                            (1+ nck::*table-renders*))
+                                    "tsv"))
+        (claimed '()))
+    (with-open-file (stream held :direction :output :if-exists :supersede)
+      (write-string "theirs" stream))
+    (unwind-protect
+         (let ((one (nck::claim-table-stem))
+               (two (nck::claim-table-stem)))
+           (setf claimed (list one two))
+           (is (and one two (string/= one two)) "two renders take two names")
+           (flet ((held-p (stem)
+                    (equal (namestring held) (namestring (nck::table-temp-path stem "tsv")))))
+             (is (notany #'held-p claimed) "neither is the name another holds"))
+           (is (equal "theirs" (uiop:read-file-string held)) "whose file is left as it was"))
+      (dolist (stem (remove nil claimed))
+        (ignore-errors (delete-file (nck::table-temp-path stem "tsv"))))
+      (ignore-errors (delete-file held)))))
