@@ -1,0 +1,12 @@
+// Optional section in ~/.nodecode/config.jsonc for nodecode-agy.
+// Everything has working defaults once the `agy` CLI is installed and signed in.
+// Set `"enabled": false` to turn the cell off without removing its folder.
+{
+  "agy": {
+    "command": "agy",
+    "arguments": ["--disable-telemetry"],
+    "allow_builtin": ["search_web", "update_steps"],
+    "idle_seconds": 900,
+    "handoff_seconds": 170
+  }
+}
