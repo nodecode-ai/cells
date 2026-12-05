@@ -14,7 +14,7 @@
   "BODY with OWNER-VAR a bridge on an ephemeral port, PORT-VAR (the one
 bound, else a fresh one), playing the process that serves it."
   `(let* ((,port-var (or ,port-var (temp-gateway-port)))
-          (,owner-var (chrome::start-bridge :port ,port-var :version "0.15.51.5" :secret ,secret)))
+          (,owner-var (chrome::start-bridge :port ,port-var :version "0.15.51.6" :secret ,secret)))
      (nlk:with-cleanup ((chrome::stop-bridge ,owner-var))
        ,@body)))
 
@@ -22,7 +22,7 @@ bound, else a fresh one), playing the process that serves it."
   "BODY with RELAY-VAR the second process's OPEN-BRIDGE on PORT, as
 *BRIDGE*; closed on unwind."
   `(with-saved-globals (chrome::*bridge*)
-     (let ((,relay-var (chrome::open-bridge :port ,port :secret ,secret :version "0.15.51.5")))
+     (let ((,relay-var (chrome::open-bridge :port ,port :secret ,secret :version "0.15.51.6")))
        (nlk:with-cleanup ((chrome::stop-bridge ,relay-var) (chrome::close-bridge))
          (setf chrome::*bridge* ,relay-var)
          ,@body))))
@@ -49,7 +49,7 @@ bound, else a fresh one), playing the process that serves it."
           (is (search "\"tab.list\"" (chrome:send "tab.list")))
           (let ((text (chrome:status)))
             (is (search "served by another process; this one relays" text))
-            (is (search "advertising extension 0.15.51.5" text))
+            (is (search "advertising extension 0.15.51.6" text))
             (is (search "extension: connected (Nodecode Chrome Connector fake" text)))
           (is (search "relayed through the process serving" (chrome::connection-line)))
           (is (search "extension connected" (chrome::connection-line))))))))
