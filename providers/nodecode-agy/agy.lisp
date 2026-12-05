@@ -16,7 +16,10 @@
 ;;;;
 ;;;; agy's own built-in tools would act on this machine past nodecode's guard,
 ;;;; so a PreToolUse hook in the lane's workspace denies every one but those
-;;;; allow_builtin names (search_web and update_steps by default).
+;;;; allow_builtin names (search_web and update_steps by default). The hook
+;;;; runs gate.py under a Python that answers; where none does on Windows (a
+;;;; bare Windows' python is the Store's install prompt, exit 9009, and a hook
+;;;; that fails blocks every tool) it runs gate.ps1 under Windows PowerShell.
 
 (in-package #:nodecode-agy)
 
@@ -128,6 +131,47 @@ nodecode's MCP server or an allowed built-in passes, every other built-in is
 denied. Allowed names are read from allowed.json beside gate.py so no config
 value is interpolated into a shell command. Logs tool name and verdict only.")
 
+(defparameter +gate-ps1+
+  "# gate.ps1: gate.py for Windows PowerShell, where no Python runs.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+[void][System.Reflection.Assembly]::Load('System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
+$json = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
+$json.MaxJsonLength = [int]::MaxValue
+$allowed = [System.Collections.Generic.List[string]]::new()
+try {
+  $data = $json.DeserializeObject([System.IO.File]::ReadAllText([System.IO.Path]::Combine($PSScriptRoot, 'allowed.json'), $utf8))
+  if ($data -is [object[]]) { foreach ($x in $data) { if ($x -is [string]) { $allowed.Add($x) } } }
+} catch {}
+$name = ''
+try {
+  $hook = $json.DeserializeObject([System.IO.StreamReader]::new([Console]::OpenStandardInput(), $utf8).ReadToEnd())
+  $call = $hook['toolCall']
+  if ($call['name'] -is [string]) { $name = $call['name'] }
+} catch {}
+if ($name.StartsWith('mcp_nodecode_', [System.StringComparison]::Ordinal) -or $allowed.Contains($name)) {
+  $verdict = @{ decision = 'allow' }
+} else {
+  $verdict = @{ decision = 'deny'; reason = 'In this nodecode lane only nodecode''s tools act (mcp_nodecode_*): the built-in ' + $name + ' is switched off. Do it through nodecode''s eval tool instead.' }
+}
+try {
+  $log = [System.IO.Path]::Combine($PSScriptRoot, 'gate.log')
+  if ([System.IO.File]::Exists($log) -and [System.IO.FileInfo]::new($log).Length -gt 1MB) {
+    if ([System.IO.File]::Exists($log + '.1')) { [System.IO.File]::Delete($log + '.1') }
+    [System.IO.File]::Move($log, $log + '.1')
+  }
+  [System.IO.File]::AppendAllText($log, $name + ' ' + $verdict.decision + [char]10, $utf8)
+} catch {}
+$out = [System.IO.StreamWriter]::new([Console]::OpenStandardOutput(), $utf8)
+$out.Write($json.Serialize($verdict) + [char]10)
+$out.Flush()
+"
+  "gate.py's twin for Windows PowerShell 5.1, which every Windows has: the
+hook runs it where no Python answers. Same verdicts from the same allowed.json,
+same gate.log; plain .NET calls, so no module loads (about 0.25 s a call), and
+JavaScriptSerializer with no length cap, so a large nodecode call still parses.")
+
 ;;; --- where the lane keeps its things ------------------------------------------
 
 (defun state-directory ()
@@ -154,9 +198,53 @@ value is interpolated into a shell command. Logs tool name and verdict only.")
                           exts)))
                 dirs)))))
 
+(defun program-runs-p (argv &optional (seconds 10))
+  "Whether the program ARGV starts and exits 0 within SECONDS; one still
+running then is killed."
+  (let ((process (ignore-errors
+                  (uiop:launch-program argv :input nil :output nil :error-output nil))))
+    (when process
+      (loop repeat (* 20 seconds)
+            while (uiop:process-alive-p process)
+            do (sleep 0.05))
+      (if (uiop:process-alive-p process)
+          (progn (ignore-errors (uiop:terminate-process process :urgent t)) nil)
+          (eql 0 (ignore-errors (uiop:wait-process process)))))))
+
 (defun find-python-command ()
-  "A Python 3 executable name found on PATH, or NIL."
-  (find-if #'command-on-path-p #+win32 '("python" "python3") #-win32 '("python3" "python")))
+  "A Python 3 on PATH that runs, or NIL. Being on PATH is not enough: on a
+Windows without Python, python is the Store's App Execution Alias, which only
+prints how to install Python and exits 9009."
+  (find-if (lambda (command)
+             (and (command-on-path-p command)
+                  (program-runs-p (list command "-c" "import json, os, sys"))))
+           #+win32 '("python" "python3") #-win32 '("python3" "python")))
+
+(defvar *gate-runner* nil
+  "(PATH KIND COMMAND) as GATE-RUNNER last found them, so its probe runs once
+for a PATH.")
+
+(defun gate-runner ()
+  "What runs the PreToolUse gate here: (values :python COMMAND) for a Python
+that runs, else on Windows (values :powershell COMMAND), else NIL."
+  (let ((path (or (uiop:getenv "PATH") "")))
+    (unless (equal path (first *gate-runner*))
+      (setf *gate-runner*
+            (let ((python (find-python-command)))
+              (cond (python (list path :python python))
+                    #+win32
+                    ((command-on-path-p "powershell") (list path :powershell "powershell"))
+                    (t (list path nil nil))))))
+    (values (second *gate-runner*) (third *gate-runner*))))
+
+(defun gate-argv ()
+  "The command agy's PreToolUse hook runs in .agents/, as an argv: gate.py
+under a Python that runs, else gate.ps1 under Windows PowerShell, else gate.py
+under Python's usual name (the start notice says none runs)."
+  (multiple-value-bind (kind command) (gate-runner)
+    (if (eq kind :powershell)
+        (list command "-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-File" "gate.ps1")
+        (list (or command #+win32 "python" #-win32 "python3") #+win32 "gate.py" #-win32 "./gate.py"))))
 
 (defun workspace-directory ()
   "The folder every agy session of the lane runs in: it holds the hook that
@@ -196,13 +284,13 @@ what a prompt, a tool or an answer says."
 
 (defun ensure-workspace ()
   "Write the workspace's PreToolUse hook for the built-ins allow_builtin
-keeps; => the workspace."
+keeps, run as GATE-ARGV says; => the workspace."
   (let* ((directory (workspace-directory))
          (agents (merge-pathnames ".agents/" directory))
          (allowed (coerce (or (setting :allow-builtin) #()) 'vector))
-         (python (or (find-python-command) #+win32 "python" #-win32 "python3"))
-         (hook-cmd (format nil #+win32 "~a gate.py" #-win32 "~a ./gate.py" python)))
+         (hook-cmd (format nil "~{~a~^ ~}" (gate-argv))))
     (write-text (merge-pathnames "gate.py" agents) +gate+)
+    #+win32 (write-text (merge-pathnames "gate.ps1" agents) +gate-ps1+)
     (write-text (merge-pathnames "allowed.json" agents) (nlk:encode-json-object allowed))
     (write-text (merge-pathnames "hooks.json" agents)
                 (nlk:encode-json-object
@@ -1507,9 +1595,10 @@ first round that needs it."
                         (setting :command))
                 :level :warning :key +npm+)
     (nle:on-stop (lambda () (nle:notice nil :key +npm+))))
-  (unless (find-python-command)
+  (unless (gate-runner)
     (let ((py-key (concatenate 'string +npm+ "-python")))
-      (nle:notice "agy: no python3/python on PATH; needed by the PreToolUse hook that keeps agy built-ins switched off"
+      (nle:notice #+win32 "agy: no python that runs and no powershell on PATH; one is needed by the PreToolUse hook that keeps agy built-ins switched off"
+                  #-win32 "agy: no python3/python that runs on PATH; needed by the PreToolUse hook that keeps agy built-ins switched off"
                   :level :warning :key py-key)
       (nle:on-stop (lambda () (nle:notice nil :key py-key))))))
 

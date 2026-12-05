@@ -17,7 +17,7 @@ Or copy this folder into `~/.nodecode/cells/nodecode-agy/` and restart Nodecode.
 ## Prerequisites
 
 1. Install the Google Antigravity CLI (`agy`) and sign in once in your terminal (`agy`, or `agy acp --login`).
-2. Python 3 on `PATH` (`python3` on Linux/macOS, `python` or `python3` on Windows) for the workspace `PreToolUse` hook that keeps `agy`'s built-in file/shell tools switched off.
+2. Python 3 on `PATH` (`python3` on Linux/macOS) for the workspace `PreToolUse` hook that keeps `agy`'s built-in file/shell tools switched off. On Windows nothing extra: the hook uses a `python`/`python3` that actually runs, else Windows PowerShell (a bare Windows' `python` is the Store's install prompt, which would fail every tool call).
 
 ## Use it
 
@@ -35,7 +35,7 @@ The model list starts with Antigravity's known roster and updates automatically 
 - Nodecode's tools reach `agy` over a local loopback MCP server (`127.0.0.1`, random port, per-session bearer path token). When `agy` calls a Nodecode tool (`mcp_nodecode_<tool>`), the MCP `tools/call` stays held while Nodecode runs the tool under its own guard; the next round delivers the result back into the same `agy` turn.
 - Because `agy` times out MCP calls at 180 s, a tool call held past `handoff_seconds` (default 170) is answered with a handoff note to end the turn, and its result rides as the next prompt.
 - Because `agy` passes images in MCP results only as file paths instead of pixels, tool results carrying images (such as `(look path)` or incoming attachments) trigger a handoff note and deliver the image pixels in the next prompt.
-- A workspace `PreToolUse` hook (`agy/workspace/.agents/hooks.json` + `gate.py` + `allowed.json`) allows only `mcp_nodecode_*` tools and the names listed in `allow_builtin`, denying all other `agy` built-ins. Permission requests from `agy` are also denied.
+- A workspace `PreToolUse` hook (`agy/workspace/.agents/hooks.json` + `gate.py`, or `gate.ps1` under Windows PowerShell where no Python runs, + `allowed.json`) allows only `mcp_nodecode_*` tools and the names listed in `allow_builtin`, denying all other `agy` built-ins. Permission requests from `agy` are also denied.
 - A session moving onto `agy/` from another provider starts its fresh `agy` session with a transcript trimmed from the start to stay under 180 KB (leaving room for the newest message).
 
 ## Settings (`agy` section)
@@ -54,7 +54,7 @@ Optional. All keys have working defaults:
 
 All state lives under `~/.nodecode/agy/`:
 
-- `workspace/.agents/` - `hooks.json`, `gate.py`, `allowed.json`, and `gate.log` (tool name and verdict only, auto-rotated at 1 MB)
+- `workspace/.agents/` - `hooks.json`, `gate.py` (and `gate.ps1` on Windows), `allowed.json`, and `gate.log` (tool name and verdict only, auto-rotated at 1 MB)
 - `sessions.json` - Nodecode session id to `agy` session id pairs (pruned after 30 days unused)
 - `roster.json` - latest models and thinking levels advertised by `agy`
 - `lane.log` and `agy-stderr.log` - protocol diagnostics (methods, ids, sizes, and reasons; never prompt or tool bodies)

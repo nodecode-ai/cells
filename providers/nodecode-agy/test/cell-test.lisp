@@ -194,16 +194,20 @@
   (with-agy-cell (log :allow-builtin #("search_web" "has'quote"))
     (let* ((ws (nodecode-agy::ensure-workspace))
            (agents (merge-pathnames ".agents/" ws))
-           (gate (merge-pathnames "gate.py" agents))
            (hooks-text (uiop:read-file-string (merge-pathnames "hooks.json" agents))))
       (is (not (search "has'quote" hooks-text)) "allow_builtin never interpolated into hooks.json command")
+      (is (search (format nil "~{~a~^ ~}" (nodecode-agy::gate-argv)) hooks-text) "hooks.json runs the gate GATE-ARGV names")
+      (is (not (nodecode-agy::program-runs-p (list "nodecode-agy-no-such-program"))) "a program that cannot start is not one that runs")
       (flet ((run-gate (tool-name)
-               (let ((out (uiop:run-program
-                           (list (or (nodecode-agy::find-python-command) "python3") (namestring gate))
-                           :input (make-string-input-stream
-                                   (nlk:encode-json-object (nlk:json-object "toolCall" (nlk:json-object "name" tool-name))))
-                           :output :string)))
-                 (nlk:decode-json out))))
+               ;; stdin written and closed by hand: on Windows SBCL a pathname or string
+               ;; :input never reaches EOF for the child, and the gate waits on it
+               (let ((process (uiop:launch-program (nodecode-agy::gate-argv) :directory (namestring agents)
+                                                   :input :stream :output :stream)))
+                 (write-string (nlk:encode-json-object (nlk:json-object "toolCall" (nlk:json-object "name" tool-name)))
+                               (uiop:process-info-input process))
+                 (close (uiop:process-info-input process))
+                 (prog1 (nlk:decode-json (uiop:slurp-stream-string (uiop:process-info-output process)))
+                   (uiop:wait-process process)))))
         (is (equal "allow" (nlk:json-value (run-gate "mcp_nodecode_abc_eval") :string "decision")) "mcp_nodecode_* allowed")
         (is (equal "allow" (nlk:json-value (run-gate "search_web") :string "decision")) "configured built-in allowed")
         (is (equal "allow" (nlk:json-value (run-gate "has'quote") :string "decision")) "special-char built-in allowed safely via allowed.json")
