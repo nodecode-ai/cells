@@ -29,7 +29,8 @@
 ;;;; picker: a fork of the session that reads their answers and changes
 ;;;; under their letters, in a shuffled order, and names one. The kept
 ;;;; attempt's changes reach the session's folder as one patch or not at
-;;;; all, and the copies are cleared away (goal.attempt, goal.picking,
+;;;; all -- not at all ends the goal failed, never met -- and the copies
+;;;; are cleared away (goal.attempt, goal.picking,
 ;;;; goal.picked, goal.swept).
 ;;;;
 ;;;; THREAD RULE: the :FRAME hook only pokes the worker. Every store read,
@@ -694,14 +695,15 @@ the folder's index untouched. => (values APPLIED WHAT-HAPPENED)."
                                        (said out err) root patch)))))))))
 
 (defun keep (goal attempt attempts why &aux (id (getf goal :id)))
-  "End GOAL met on ATTEMPT, WHY saying how it was chosen, once: its changes
-applied to the session's folder, or left in its copy when they do not apply."
+  "End GOAL on ATTEMPT, WHY saying how it was chosen, once: met when its
+changes reach the session's folder, failed when they do not apply and stay
+in its copy -- what never reached the folder is not met."
   (with-goal-lock
     (unless (ended id)
       (multiple-value-bind (applied what) (apply-attempt goal attempt)
         (apply #'record (getf goal :session) +kind-picked+ id :label (attempt-label attempt) :detail what
                (and applied (list :applied t)))
-        (finish goal "met"
+        (finish goal (if applied "met" "failed")
                 (format nil "~a~%~a~%Attempts: ~{~a~^; ~}~@[~%Its answer: ~a~]"
                         why what (mapcar #'attempt-line attempts)
                         (let ((answer (attempt-answer attempt)))

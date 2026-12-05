@@ -65,7 +65,8 @@ A goal tried N ways (in a git repository) works N ways at once and keeps one:
   answers `PICK <letter>` with why.
 - The kept attempt's changes reach the session's folder as one `git apply`,
   whole or not at all. When they no longer apply (the folder moved), they
-  stay in the copy and as a patch file, and the note says where.
+  stay in the copy and as a patch file, the note says where, and the goal
+  ends failed: what never reached the folder is not met.
 - Then the copies are cleared away: attempts still working stop, their
   turns are cancelled, and each worktree is removed -- except, when no
   attempt's changes reached the folder, those of the attempts that met.
@@ -77,9 +78,10 @@ the turns, plus the picker.
 ## How a goal ends
 
 Met, spent (its last turn checked and not met), cancelled (the operator
-stopped its turn), failed (a turn or the judge failed), stopped (`/goal
-stop`, or the session's own `goal:stop`) or replaced (a new goal). Met,
-spent, cancelled and failed are said in the session as a `[goal]` note, a
+stopped its turn), failed (a turn or the judge failed, or the kept
+attempt's changes did not apply to the folder), stopped (`/goal stop`, or
+the session's own `goal:stop`) or replaced (a new goal). Met, spent,
+cancelled and failed are said in the session as a `[goal]` note, a
 settled exchange that a channel room posts.
 
 A goal keeps one turn in flight. Its next turn, asked for while another
