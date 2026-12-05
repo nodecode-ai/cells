@@ -125,6 +125,72 @@
                        (chrome::bridge-send bridge "tab.list" nil :timeout 0.5))))
       (is (and condition (search "received the command" (princ-to-string condition)))))))
 
+(deftest chrome-cell-bridge-a-queued-command-is-not-started-and-never-runs
+    (with-chrome-bridge (port bridge))
+  ;; A slow command holds the extension. A second command that times out while
+  ;; queued must be removed before a poller can take it, and its message must
+  ;; say it never started: a caller that retries after "no result" duplicates
+  ;; the action, but a caller that retries after "not started" cannot.
+  (with-fake-extension (port (lambda (command)
+                               (when (equal (gethash "action" command) "page.slow")
+                                 (sleep 0.8))
+                               (values t (gethash "action" command))))
+    (let ((first (nlk:spawn "chrome-slow"
+                   (chrome::bridge-send bridge "page.slow" nil :timeout 5))))
+      ;; Wait until the slow command is delivered and the extension is busy.
+      (loop repeat 100
+            until (loop for pending being the hash-values of bridge.pending
+                        thereis (chrome::pending-delivered-at pending))
+            do (sleep 0.01))
+      (let ((condition (signals-error chrome:chrome-timeout
+                          (chrome::bridge-send bridge "page.fast" nil :timeout 0.2))))
+        (is (search "was not started" (princ-to-string condition)))
+        (is (search "Nothing ran" (princ-to-string condition)))
+        (is (search "after 0.2s" (princ-to-string condition))
+            "a millisecond timeout reads as seconds, not a rational")
+        (is (not (search "/" (princ-to-string condition)))))
+      (is (null bridge.queue) "the timed-out command left the queue")
+      (bt2:join-thread first))))
+
+(deftest chrome-cell-bridge-a-stale-poll-cannot-take-a-command
+    (with-chrome-bridge (port bridge))
+  ;; Chrome can leave an old service worker's /next parked after a restart.
+  ;; The newest poll takes commands; the old one answers "none", so a command
+  ;; is never handed to a worker that no longer runs.
+  (with-saved-globals ((chrome::*long-poll-seconds* 1.2))
+    (let ((old nil) (new nil))
+      (let ((old-thread (nlk:spawn "poll-old"
+                           (setf old (nth-value 1
+                                       (bridge-http port :get
+                                                     "/next?name=Nodecode%20Chrome%20Connector%20old"
+                                                     :origin +fake-origin+ :secret bridge.secret
+                                                     :timeout 5))))))
+        (sleep 0.15)
+        (let ((new-thread (nlk:spawn "poll-new"
+                             (setf new (nth-value 1
+                                         (bridge-http port :get
+                                                       "/next?name=Nodecode%20Chrome%20Connector%20new"
+                                                       :origin +fake-origin+ :secret bridge.secret
+                                                       :timeout 5))))))
+          (sleep 0.15)
+          (let* ((result nil)
+                 (sender (nlk:spawn "sender"
+                           (setf result (chrome::bridge-send bridge "tab.list" nil :timeout 3)))))
+            (bt2:join-thread new-thread)
+            (let* ((body new)
+                   (type (nlk:json-value body :text "type"))
+                   (command (nlk:json-value body :object "command")))
+              (is (equal type "command") "the newest poll got the command")
+              (is (equal (nlk:json-value command :text "action") "tab.list"))
+              (bridge-http port :post "/result" :origin +fake-origin+ :secret bridge.secret
+                           :body (nlk:json-object "id" (nlk:json-value command :text "id")
+                                                  "ok" t "result" 1)))
+            (bt2:join-thread sender)
+            (is (eql 1 result) "its result reached the sender"))
+          (bt2:join-thread old-thread)
+          (is (equal (nlk:json-value old :text "type") "none")
+              "the stale poll answered none"))))))
+
 (deftest chrome-cell-bridge-a-dead-poll-leaves-the-command-for-a-live-one
     (with-chrome-bridge (port bridge))
   ;; A Chrome killed or restarted mid-poll leaves its GET /next parked here up

@@ -8,6 +8,17 @@ const COMMAND_TIMEOUT_MS = 25_000;
 const CDP_COMMAND_TIMEOUT_MS = 5_000;
 const SCRIPTING_TIMEOUT_MS = 8_000;
 const ATTACH_TIMEOUT_MS = 3_000;
+// The bridge parks /next for 20 s; 35 s recovers a request that was accepted
+// but never answered, instead of leaving polling=true for the worker's life.
+const POLL_TIMEOUT_MS = 35_000;
+// A result is the one irreplaceable message: the command already ran. Keep
+// trying, then keep it in session storage across a service-worker restart.
+const RESULT_TIMEOUT_MS = 6_000;
+const RESULT_RETRY_MS = [250, 750, 1_500];
+const RESULT_OUTBOX_KEY = "ncChromeResultOutbox";
+const RESULT_OUTBOX_MAX = 6;
+const RESULT_OUTBOX_MAX_CHARS = 512_000;
+let resultOutbox = null;
 let polling = false;
 // The bridge secret (cells#14): the host writes it into this folder, 0600, and
 // moves a command only for a poll or result that carries it as a Bearer. Read
@@ -1259,10 +1270,6 @@ chrome.action.onClicked.addListener(() => {
 
 armKeepaliveAlarm();
 
-setInterval(() => {
-  void pollLoop();
-}, 1000);
-
 async function bridgeHeaders(extra = {}) {
   if (!bridgeSecret) {
     try {
@@ -1280,9 +1287,12 @@ async function pollLoop() {
   polling = true;
   try {
     while (true) {
+      // Results that outlived the bridge or the previous worker go first.
+      await flushResults();
       const response = await fetch(`${BRIDGE_URL}/next?name=${encodeURIComponent(CLIENT_NAME)}`, {
         cache: "no-store",
         headers: await bridgeHeaders(),
+        signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`bridge /next HTTP ${response.status}`);
       const expected = response.headers.get("x-pi-chrome-version");
@@ -1307,11 +1317,24 @@ async function pollLoop() {
   }
 }
 
+// The host gives a full-page screenshot 120 s and a wait/navigate its own
+// timeoutMs. The old 25 s cap aborted the extension's side first, so
+// (chrome:screenshot :full-page t) and a long wait always failed at 25 s.
+function commandBudgetMs(command) {
+  const params = command.params ?? {};
+  if (command.action === "page.screenshot" && params.fullPage) return 115_000;
+  const requested = Number(params.timeoutMs);
+  if (Number.isFinite(requested) && requested > COMMAND_TIMEOUT_MS) {
+    return Math.min(requested + 1_000, 115_000);
+  }
+  return COMMAND_TIMEOUT_MS;
+}
+
 async function handleCommand(command) {
   try {
     const result = await withTimeout(
       dispatch(command.action, command.params ?? {}),
-      COMMAND_TIMEOUT_MS,
+      commandBudgetMs(command),
       command.action || "Chrome command",
       () => detachAll(),
     );
@@ -1321,13 +1344,100 @@ async function handleCommand(command) {
   }
 }
 
-async function postResult(result) {
+async function outboxLoad() {
+  if (resultOutbox) return resultOutbox;
+  try {
+    const stored = await chrome.storage?.session?.get?.(RESULT_OUTBOX_KEY);
+    resultOutbox = Array.isArray(stored?.[RESULT_OUTBOX_KEY]) ? stored[RESULT_OUTBOX_KEY] : [];
+  } catch {
+    resultOutbox = [];
+  }
+  return resultOutbox;
+}
+
+async function outboxSave() {
+  try {
+    await chrome.storage?.session?.set?.({ [RESULT_OUTBOX_KEY]: resultOutbox });
+  } catch {}
+}
+
+async function queueResult(result) {
+  let text;
+  try {
+    text = JSON.stringify(result);
+  } catch {
+    return;
+  }
+  if (!text || text.length > RESULT_OUTBOX_MAX_CHARS) {
+    console.warn(`[nodecode-chrome] result ${result?.id} was not posted and is too large to keep`);
+    return;
+  }
+  const outbox = await outboxLoad();
+  outbox.push(result);
+  while (outbox.length > RESULT_OUTBOX_MAX) outbox.shift();
+  await outboxSave();
+}
+
+// One result POST. => "done" (settled, expired, or permanently refused),
+// "retry" (transport, 401, 5xx), or "drop" (other 4xx).
+async function sendResult(result) {
   const response = await fetch(`${BRIDGE_URL}/result`, {
     method: "POST",
     headers: await bridgeHeaders({ "content-type": "application/json" }),
     body: JSON.stringify(result),
+    signal: AbortSignal.timeout(RESULT_TIMEOUT_MS),
   });
-  if (response.status === 401) bridgeSecret = null;
+  await response.text().catch(() => {});
+  if (response.status === 401) {
+    // The host minted a new secret (a gateway restart). Read it next try;
+    // do not throw the result away.
+    bridgeSecret = null;
+    return "retry";
+  }
+  // 404 means the bridge no longer knows this id: settled by an earlier post
+  // whose response was lost, or from a bridge life before a restart. Either
+  // way, retrying cannot help.
+  if (response.ok || response.status === 404) return "done";
+  return response.status >= 500 || response.status === 429 ? "retry" : "drop";
+}
+
+async function postResult(result) {
+  for (let attempt = 0; ; attempt++) {
+    let outcome;
+    try {
+      outcome = await sendResult(result);
+    } catch {
+      outcome = "retry";
+    }
+    if (outcome === "done") return true;
+    if (outcome === "drop") {
+      console.warn(`[nodecode-chrome] bridge refused result ${result?.id}`);
+      return false;
+    }
+    if (attempt >= RESULT_RETRY_MS.length) break;
+    await sleep(RESULT_RETRY_MS[attempt]);
+  }
+  await queueResult(result);
+  return false;
+}
+
+// Retry every kept result once per poll, before asking for more work.
+async function flushResults() {
+  const outbox = await outboxLoad();
+  if (!outbox.length) return;
+  const keep = [];
+  for (const result of outbox) {
+    let outcome;
+    try {
+      outcome = await sendResult(result);
+    } catch {
+      outcome = "retry";
+    }
+    if (outcome === "retry") keep.push(result);
+  }
+  if (keep.length === outbox.length) return;
+  resultOutbox = keep;
+  await outboxSave();
 }
 
 function isVersionOlder(a, b) {

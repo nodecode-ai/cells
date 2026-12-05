@@ -13,6 +13,15 @@ any extension action, and reads the full list from `(help :chrome)`. Without a
 target, actions run in the session's own automation tab, never the user's
 active one. `(chrome:screenshot)` saves a file and returns its path.
 
+A command is queued and then taken by one poll. The timeout says which
+happened. A command still queued when it expires never ran, so retry is safe;
+one a poll took has a fresh window to return its result. A poll older than the
+newest one answers "none" without taking a command, so a service worker Chrome
+has replaced cannot steal one. A result the extension cannot post is retried,
+then kept in `chrome.storage.session` and posted on the next poll; a 404 means
+the bridge settled it or no longer knows it, and is not retried. The long poll
+is 20s, ten under Chrome's MV3 idle kill.
+
 ## Setup
 
 The cell copies the extension to `~/.nodecode/chrome-extension/`, and

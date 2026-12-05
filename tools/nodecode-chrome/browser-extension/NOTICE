@@ -32,6 +32,17 @@ with these changes, and no others:
 - Model-facing error text names this cell's verbs ((chrome:snapshot),
   (chrome:tabs), :target/:url-includes/:title-includes) instead of pi's
   chrome_* tools.
+- A result is retried with backoff, re-reads the secret after a 401, and is
+  kept in chrome.storage.session when the bridge still cannot take it; the
+  next poll posts it. Upstream posted once and forgot it, so a gateway
+  restart or a service-worker suspension lost a command that had already
+  run. A 404 is terminal: the bridge settled it or no longer knows it.
+- /next and /result carry abort timeouts. Upstream's unbounded /next could
+  leave polling=true for the worker's life after a request was accepted but
+  never answered.
+- A command's own timeout is its action's budget: a full-page screenshot gets
+  115 s and a navigate/wait its timeoutMs, instead of every action dying at
+  the 25 s default while the host waited 120 s.
 
 Wire names (x-pi-chrome-version, the actions, the params) are upstream's. The
 pi host side (extensions/chrome-profile-bridge/index.ts) is not vendored;
