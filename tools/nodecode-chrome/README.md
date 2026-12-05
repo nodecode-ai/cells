@@ -30,6 +30,11 @@ that one exits. A process of another home has no Chrome while the port is
 served, because the owner refuses its secret. `(chrome:status)` and any command
 say so.
 
+Load the extension in one Chrome profile. Every profile that loads the folder
+shares its name and secret, so the bridge cannot tell which browser a command
+or a tab id is for: while two poll, every command is refused with the fix, and
+**Status** says so.
+
 ```jsonc
 "chrome": {"enabled": true, "background": true,
            "screenshot_dir": "~/.nodecode/chrome-screenshots"}

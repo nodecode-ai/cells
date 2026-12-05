@@ -45,6 +45,7 @@
                                                                 (chrome::bridge-extension-origin chrome::*bridge*))
                                                            +fake-origin+))
                                                (name "Nodecode Chrome Connector fake")
+                                               (instance nil)
                                                (secret (and chrome::*bridge*
                                                             (chrome::bridge-secret chrome::*bridge*)))
                                                &aux (stop nil))
@@ -55,7 +56,8 @@
     (loop until stop
           do (nlk:with-handlers ((error () (sleep 0.05)))
                (multiple-value-bind (status payload)
-                   (bridge-http port :get (format nil "/next?name=~a" (quri:url-encode name))
+                   (bridge-http port :get (format nil "/next?name=~a~@[&instance=~a~]"
+                                                  (quri:url-encode name) instance)
                                 :origin origin :secret secret :timeout 40)
                  (when (and (eql status 200)
                             (equal (nlk:json-value payload :text "type") "command"))
