@@ -13,16 +13,22 @@
 ;;;; lists; the one on the wire is the bridge secret (below).
 ;;;;
 ;;;; One command in flight per send: BRIDGE-SEND enqueues a PENDING, wakes a
-;;;; parked poller, and waits on the pending's own semaphore. The extension
-;;;; serializes commands itself (it awaits each before polling again), so the
-;;;; queue is normally at most one deep. Threads: pollers are hunchentoot
-;;;; worker threads parked on the READY semaphore; senders are EVAL's
-;;;; eval-N threads parked on DONE. Neither holds the bridge lock across a
+;;;; parked poller, and waits first for DELIVERED (a poller took it) then for
+;;;; DONE (its result). A command still queued at the deadline never ran, so
+;;;; its caller may retry; one already delivered is given a fresh deadline,
+;;;; so a poller that takes it as the queue deadline passes cannot run it
+;;;; after its caller has seen a failure and retried. The extension serializes
+;;;; commands itself (it awaits each before polling again), so the queue is
+;;;; normally at most one deep. Threads: pollers are hunchentoot worker
+;;;; threads parked on the READY semaphore; senders are EVAL's eval-N threads
+;;;; parked on DELIVERED and DONE. Neither holds the bridge lock across a
 ;;;; wait.
 ;;;;
-;;;; Retention: everything here is live-only. A gateway restart forgets the
-;;;; queue; the extension reconnects on its own 2 s backoff and a result it
-;;;; posts for a command from a previous life 404s by id.
+;;;; Retention: the queue is live-only. A gateway restart forgets it; the
+;;;; extension reconnects on its own 2 s backoff. A result it posts for a
+;;;; command from a previous life 404s by id, which the extension treats as
+;;;; settled: it retries a result that never arrived, and keeps one it could
+;;;; not post in chrome.storage.session for the next poll.
 ;;;;
 ;;;; The secret (cells#14): every request that moves a command -- GET /next,
 ;;;; POST /result, POST /command -- carries `Authorization: Bearer <secret>'.
@@ -56,9 +62,11 @@
 (defparameter *bridge-port* 17318
   "The extension's hard-coded bridge port.")
 
-;;; Must stay at or under the extension's own 25 s command budget and under
-;;; the MV3 idle kill.
-(defparameter *long-poll-seconds* 25
+;;; Must stay under the extension's own 25 s command budget and leave margin
+;;; under the 30 s MV3 idle kill. 20 s leaves 10 s; at 25 s a stalled
+;;; response, a GC pause or a slow localhost write let Chrome kill the worker
+;;; with the command in hand, and the result was never posted.
+(defparameter *long-poll-seconds* 20
   "How long GET /next parks before answering \"none\".")
 
 (defparameter *send-timeout-seconds* 30
@@ -84,6 +92,10 @@
   (id "" :type string :read-only t)
   (action "" :type string :read-only t)
   (params nil :read-only t)
+  ;; DELIVERED is signalled when a poller takes it; DONE when its result lands.
+  ;; Two signals, not one, so a send can tell "never started" (safe to retry)
+  ;; from "started, result lost" (do not re-send blindly).
+  (delivered (bt2:make-semaphore :name "chrome-delivered") :read-only t)
   (done (bt2:make-semaphore :name "chrome-pending") :read-only t)
   (result nil)
   (error-text nil)
@@ -106,6 +118,10 @@
   ;; Universal time of the last /next or /result, and the ?name= it carried.
   (last-seen nil)
   (client-name nil)
+  ;; Incremented by every authenticated poll. A poll older than the newest one
+  ;; is a leftover from a service worker Chrome has since replaced: it must
+  ;; answer "none" rather than take a command no live worker will run.
+  (poll-generation 0 :type integer)
   ;; The same for a poll from any other extension on this port: an old build
   ;; still loaded from a release folder, or pi's own.
   (foreign-seen nil)
@@ -165,15 +181,71 @@
 
 ;;; --- sending --------------------------------------------------------------
 
+(defun seconds-text (seconds)
+  "SECONDS for a message: 0.8, 17.0, 30.0, never 4/5 (a rational timeout
+from a millisecond value) or 0.2000000029 (a single-float's representation).
+Rounded to a millisecond, the precision the caller asked for."
+  (format nil "~f" (/ (round (* (float seconds 1d0) 1000)) 1000.0d0)))
+
+(defun send-timeout (bridge timeout delivered-p)
+  "Signal CHROME-TIMEOUT for TIMEOUT seconds, saying whether the extension
+had taken the command. A command no poller took never ran."
+  (let ((age (poll-age-seconds bridge))
+        (seconds (seconds-text timeout)))
+    (error 'chrome-timeout
+           :detail
+           (cond
+             (delivered-p
+              (format nil "Timed out after ~as: the Chrome extension received the ~
+                           command but never returned a result. The action may be ~
+                           long-running, or the result post failed. Run /chrome ~
+                           doctor; if it persists, reload 'Nodecode Chrome Connector' at ~
+                           chrome://extensions."
+                      seconds))
+             ((and (or (null age) (> age 60)) (foreign-polling-p bridge))
+              (format nil "Timed out after ~as: Chrome has '~a' polling instead of ~
+                           '~a'. Remove it at chrome://extensions, then install ~
+                           this one from /chrome."
+                      seconds bridge.foreign-name bridge.name))
+             ((and (or (null age) (> age 60)) (unauthorized-polling-p bridge))
+              (format nil "Timed out after ~as: an extension is polling without this ~
+                           bridge's secret, most likely a build from before it. Reload ~
+                           'Nodecode Chrome Connector' at chrome://extensions, or install ~
+                           it from /chrome and load the folder it names."
+                      seconds))
+             ((or (null age) (> age 60))
+              (format nil "Timed out after ~as: the Chrome extension is not polling ~
+                           (last seen ~a). Install it from /chrome, then load the folder it ~
+                           names in your normal Chrome profile and keep that Chrome ~
+                           window open."
+                      seconds (if age (format nil "~ds ago" age) "never")))
+             (t
+              (format nil "Timed out after ~as: the Chrome extension is polling ~
+                           (last seen ~ds ago) but another command was still running, so ~
+                           this one was not started. Nothing ran; retry when it is free."
+                      seconds age))))))
+
+(defun cancel-queued-pending (bridge pending)
+  "Take PENDING out of the queue if no poller has taken it yet. => whether it
+was still queued. Under the bridge lock, so a poller either pops first (and
+sets DELIVERED-AT) or finds it gone."
+  (bt2:with-lock-held ((bridge-lock bridge))
+    (let ((queued (member pending (bridge-queue bridge))))
+      (when queued
+        (setf (bridge-queue bridge) (delete pending (bridge-queue bridge)))
+        (remhash (pending-id pending) (bridge-pending bridge)))
+      (and queued t))))
+
 (defun bridge-send (bridge action params &key (timeout *send-timeout-seconds*))
   "Hand ACTION/PARAMS to the extension and return its decoded result."
   (when (relay-p bridge)
     (return-from bridge-send (relay-send bridge action params :timeout timeout)))
   ;; PARAMS is a JSON object (EQUAL hash table). Signals CHROME-OFFLINE with
   ;; no bridge, CHROME-COMMAND-FAILED on an ok:false reply, CHROME-TIMEOUT
-  ;; when no result lands within TIMEOUT seconds. The UNWIND-PROTECT is what
-  ;; makes the wait safe to interrupt: an EVAL-INTERRUPT or a stop leaves no
-  ;; orphan in the queue or the pending table.
+  ;; when no poller takes it within TIMEOUT seconds (nothing ran), or when a
+  ;; poller took it but its result does not land within another TIMEOUT. The
+  ;; UNWIND-PROTECT is what makes the wait safe to interrupt: an EVAL-INTERRUPT
+  ;; or a stop leaves no orphan in the queue or the pending table.
   (when (or (null bridge) bridge.stopping-p)
     (error 'chrome-offline))
   (check-type action string)
@@ -189,48 +261,29 @@
               bridge.queue
               (append bridge.queue (list pending))))
       (bt2:signal-semaphore bridge.ready)
-      (cond
-        ((bt2:wait-on-semaphore (pending-done pending) :timeout timeout)
-         (if pending.error-text
-             (error 'chrome-command-failed
-                    :action action :detail pending.error-text)
-             pending.result))
-        (t
-         ;; pi-chrome's three timeout classes: delivered, not polling, not picked up.
-         (let ((age (poll-age-seconds bridge)))
-           (error 'chrome-timeout
-                  :detail
-                  (cond
-                    ((pending-delivered-at pending)
-                     (format nil "Timed out after ~as: the Chrome extension received the ~
-                                       command but never returned a result. The action may be ~
-                                       long-running, or the result post failed. Run /chrome ~
-                                       doctor; if it persists, reload 'Nodecode Chrome Connector' at ~
-                                       chrome://extensions."
-                             timeout))
-                    ((and (or (null age) (> age 60)) (foreign-polling-p bridge))
-                     (format nil "Timed out after ~as: Chrome has '~a' polling instead of ~
-                                       '~a'. Remove it at chrome://extensions, then install ~
-                                       this one from /chrome."
-                             timeout bridge.foreign-name bridge.name))
-                    ((and (or (null age) (> age 60)) (unauthorized-polling-p bridge))
-                     (format nil "Timed out after ~as: an extension is polling without this ~
-                                       bridge's secret, most likely a build from before it. Reload ~
-                                       'Nodecode Chrome Connector' at chrome://extensions, or install ~
-                                       it from /chrome and load the folder it names."
-                             timeout))
-                    ((or (null age) (> age 60))
-                     (format nil "Timed out after ~as: the Chrome extension is not polling ~
-                                       (last seen ~a). Install it from /chrome, then load the folder it ~
-                                       names in your normal Chrome profile and keep that Chrome ~
-                                       window open."
-                             timeout (if age (format nil "~ds ago" age) "never")))
-                    (t
-                     (format nil "Timed out after ~as: the Chrome extension is polling ~
-                                       (last seen ~ds ago) but did not pick up this command in ~
-                                       time. Retry; if it persists, reload 'Nodecode Chrome Connector' ~
-                                       at chrome://extensions."
-                             timeout age))))))))))
+      ;; First wait for a poller to take it. A command still in the queue when
+      ;; this expires never ran, so the caller may safely retry. Once a poller
+      ;; takes it, wait a fresh TIMEOUT for the result: a command delivered at
+      ;; the queue deadline must not be abandoned and then run after its caller
+      ;; has already seen a failure and retried it.
+      (labels ((finish ()
+                 (if pending.error-text
+                     (error 'chrome-command-failed
+                            :action action :detail pending.error-text)
+                     pending.result)))
+        (cond
+          ((not (bt2:wait-on-semaphore (pending-delivered pending) :timeout timeout))
+           ;; Not taken. Cancel under the lock before saying so: a poller that
+           ;; pops it after this point would run a command its caller believes
+           ;; never started. If the pop won the lock, it did start; wait for it.
+           (if (cancel-queued-pending bridge pending)
+               (send-timeout bridge timeout nil)
+               (if (bt2:wait-on-semaphore (pending-done pending) :timeout timeout)
+                   (finish)
+                   (send-timeout bridge timeout t))))
+          ((bt2:wait-on-semaphore (pending-done pending) :timeout timeout)
+           (finish))
+          (t (send-timeout bridge timeout t)))))))
 
 ;;; --- request plumbing -----------------------------------------------------
 
@@ -396,9 +449,12 @@ naming the refusal."
          (refusal 403 "another extension holds this bridge" cors))
         ((and (eq method :get) (string= path "/next"))
          ;; The long poll: the oldest queued command, else park on READY; "none" at the deadline.
-         (let ((deadline (nlk:deadline-after *long-poll-seconds*))
-               (ours (note-seen bridge env))
-               (woken nil))
+         (let* ((deadline (nlk:deadline-after *long-poll-seconds*))
+                (ours (note-seen bridge env))
+                (generation (and ours
+                                 (bt2:with-lock-held ((bridge-lock bridge))
+                                   (incf (bridge-poll-generation bridge)))))
+                (woken nil))
            (labels ((answer (object)
                       (apply #'json-response 200 object
                              :x-pi-chrome-version version cors))
@@ -415,6 +471,14 @@ naming the refusal."
                          do (sleep (min 0.5 (max 0 (remaining)))))
                    (none))
                  (loop
+                   ;; A newer poll (a service worker Chrome restarted) makes
+                   ;; this one stale. It must answer "none" without taking a
+                   ;; command nobody would run; it passes on the wake it took,
+                   ;; so the live poll gets the command.
+                   (when (< generation (bt2:with-lock-held ((bridge-lock bridge))
+                                         (bridge-poll-generation bridge)))
+                     (when woken (bt2:signal-semaphore bridge.ready))
+                     (return (none)))
                    ;; A poll whose Chrome was killed or restarted stays parked
                    ;; here up to the deadline; it must not take a command nobody
                    ;; will run (the send would wait out its whole timeout). It
@@ -425,6 +489,7 @@ naming the refusal."
                    (nlk:when-let (pending (bt2:with-lock-held ((bridge-lock bridge))
                                             (pop bridge.queue)))
                      (setf pending.delivered-at (get-universal-time))
+                     (bt2:signal-semaphore (pending-delivered pending))
                      (return (answer (nlk:json-object
                                       "type" "command"
                                       "command" (nlk:json-object
@@ -522,6 +587,9 @@ close. A relay stops relaying and watching. Idempotent."
     (setf bridge.stopping-p t)
     (loop for pending being the hash-values of bridge.pending
           do (setf pending.error-text "Chrome bridge stopped")
+             ;; Both waits: a sender still waiting for delivery must not sit
+             ;; out its whole timeout while the bridge stops.
+             (bt2:signal-semaphore (pending-delivered pending))
              (bt2:signal-semaphore pending.done))
     (clrhash bridge.pending)
     (setf bridge.queue '()))
@@ -612,8 +680,11 @@ taken over and the command sent from here."
                               (nlk:json-object "action" action
                                                "params" (or params (nlk:make-json-object))
                                                "timeoutMs" (round (* timeout 1000))))
-                    ;; The owner holds the exchange for the whole send.
-                    :timeout (+ timeout 10) :connect-timeout 5)
+                    ;; The owner holds the exchange for the whole send: up to
+                    ;; TIMEOUT while the command waits for a poller, then
+                    ;; TIMEOUT again for its result. Outwait both, or a relay
+                    ;; reports a failure while the owner may still run it.
+                    :timeout (+ (* 2 timeout) 10) :connect-timeout 5)
         (usocket:connection-refused-error ()
           (let ((now (take-over relay)))
             (return-from relay-send
@@ -626,7 +697,7 @@ taken over and the command sent from here."
         (sb-sys:deadline-timeout ()
           (error 'chrome-timeout
                  :detail (format nil "Timed out after ~as: the process serving 127.0.0.1:~d ~
-                                      did not answer." timeout relay.port))))
+                                      did not answer." (seconds-text timeout) relay.port))))
     (let ((body (ignore-errors (nlk:decode-json text))))
       (flet ((field (key) (and (hash-table-p body) (nlk:json-value body :text key))))
         (cond

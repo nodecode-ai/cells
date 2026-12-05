@@ -31,8 +31,8 @@ settings and the registry restored on unwind."
   (:help :chrome)
   (:running (is chrome::*bridge* "the bridge is the one live bridge")
             (is-values (status body) (bridge-http port :get "/status")
-              (status eql 200) ((nlk:json-value body :text "version") "0.15.51.5"))
-            (is (equal "0.15.51.5" (chrome::vendored-extension-version)))
+              (status eql 200) ((nlk:json-value body :text "version") "0.15.51.6"))
+            (is (equal "0.15.51.6" (chrome::vendored-extension-version)))
             ;; cells#14: the bridge holds this home's secret, kept 0600 in the folder
             ;; Chrome loads, and pins the extension loaded from there.
             (is (equal (chrome::bridge-token) (chrome::bridge-secret chrome::*bridge*)))
@@ -117,7 +117,7 @@ settings and the registry restored on unwind."
                                                                      "webdriver" :false))))))
           (let ((text (slash-chrome "doctor" sid)))
             (is (search "extension 0.15.40 ok, evaluate ok, probe ok (example.com)" text))
-            (is (search "differs from vendored 0.15.51.5" text))))
+            (is (search "differs from vendored 0.15.51.6" text))))
         (setf sent (reverse sent))
         (is (equal '("tab.version" "page.navigate" "page.evaluate" "page.probe" "automation.cleanup")
                    (mapcar #'first sent)))
