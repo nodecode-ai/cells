@@ -27,9 +27,40 @@ bound, else a fresh one), playing the process that serves it."
          (setf chrome::*bridge* ,relay-var)
          ,@body))))
 
-(defun owner-extension (port owner handler)
+(defun owner-extension (port owner handler &key instance)
   "START-FAKE-EXTENSION polling OWNER on PORT with OWNER's secret."
-  (start-fake-extension port handler :secret (chrome::bridge-secret owner) :origin +fake-origin+))
+  (start-fake-extension port handler :secret (chrome::bridge-secret owner)
+                        :origin +fake-origin+ :instance instance))
+
+(deftest chrome-cell-relay-two-profiles-are-refused-and-reported ()
+  (with-saved-globals ((chrome::*long-poll-seconds* 0.5)
+                       (chrome::*profile-quiet-seconds* 2))
+    (let ((port nil))
+      (with-owner (port owner)
+        (with-relay (relay port (chrome::bridge-secret owner))
+          (with-cell-stop ((owner-extension port owner #'echo-handler :instance "a"))
+            (is (equal "tab.list" (nlk:json-value (chrome::bridge-send relay "tab.list" nil :timeout 5)
+                                                  :text "action")))
+            (with-cell-stop ((owner-extension port owner #'echo-handler :instance "b"))
+              (is (await () (eql 2 (chrome::profile-count owner))))
+              (is-present (condition (signals-error chrome:chrome-command-failed
+                                       (chrome::bridge-send relay "tab.list" nil :timeout 5)))
+                "a relayed send refuses while two profiles poll the owner"
+                (is (search "2 Chrome profiles run 'Nodecode Chrome Connector'"
+                            (princ-to-string condition)))
+                (is (search "chrome://extensions" (princ-to-string condition))))
+              (let ((text (chrome:status)))
+                (is (search "served by another process; this one relays" text))
+                (is (search "2 Chrome profiles run the extension" text))
+                (is (not (search "extension: connected" text))))
+              (let ((line (chrome::connection-line)))
+                (is (search "relayed through the process serving" line))
+                (is (search "2 Chrome profiles run the extension" line))))
+            (is (await () (eql 1 (chrome::profile-count owner))))
+            (is (search "extension: connected" (chrome:status)))
+            (is (search "extension connected" (chrome::connection-line)))
+            (is (equal "tab.list" (nlk:json-value (chrome::bridge-send relay "tab.list" nil :timeout 5)
+                                                  :text "action")))))))))
 
 (deftest chrome-cell-relay-sends-through-the-owner ()
   (let ((port nil))

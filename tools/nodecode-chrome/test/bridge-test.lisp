@@ -200,10 +200,16 @@
           (is (search "2 Chrome profiles run 'Nodecode Chrome Connector'"
                       (princ-to-string condition)))
           (is (search "chrome://extensions" (princ-to-string condition))))
+        (is (search "2 Chrome profiles run the extension" (chrome::connection-line)))
+        (let ((text (chrome:status)))
+          (is (search "2 Chrome profiles run the extension" text))
+          (is (not (search "extension: connected" text))))
         (is (null bridge.queue) "a refused send queues nothing")
         (is (zerop (hash-table-count bridge.pending))))
       ;; Profile b gone: once its last poll ages out, a takes commands again.
       (is (await () (eql 1 (chrome::profile-count bridge))))
+      (is (search "extension connected" (chrome::connection-line)))
+      (is (search "extension: connected" (chrome:status)))
       (is (equal "profile a" (chrome::bridge-send bridge "tab.list" nil :timeout 5))))))
 
 (deftest chrome-cell-bridge-body-is-utf8-and-capped (with-chrome-bridge (port bridge))

@@ -196,6 +196,11 @@ forgetting the older ones. Call with BRIDGE's lock held."
                work again within half a minute."
           profiles bridge.name))
 
+(defun profiles-line (profiles)
+  (format nil "~d Chrome profiles run the extension; commands are refused until it is off ~
+               at chrome://extensions in all but one"
+          profiles))
+
 ;;; --- sending --------------------------------------------------------------
 
 (defun bridge-send (bridge action params &key (timeout *send-timeout-seconds*))

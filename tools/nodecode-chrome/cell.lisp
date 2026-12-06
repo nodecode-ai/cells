@@ -191,11 +191,6 @@ when that exits; one that exited 0 handed the page to a running browser."
         ((poll-age-seconds bridge) "extension not polling")
         (t "extension never polled; install it from /chrome")))
 
-(defun profiles-line (profiles)
-  (format nil "~d Chrome profiles run the extension; commands are refused until it is off ~
-               at chrome://extensions in all but one"
-          profiles))
-
 (defun relay-line (relay)
   "CONNECTION-LINE for a process that relays through the port's owner."
   (multiple-value-bind (owner accepted) (relay-owner relay)
