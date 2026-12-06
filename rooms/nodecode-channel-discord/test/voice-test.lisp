@@ -831,7 +831,7 @@ thinks with aside."
   ;; libdave reads a member list as a const char**: one pointer-wide slot an
   ;; id. Read back the way C reads it, each slot is that id, on a 32-bit
   ;; build as on a 64-bit one.
-  (let ((ids '("1542093933272891402" "354373500473049099" "7")))
+  (let ((ids '("100000000000000001" "200000000000000002" "7")))
     (ncd::with-alien-strings (pointer ids)
       (let ((array (sb-alien:sap-alien pointer (* sb-alien:c-string))))
         (is (equal ids (loop for index below (length ids)
