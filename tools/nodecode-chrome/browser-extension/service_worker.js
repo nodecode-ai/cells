@@ -1275,12 +1275,29 @@ async function bridgeHeaders(extra = {}) {
   return bridgeSecret ? { ...extra, authorization: `Bearer ${bridgeSecret}` } : extra;
 }
 
+// This Chrome profile's id for the bridge, kept in storage: two profiles that
+// load the extension share its name and secret, and only this tells them apart.
+let bridgeInstance = null;
+
+async function bridgeInstanceId() {
+  if (bridgeInstance) return bridgeInstance;
+  try {
+    const { bridgeInstance: stored } = await chrome.storage.local.get("bridgeInstance");
+    bridgeInstance = stored || crypto.randomUUID();
+    if (!stored) await chrome.storage.local.set({ bridgeInstance });
+  } catch {
+    bridgeInstance = bridgeInstance || crypto.randomUUID();
+  }
+  return bridgeInstance;
+}
+
 async function pollLoop() {
   if (polling) return;
   polling = true;
   try {
     while (true) {
-      const response = await fetch(`${BRIDGE_URL}/next?name=${encodeURIComponent(CLIENT_NAME)}`, {
+      const instance = encodeURIComponent(await bridgeInstanceId());
+      const response = await fetch(`${BRIDGE_URL}/next?name=${encodeURIComponent(CLIENT_NAME)}&instance=${instance}`, {
         cache: "no-store",
         headers: await bridgeHeaders(),
       });
@@ -1322,7 +1339,7 @@ async function handleCommand(command) {
 }
 
 async function postResult(result) {
-  const response = await fetch(`${BRIDGE_URL}/result`, {
+  const response = await fetch(`${BRIDGE_URL}/result?instance=${encodeURIComponent(await bridgeInstanceId())}`, {
     method: "POST",
     headers: await bridgeHeaders({ "content-type": "application/json" }),
     body: JSON.stringify(result),

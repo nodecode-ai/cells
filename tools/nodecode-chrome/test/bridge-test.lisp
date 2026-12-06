@@ -174,6 +174,44 @@
         (is (equal "tab.list" (nlk:json-value (chrome::bridge-send bridge "tab.list" nil :timeout 5)
                                               :text "action")))))))
 
+(deftest chrome-cell-bridge-two-profiles-are-refused-not-alternated (with-chrome-bridge (port bridge))
+  ;; Two Chrome profiles that load the extension share its name and secret.
+  ;; Each command would go to whichever polls first, and a tab id from one
+  ;; profile's list is unknown to the other (cells#203): the bridge tells them
+  ;; apart by ?instance= and refuses until one is left.
+  (with-saved-globals ((chrome::*long-poll-seconds* 0.5)
+                       (chrome::*profile-quiet-seconds* 2))
+    (with-fake-extension (port (lambda (command)
+                                 (declare (ignore command))
+                                 (values t "profile a"))
+                          :instance "a")
+      (is (equal "profile a" (chrome::bridge-send bridge "tab.list" nil :timeout 5)))
+      (is (eql 1 (chrome::profile-count bridge)))
+      (with-fake-extension (port (lambda (command)
+                                   (declare (ignore command))
+                                   (values t "profile b"))
+                            :instance "b")
+        (is (await () (eql 2 (chrome::profile-count bridge))))
+        (is (eql 2 (nlk:json-value (nth-value 1 (bridge-http port :get "/status"))
+                                   :integer "chromeProfiles")))
+        (is-present (condition (signals-error chrome:chrome-command-failed
+                                 (chrome::bridge-send bridge "tab.list" nil :timeout 5)))
+          "two profiles poll: the send is refused, naming the fix"
+          (is (search "2 Chrome profiles run 'Nodecode Chrome Connector'"
+                      (princ-to-string condition)))
+          (is (search "chrome://extensions" (princ-to-string condition))))
+        (is (search "2 Chrome profiles run the extension" (chrome::connection-line)))
+        (let ((text (chrome:status)))
+          (is (search "2 Chrome profiles run the extension" text))
+          (is (not (search "extension: connected" text))))
+        (is (null bridge.queue) "a refused send queues nothing")
+        (is (zerop (hash-table-count bridge.pending))))
+      ;; Profile b gone: once its last poll ages out, a takes commands again.
+      (is (await () (eql 1 (chrome::profile-count bridge))))
+      (is (search "extension connected" (chrome::connection-line)))
+      (is (search "extension: connected" (chrome:status)))
+      (is (equal "profile a" (chrome::bridge-send bridge "tab.list" nil :timeout 5))))))
+
 (deftest chrome-cell-bridge-body-is-utf8-and-capped (with-chrome-bridge (port bridge))
   (let ((label (format nil "caf~c ~c" (code-char 233) (code-char #x4e2d))))
     (with-fake-extension (port (lambda (command)

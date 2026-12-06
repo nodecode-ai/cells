@@ -177,9 +177,11 @@ when that exits; one that exited 0 handed the page to a running browser."
 
 ;;; --- subcommands: each answers its text -----------------------------------
 
-(defun connection-line (&aux (bridge (live-bridge)))
+(defun connection-line (&aux (bridge (live-bridge))
+                             (profiles (if (and bridge (not (relay-p bridge))) (profile-count bridge) 0)))
   (cond ((null bridge) "bridge not running")
         ((relay-p bridge) (relay-line bridge))
+        ((< 1 profiles) (profiles-line profiles))
         ((bridge-connected-p bridge) "extension connected")
         ((foreign-polling-p bridge)
          (format nil "'~a' is polling instead; remove it at chrome://extensions and install this one from /chrome"
@@ -193,8 +195,12 @@ when that exits; one that exited 0 handed the page to a running browser."
   "CONNECTION-LINE for a process that relays through the port's owner."
   (multiple-value-bind (owner accepted) (relay-owner relay)
     (cond (accepted
-           (format nil "relayed through the process serving 127.0.0.1:~d; ~:[extension not polling there~;extension connected~]"
-                   (relay-port relay) (and owner (nlk:json-value owner :boolean "connected"))))
+           (let ((profiles (or (and owner (nlk:json-value owner :integer "chromeProfiles")) 0)))
+             (format nil "relayed through the process serving 127.0.0.1:~d; ~a"
+                     (relay-port relay)
+                     (cond ((< 1 profiles) (profiles-line profiles))
+                           ((and owner (nlk:json-value owner :boolean "connected")) "extension connected")
+                           (t "extension not polling there")))))
           (owner (refused-secret-text relay))
           (t (format nil "127.0.0.1:~d is held by a process that is not a Chrome bridge; ~
                           this one takes it over once it is free"

@@ -61,6 +61,10 @@
 (defparameter *long-poll-seconds* 25
   "How long GET /next parks before answering \"none\".")
 
+(defparameter *profile-quiet-seconds* 35
+  "How long a Chrome profile counts as polling after its last /next or /result:
+a long poll and a margin.")
+
 (defparameter *send-timeout-seconds* 30
   "Default wait for one command's result (pi-chrome DEFAULT_TIMEOUT_MS).")
 
@@ -106,6 +110,11 @@
   ;; Universal time of the last /next or /result, and the ?name= it carried.
   (last-seen nil)
   (client-name nil)
+  ;; Each Chrome profile running the extension -> universal time of its last
+  ;; /next or /result, keyed by the ?instance= it keeps in chrome.storage.local.
+  ;; A command goes to whichever poll takes it, so with two live a command, and
+  ;; a tab id from one profile's list, meets either browser (cells#203).
+  (instances (make-hash-table :test #'equal) :read-only t)
   ;; The same for a poll from any other extension on this port: an old build
   ;; still loaded from a release folder, or pi's own.
   (foreign-seen nil)
@@ -163,6 +172,35 @@
   "Whether a poll without the bridge secret came in the last minute."
   (and seen (< (- (get-universal-time) seen) 60)))
 
+(defun %profile-count (bridge &aux (now (get-universal-time)) (live 0))
+  "How many Chrome profiles polled BRIDGE within *PROFILE-QUIET-SECONDS*,
+forgetting the older ones. Call with BRIDGE's lock held."
+  ;; A live profile polls again as soon as a poll answers, so it is never
+  ;; quiet longer than a long poll, bar a command that runs longer.
+  (maphash (lambda (instance seen)
+             (if (< (- now seen) *profile-quiet-seconds*)
+                 (incf live)
+                 (remhash instance bridge.instances)))
+           bridge.instances)
+  live)
+
+(defun profile-count (bridge)
+  "How many Chrome profiles poll BRIDGE now; 0 when none says which it is."
+  (bt2:with-lock-held ((bridge-lock bridge))
+    (%profile-count bridge)))
+
+(defun two-profiles-text (bridge profiles)
+  (format nil "~d Chrome profiles run '~a' against this bridge, so a command would go to ~
+               whichever polls first and a tab id from one is unknown to the other. Turn it ~
+               off at chrome://extensions in every profile but the one to drive; commands ~
+               work again within half a minute."
+          profiles bridge.name))
+
+(defun profiles-line (profiles)
+  (format nil "~d Chrome profiles run the extension; commands are refused until it is off ~
+               at chrome://extensions in all but one"
+          profiles))
+
 ;;; --- sending --------------------------------------------------------------
 
 (defun bridge-send (bridge action params &key (timeout *send-timeout-seconds*))
@@ -177,6 +215,9 @@
   (when (or (null bridge) bridge.stopping-p)
     (error 'chrome-offline))
   (check-type action string)
+  (let ((profiles (profile-count bridge)))
+    (when (< 1 profiles)
+      (error 'chrome-command-failed :action action :detail (two-profiles-text bridge profiles))))
   (let ((pending (%make-pending :id (nlk:make-durable-id "chrome")
                                 :action action
                                 :params (or params (nlk:make-json-object)))))
@@ -304,17 +345,20 @@ naming the refusal."
 (defun note-seen (bridge env)
   "Record the request's client; => whether it is this bridge's extension."
   ;; The poll's ?name=, percent-decoded; a malformed value stays whole. A
-  ;; request without one (POST /result) is ours.
-  (let ((name (nlk:when-let (raw (cdr (assoc "name" (ignore-errors (quri:url-decode-params
-                                                                     (getf env :query-string)
-                                                                     :lenient t :percent-decode nil))
-                                             :test #'string=)))
-                (handler-case (quri:url-decode raw :lenient t)
-                  (error () raw)))))
+  ;; request without one (an older build's POST /result) is ours. ?instance=
+  ;; names the Chrome profile.
+  (let* ((params (ignore-errors (quri:url-decode-params (getf env :query-string)
+                                                        :lenient t :percent-decode nil)))
+         (name (nlk:when-let (raw (cdr (assoc "name" params :test #'string=)))
+                 (handler-case (quri:url-decode raw :lenient t)
+                   (error () raw))))
+         (instance (cdr (assoc "instance" params :test #'string=))))
     (bt2:with-lock-held ((bridge-lock bridge))
       (if (or (null name) (uiop:string-prefix-p bridge.name name))
           (progn (setf bridge.last-seen (get-universal-time))
                  (when name (setf bridge.client-name name))
+                 (when (plusp (length instance))
+                   (setf (gethash instance bridge.instances) bridge.last-seen))
                  t)
           (progn (setf bridge.foreign-seen (get-universal-time)
                        bridge.foreign-name name)
@@ -374,6 +418,7 @@ naming the refusal."
                                "connected" (if (bridge-connected-p bridge) t :false)
                                "lastSeenAt" (or bridge.last-seen :null)
                                "clientName" (or bridge.client-name :null)
+                               "chromeProfiles" (%profile-count bridge)
                                "foreignClient" (or bridge.foreign-name :null)
                                "unauthorizedPollAt" (or bridge.unauthorized-seen :null)
                                "queuedCommands" (length bridge.queue)

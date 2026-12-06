@@ -271,11 +271,13 @@ real input layer. :snapshot t returns a fresh snapshot after the click."
          (cond
            (accepted
             (let* ((seen (and owner (nlk:json-value owner :number "lastSeenAt")))
-                   (age (and seen (- (get-universal-time) seen))))
+                   (age (and seen (- (get-universal-time) seen)))
+                   (profiles (or (and owner (nlk:json-value owner :integer "chromeProfiles")) 0)))
               (format out "bridge: ~a, served by another process; this one relays to it ~
                            (advertising extension ~a)~%extension: ~a~%"
                       (bridge-url bridge) (or (and owner (nlk:json-value owner :text "version")) "?")
-                      (cond ((null age) "never polled")
+                      (cond ((< 1 profiles) (profiles-line profiles))
+                            ((null age) "never polled")
                             ((nlk:json-value owner :boolean "connected")
                              (format nil "connected (~a, last poll ~ds ago)"
                                      (or (nlk:json-value owner :text "clientName") "unnamed") age))
@@ -284,10 +286,12 @@ real input layer. :snapshot t returns a fresh snapshot after the click."
            (t (format out "bridge: ~a is held by a process that is not a Chrome bridge~%"
                       (bridge-url bridge))))))
       (t
-       (let ((age (poll-age-seconds bridge)))
+       (let ((age (poll-age-seconds bridge))
+             (profiles (profile-count bridge)))
          (format out "bridge: ~a (advertising extension ~a)~%extension: ~a~%"
                  (bridge-url bridge) (bridge-version bridge)
-                 (cond ((null age) "never polled")
+                 (cond ((< 1 profiles) (profiles-line profiles))
+                       ((null age) "never polled")
                        ((bridge-connected-p bridge)
                         (format nil "connected (~a, last poll ~ds ago)"
                                 (or (bridge-client-name bridge) "unnamed") age))
