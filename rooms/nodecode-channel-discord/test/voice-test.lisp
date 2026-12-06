@@ -824,3 +824,30 @@ thinks with aside."
     (is (eql 0 (ncd::voice-hearing-windows floor 1 7)) "one word in it resets")
     (is (eql 0 (ncd::voice-hearing-windows (1- floor) 0 0)) "a gamma is not a window")
     (is (zerop ncd::*voice-deaf-windows*) "a fresh image has sat through nothing")))
+
+;;; --- libdave's C ABI ---------------------------------------------------------------
+
+(deftest channel-discord-voice-dave-ids-reach-c-as-a-pointer-array ()
+  ;; libdave reads a member list as a const char**: one pointer-wide slot an
+  ;; id. Read back the way C reads it, each slot is that id, on a 32-bit
+  ;; build as on a 64-bit one.
+  (let ((ids '("1542093933272891402" "354373500473049099" "7")))
+    (ncd::with-alien-strings (pointer ids)
+      (let ((array (sb-alien:sap-alien pointer (* sb-alien:c-string))))
+        (is (equal ids (loop for index below (length ids)
+                             collect (sb-alien:deref array index))))))))
+
+(deftest channel-discord-voice-dave-out-buffers-read-what-c-wrote ()
+  ;; libdave answers through a uint8_t** and a size_t*: written the way C
+  ;; writes them, the octets come back and the buffer goes to its own free.
+  (let ((buffer (sb-alien:make-alien (sb-alien:unsigned 8) 3)) (freed '()))
+    (nlk:with-cleanup ((sb-alien:free-alien buffer))
+      (with-stubbed-fdefinition (ncd::%dave-free (pointer) (push (sb-sys:sap-int pointer) freed))
+        (dotimes (index 3) (setf (sb-alien:deref buffer index) (+ 7 index)))
+        (is (equalp #(7 8 9)
+                    (ncd::with-alien-out-buffer (out length)
+                      (setf (sb-alien:deref (sb-alien:sap-alien out (* sb-alien:system-area-pointer)))
+                            (sb-alien:alien-sap buffer)
+                            (sb-alien:deref (sb-alien:sap-alien length (* sb-alien:size-t)))
+                            3))))
+        (is (equal (list (sb-sys:sap-int (sb-alien:alien-sap buffer))) freed))))))
