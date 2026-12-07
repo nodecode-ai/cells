@@ -99,8 +99,12 @@ is a leaf filename ending in one of +IMAGE-TYPES+."
     (sb-ext:native-namestring root)))
 
 (defun taken-p (path)
-  "Whether a directory entry is at PATH, a dangling link included."
-  (and (ignore-errors (sb-posix:lstat path)) t))
+  "Whether a directory entry is at PATH, a dangling link included on Unix."
+  #+unix (and (ignore-errors (sb-posix:lstat path)) t)
+  #-unix (let ((pathname (sb-ext:parse-native-namestring path)))
+           (and (or (ignore-errors (probe-file pathname))
+                    (ignore-errors (uiop:directory-exists-p pathname)))
+                t)))
 
 (defun refuse-taken (root name stem)
   "Refuse when NAME, or STEM under any of +IMAGE-TYPES+, is already in ROOT:
@@ -189,15 +193,45 @@ JPEG or WebP."
       name
       (format nil "~a.~a" stem type)))
 
+#+unix
 (defun link-new (from to)
   "Hard-link FROM to the new name TO, refused when TO exists: SB-POSIX:LINK
 behind a function of this cell, as that one is inline and a test cannot stub it."
   (sb-posix:link from to))
 
+(defun write-new-file-portable (path bytes)
+  "Write BYTES to PATH without overwriting an existing file, using exclusive
+file creation; deletes partial output if writing fails."
+  (let ((pathname (sb-ext:parse-native-namestring path))
+        (created nil)
+        (committed nil))
+    (handler-case
+        (unwind-protect
+             (let ((stream (open pathname
+                                 :direction :output
+                                 :element-type '(unsigned-byte 8)
+                                 :if-exists nil
+                                 :if-does-not-exist :create)))
+               (unless stream
+                 (error "~a already exists in media_root; choose a new filename"
+                        (file-namestring pathname)))
+               (setf created t)
+               (unwind-protect
+                    (progn (write-sequence bytes stream)
+                           (finish-output stream))
+                 (close stream))
+               (setf committed t))
+          (when (and created (not committed))
+            (ignore-errors (delete-file pathname))))
+      (file-error (condition)
+        (error "could not write ~a in media_root: ~a" (file-namestring pathname) condition)))))
+
 (defun write-new-file (path bytes root)
-  "Write BYTES to PATH, which must not exist: into a temp file in ROOT, then a
-hard link, which refuses an existing PATH, then the temp file unlinked --
-nothing is left behind, whatever happens."
+  "Write BYTES to PATH, which must not exist: on Unix via a temp file in ROOT
+and hard link (refusing an existing PATH), and on Windows via exclusive file
+creation -- nothing is left behind, whatever happens."
+  (declare (ignorable root))
+  #+unix
   (multiple-value-bind (fd temp) (sb-posix:mkstemp (concatenate 'string root ".xai-oauth-image-XXXXXX"))
     (unwind-protect
          (let ((stream (sb-sys:make-fd-stream fd :output t :element-type '(unsigned-byte 8)
@@ -214,7 +248,9 @@ nothing is left behind, whatever happens."
                (if (eql (sb-posix:syscall-errno condition) sb-posix:eexist)
                    (error "~a already exists in media_root; choose a new filename" (file-namestring path))
                    (error "could not write ~a in media_root: ~a" (file-namestring path) condition)))))
-      (ignore-errors (sb-posix:unlink temp)))))
+      (ignore-errors (sb-posix:unlink temp))))
+  #-unix
+  (write-new-file-portable path bytes))
 
 ;;; --- what the answer says -------------------------------------------------------
 

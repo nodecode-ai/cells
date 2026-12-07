@@ -429,12 +429,15 @@ newest first."
 (deftest xai-oauth-cell-image-never-overwrites ()
   (with-xai-oauth-images (requests media) ()
     (alexandria:write-string-into-file "keep" (merge-pathnames "fox.jpg" media))
+    #+unix
     (sb-posix:symlink "/nonexistent/target.png" (namestring (merge-pathnames "owl.png" media)))
     (is (search "already exists" (xai-oauth-image-refusal "prompt" "a fox" "output" "fox.png")) "a JPEG answer would land on fox.jpg, so fox.png is refused before asking")
+    #+unix
     (is (search "already exists" (xai-oauth-image-refusal "prompt" "an owl" "output" "owl.png")) "a dangling link counts as taken")
     (is (null requests) "nothing was asked of xAI")
     (is (equal "keep" (alexandria:read-file-into-string (merge-pathnames "fox.jpg" media))))))
 
+#+unix
 (deftest xai-oauth-cell-image-says-a-refused-write-as-it-is ()
   (with-xai-oauth-images (requests media)
       ((list :post +xai-oauth-images-url+ 200 (xai-oauth-image-body +xai-oauth-jpeg+ "image/jpeg") '()))
@@ -445,6 +448,21 @@ newest first."
         (is (and refusal (not (search "already exists" refusal))) "a filesystem that refuses hard links is not a taken name")
         (is (and refusal (search "fox.jpg" refusal) (search "not permitted" refusal)) "the refusal names the file and the system's words")))
     (is (equal '() (xai-oauth-media-names media)) "nothing is left behind")))
+
+(deftest xai-oauth-cell-image-portable-write-never-overwrites ()
+  (with-xai-oauth-images (requests media) ()
+    (let ((target (sb-ext:native-namestring (merge-pathnames "fox.png" media)))
+          (missing (sb-ext:native-namestring (merge-pathnames "no-such-dir/fox.png" media))))
+      (nodecode-xai-oauth::write-new-file-portable target +xai-oauth-png+)
+      (is (equalp +xai-oauth-png+ (alexandria:read-file-into-byte-vector (merge-pathnames "fox.png" media))) "portable write stores exact image bytes")
+      (let ((dup (handler-case (progn (nodecode-xai-oauth::write-new-file-portable target +xai-oauth-jpeg+) nil)
+                   (error (c) (princ-to-string c)))))
+        (is (and dup (search "already exists" dup)) "portable write refuses an existing path")
+        (is (equalp +xai-oauth-png+ (alexandria:read-file-into-byte-vector (merge-pathnames "fox.png" media))) "existing bytes stay untouched"))
+      (let ((err (handler-case (progn (nodecode-xai-oauth::write-new-file-portable missing +xai-oauth-png+) nil)
+                   (error (c) (princ-to-string c)))))
+        (is (and err (search "could not write" err)) "portable write reports filesystem errors cleanly"))
+      (is (null requests) "nothing was asked of xAI"))))
 
 (deftest xai-oauth-cell-image-refuses-a-name-too-long-before-asking ()
   (with-xai-oauth-images (requests media) ()
