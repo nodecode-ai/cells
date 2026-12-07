@@ -70,3 +70,24 @@
     ;; STAMPS is newest first: the seventh lap came one rung after the sixth.
     (is (< (/ (- (first stamps) (second stamps)) internal-time-units-per-second)
            1))))
+
+(deftest channel-supervise-a-deadline-timeout-retries ()
+  ;; SB-SYS:DEADLINE-TIMEOUT inherits from SERIOUS-CONDITION, not ERROR:
+  ;; an unhandled deadline inside a lap must warn, notify ON-DEGRADED, and
+  ;; keep retrying instead of letting the worker guard abort the thread.
+  (let* ((laps 0)
+         (degraded '())
+         (stop (nck:start-supervised
+                "channel-test-deadline-lap"
+                (lambda (stop-p)
+                  (declare (ignore stop-p))
+                  (case (incf laps)
+                    (1 (error 'sb-sys:deadline-timeout :seconds 10))
+                    (2 (sb-sys:with-deadline (:seconds 0.01)
+                         (bt2:wait-on-semaphore (bt2:make-semaphore :name "test") :timeout nil)))
+                    (t :stop)))
+                :on-degraded (lambda (condition) (push condition degraded)))))
+    (is (await (:timeout 10) (>= laps 3)))
+    (funcall stop)
+    (is (= 2 (length degraded)))
+    (is (every (lambda (c) (typep c 'sb-sys:deadline-timeout)) degraded))))

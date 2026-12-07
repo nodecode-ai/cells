@@ -35,8 +35,10 @@ second doubling, capped at +LAP-BACKOFF-CAP-SECONDS+."
   ;;   a real >= 0  sleep that many seconds, then lap again.
   ;;   anything else  lap again immediately.
   ;;
-  ;; A lap that returns resets the backoff. A signalled error is transient by
-  ;; definition: warn, back off (LAP-BACKOFF-SECONDS), lap again.
+  ;; A lap that returns resets the backoff. A signalled error or SBCL timeout
+  ;; (SB-SYS:DEADLINE-TIMEOUT inherits from SB-EXT:TIMEOUT / SERIOUS-CONDITION,
+  ;; not ERROR) is transient by definition: warn, back off
+  ;; (LAP-BACKOFF-SECONDS), lap again.
   ;; ON-DEGRADED, when given, is called with the condition on each failure —
   ;; the status-surface hook.
   ;;
@@ -60,7 +62,7 @@ second doubling, capped at +LAP-BACKOFF-CAP-SECONDS+."
                  (let ((verdict
                          (handler-case (prog1 (funcall lap-fn stop-fn)
                                          (setf failures 0))
-                           (error (condition)
+                           ((or error sb-ext:timeout) (condition)
                              (incf failures)
                              (warn "~a lap signalled (attempt ~a): ~a"
                                    name failures condition)
