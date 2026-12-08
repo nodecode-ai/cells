@@ -76,6 +76,10 @@ fails, saying the sign-in still waits.")
   "The servers SESSION-ID's client handed it, NIL for none or no session."
   (and session-id (values (gethash session-id *session-servers*))))
 
+(defun any-session-servers-p ()
+  "True when at least one session currently holds client-provided MCP servers."
+  (plusp (hash-table-count *session-servers*)))
+
 (defun visible-servers (&optional (session-id nlk:*scribe-session-id*))
   "Every server an evaluation in SESSION-ID reaches: its session's first,
 then the configured ones; a refusal while the cell is not running."
@@ -184,6 +188,12 @@ to answer the handshake (a process's start-up inside it) and how long to list."
         (if (search log detail) detail (format nil "~a; see ~a" detail log)))
       (princ-to-string condition)))
 
+(defun refresh-primer-if-configured (server)
+  "Rebuild the global (help :mcp) primer when SERVER is a configured server;
+session-private servers never rewrite the shared topic."
+  (unless (session-server-p server)
+    (refresh-primer)))
+
 (defun connect-locked (server &key deadline)
   "Connect SERVER with its call lock held: transport, handshake, catalog."
   ;; T when ready; NIL with the state set to :ERROR otherwise. A handshake
@@ -204,7 +214,7 @@ to answer the handshake (a process's start-up inside it) and how long to list."
                             (let ((text (failure-text server condition)))
                               (close-client server)
                               (set-state server :error text)
-                              (refresh-primer)
+                              (refresh-primer-if-configured server)
                               nil)))
         ;; The client is published before a word is said on it, so a stop
         ;; from outside closes a handshake that hangs.
@@ -225,7 +235,7 @@ to answer the handshake (a process's start-up inside it) and how long to list."
   (save-tools server.spec tools server.instructions)
   (sync-tool-functions server)
   (set-state server :ready)
-  (refresh-primer))
+  (refresh-primer-if-configured server))
 
 (defun publish-idle (server &aux (spec server.spec))
   "SERVER from the catalog it listed last (tool-cache.lisp): its functions,
@@ -268,7 +278,7 @@ sign-in and keep what a call takes up again."
                                :until (+ (now-seconds) *sign-in-wait-seconds*))
           server.state :error
           server.error-text (format nil "~a needs a sign-in in a browser: sign ~a in from /mcp" name name)))
-  (refresh-primer))
+  (refresh-primer-if-configured server))
 
 (defun pending-sign-in-p (server &aux (pending server.sign-in) (client server.client))
   "True while SERVER's command still waits on the browser it asked for."
@@ -306,7 +316,7 @@ Call with SERVER's call lock held."
           (:call
            (bt2:with-lock-held ((server-state-lock server)) (setf server.sign-in nil))
            (set-state server :ready)
-           (refresh-primer)))
+           (refresh-primer-if-configured server)))
         t)
     (rpc-timeout () nil)
     (awaits-sign-in (condition) (note-sign-in server condition) nil)))
@@ -336,7 +346,7 @@ this thread took its lock."
 the model last saw (its functions answer MCP-OFFLINE until a reconnect)."
   (close-client server)
   (set-state server :error (failure-text server detail))
-  (refresh-primer))
+  (refresh-primer-if-configured server))
 
 ;;; --- the call -------------------------------------------------------------
 
@@ -450,7 +460,7 @@ TOOLS LIST-MS), the listing's own milliseconds."
     (bt2:with-lock-held ((server-state-lock server)) (setf server.tools tools))
     (save-tools server.spec tools server.instructions)
     (sync-tool-functions server)
-    (refresh-primer)
+    (refresh-primer-if-configured server)
     (values tools list-ms)))
 
 ;;; --- a test ---------------------------------------------------------------

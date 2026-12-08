@@ -29,23 +29,44 @@
 
 (in-package #:nodecode-mcp)
 
-(defparameter *session-section-budget* 1500
+(declaim (ftype function sync-mcp-surface))
+
+(defparameter *session-section-budget* 2500
   "Characters the `mcp-session' live section may take.")
+
+(defparameter *session-section-wait-seconds* 2
+  "Seconds READ-LIVE-SECTIONS waits for a freshly handed session server's
+initial connect/list so Turn 1 gets its tools and instructions immediately
+instead of writing a transient connecting line to SQLite.")
+
+(defparameter *session-instructions-limit* 600
+  "Characters of one session server's initialize instructions inlined in
+mcp-session before truncating cleanly and pointing to (mcp:instructions NAME).")
 
 (defun hooks-symbol ()
   "The core's NLE::*SESSION-MCP-SERVERS-HOOKS*, or NIL in a core without it."
   (let ((symbol (find-symbol "*SESSION-MCP-SERVERS-HOOKS*" '#:nodecode.evolved)))
     (and symbol (boundp symbol) symbol)))
 
-(defun take-held-session-servers ()
-  "Hold again every session's servers the core still holds: a cell that
-starts again was told them before it stopped, and the client that handed
-them sends them only on a new link. A core without the reader holds none."
-  (let ((sessions (find-symbol "SESSION-MCP-SERVER-SESSIONS" '#:nodecode.evolved))
-        (servers (find-symbol "SESSION-MCP-SERVERS" '#:nodecode.evolved)))
-    (when (and sessions servers (fboundp sessions) (fboundp servers))
-      (dolist (session-id (funcall sessions))
-        (session-servers-set session-id (funcall servers session-id))))))
+(defun core-hook-fn (name)
+  "Look up an exported or internal hook registration helper NAME in core."
+  (let ((symbol (find-symbol name '#:nodecode.evolved)))
+    (and symbol (fboundp symbol) symbol)))
+
+(defun take-held-session-servers (&optional snapshot)
+  "Hold again every session's servers the core still holds: SNAPSHOT when
+returned atomically by REGISTER-SESSION-MCP-SERVERS-HOOK, else read back from
+legacy readers."
+  (cond
+    (snapshot
+     (dolist (pair snapshot)
+       (session-servers-set (car pair) (cdr pair))))
+    (t
+     (let ((sessions (core-hook-fn "SESSION-MCP-SERVER-SESSIONS"))
+           (servers (core-hook-fn "SESSION-MCP-SERVERS")))
+       (when (and sessions servers)
+         (dolist (session-id (funcall sessions))
+           (session-servers-set session-id (funcall servers session-id))))))))
 
 (defun close-servers (servers why)
   "Close SERVERS, each on a thread of its own, its call lock taken when it
@@ -80,8 +101,11 @@ one connects at once, and the rest are closed."
   (when (and *running* (stringp session-id))
     (let* ((wanted (session-server-specs session-id specs))
            (dropped '())
+           (had-any nil)
+           (has-any nil)
            (servers
              (sb-ext:with-locked-hash-table (*session-servers*)
+               (setf had-any (plusp (hash-table-count *session-servers*)))
                (let* ((old (gethash session-id *session-servers*))
                       (new (loop for spec in wanted
                                  collect (or (find-if (lambda (server) (same-reach-p server.spec spec)) old)
@@ -92,6 +116,7 @@ one connects at once, and the rest are closed."
                  (if new
                      (setf (gethash session-id *session-servers*) new)
                      (remhash session-id *session-servers*))
+                 (setf has-any (plusp (hash-table-count *session-servers*)))
                  new))))
       (when dropped (close-servers dropped "drop"))
       ;; ACP asks an agent to connect every server its client hands it, as
@@ -99,6 +124,11 @@ one connects at once, and the rest are closed."
       ;; its own thread, and its tools reach the session's section.
       (dolist (server servers)
         (when (eq :disconnected server.state) (spawn-connect server :unless-ready t)))
+      ;; When zero global servers are configured, register/clear (help :mcp)
+      ;; and /mcp only as session servers cross the empty/non-empty boundary.
+      (when (and (not (eql had-any has-any))
+                 (null (and *registry* (registry-servers *registry*))))
+        (sync-mcp-surface))
       (length servers))))
 
 (defun stop-session-servers ()
@@ -112,10 +142,32 @@ one connects at once, and the rest are closed."
 
 ;;; --- what the model reads -------------------------------------------------------
 
+(defun await-session-servers-initial (servers)
+  "Wait up to *SESSION-SECTION-WAIT-SECONDS* for any freshly handed SERVERS
+still in :DISCONNECTED or :CONNECTING to finish their initial connect/list."
+  (when (and (plusp *session-section-wait-seconds*)
+             (some (lambda (server) (member server.state '(:disconnected :connecting))) servers))
+    (let ((deadline (+ (now-seconds) *session-section-wait-seconds*)))
+      (loop while (and (< (now-seconds) deadline)
+                       (some (lambda (server) (member server.state '(:disconnected :connecting))) servers))
+            do (sleep 0.02)))))
+
+(defun session-instructions-excerpt (text)
+  "TEXT truncated cleanly at a word boundary up to *SESSION-INSTRUCTIONS-LIMIT*."
+  (let ((trimmed (string-trim '(#\Space #\Tab #\Newline #\Return) text)))
+    (if (<= (length trimmed) *session-instructions-limit*)
+        (values trimmed nil)
+        (let ((cut (or (position-if (lambda (c) (member c '(#\Space #\Tab #\Newline)))
+                                    trimmed :end *session-instructions-limit* :from-end t)
+                       *session-instructions-limit*)))
+          (values (subseq trimmed 0 cut) t)))))
+
 (defun session-section-text (session-id)
   "The `mcp-session' live section for SESSION-ID: its servers, each one's
-tools once listed, and how to call them; NIL when it has none."
+tools and initialize instructions once listed, and how to call them; NIL when
+it has none."
   (nlk:when-let (servers (session-servers session-id))
+    (await-session-servers-initial servers)
     (let ((text (with-output-to-string (out)
                   (format out "This session's client gave it MCP servers of its own, reached by name only: ~
 (mcp:call \"SERVER\" \"TOOL\" :arg value ...) calls a tool, (mcp:tools \"SERVER\") lists each tool's ~
@@ -127,12 +179,14 @@ arguments (connecting it first), (mcp:instructions \"SERVER\") reads its instruc
                       (cond (tools
                              (format out "~%  ~a: ~d tool~:p: ~{~a~^ ~}" (server-name server) (length tools) tools)
                              (when instructions
-                               (format out "~%    instructions: ~:d characters - (mcp:instructions ~s)"
-                                       (length instructions) (server-name server))))
+                               (multiple-value-bind (excerpt clipped) (session-instructions-excerpt instructions)
+                                 (format out "~%    instructions: ~a~:[~;...~] ((mcp:instructions ~s))"
+                                         (nlk:one-line excerpt :cap *session-instructions-limit*)
+                                         clipped (server-name server)))))
                             ((eq (getf snapshot :state) :refused)
                              (format out "~%  ~a: refused (~a)" (server-name server)
                                      (nlk:one-line (or (getf snapshot :error) "") :cap 120)))
-                            (t (format out "~%  ~a: connecting; its tools list once it is up"
+                            (t (format out "~%  ~a: no tools listed yet - (mcp:status) says where it stands"
                                        (server-name server)))))))))
       (nlk:clip text *session-section-budget* :disclose "(mcp:tools) lists them all"))))
 

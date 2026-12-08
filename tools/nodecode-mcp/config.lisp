@@ -405,17 +405,24 @@ one carrying the refusal text."
         (nlk:config-error "a session server must be an object"))
       (unless name
         (nlk:config-error "a session server needs a name"))
-      (let ((type (or (nlk:json-value entry :string "type") "stdio")))
+      (let* ((raw-type (gethash "type" entry))
+             (type (cond ((eq raw-type :null)
+                          (nlk:config-error "session server ~a: type cannot be null" name))
+                         ((null raw-type) "stdio")
+                         ((stringp raw-type) raw-type)
+                         (t (nlk:config-error "session server ~a: type must be a string" name)))))
         (cond
           ((string-equal type "stdio")
            (let ((command (nlk:json-value entry :text "command"))
-                 (args (nlk:json-value entry :array "args")))
+                 (raw-args (gethash "args" entry)))
              (unless command
                (nlk:config-error "session server ~a: stdio needs a command" name))
-             (unless (every #'stringp (or args #()))
-               (nlk:config-error "session server ~a: args must be strings" name))
+             (unless (or (member raw-args '(nil :null))
+                         (and (vectorp raw-args) (not (stringp raw-args)) (every #'stringp raw-args)))
+               (nlk:config-error "session server ~a: args must be an array of strings" name))
              (make-server-spec :name name :session-id session-id :literal-p t :transport :stdio
-                               :command command :args (coerce (or args #()) 'list)
+                               :command command
+                               :args (if (vectorp raw-args) (coerce raw-args 'list) '())
                                :env (pair-alist (gethash "env" entry) "env")
                                :oauth :off :lazy-p nil)))
           ((string-equal type "http")
