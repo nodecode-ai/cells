@@ -214,6 +214,43 @@
       (is (await (:timeout 20) (nodecode-goal::poke) (goal-facts-of "m" "goal.swept")) "swept")
       (is (= 1 (length (nlk:lines (goal-git dir "worktree" "list")))) "no worktree left"))))
 
+(deftest goal-cell-k-attempts-a-kept-patch-that-does-not-apply-is-not-met ()
+  (with-goal ()
+    (let ((dir (goal-repo "p"))
+          (lock (bt2:make-lock :name "goal stub")))
+      (with-provider-stub (context
+                           (let ((try (goal-request-text context "This is attempt ")))
+                             (if try
+                                 (let* ((at (+ (search "This is attempt " try) 16))
+                                        (label (subseq try at (1+ at)))
+                                        (from (+ (search "Work only in " try) 13))
+                                        (folder (uiop:ensure-directory-pathname
+                                                 (subseq try from (search ", this attempt's copy" try)))))
+                                   (bt2:with-lock-held (lock)
+                                     ;; the folder moves on while the attempts work: its own done.txt
+                                     (with-open-file (out (merge-pathnames "done.txt" dir)
+                                                          :direction :output :if-exists :supersede)
+                                       (write-line "the folder's" out))
+                                     ;; only A meets it
+                                     (when (equal label "A")
+                                       (with-open-file (out (merge-pathnames "done.txt" folder)
+                                                            :direction :output :if-exists :supersede)
+                                         (write-line label out))))
+                                   (wire-message "assistant" :content (format nil "attempt ~a is done" label)))
+                                 (wire-message "assistant" :content "nothing to do"))))
+        (nodecode-goal::run-slash "done.txt exists --check test -f done.txt --turns 1 --k 2" "p")
+        (is (equal "failed" (goal-await-end "p" 60)) "a kept attempt that never reached the folder is not met"))
+      (let ((picked (first (goal-facts-of "p" "goal.picked"))))
+        (is (equal "A" (nlk:json-value picked :string "label")))
+        (is (null (nlk:json-value picked :boolean "applied")) "nothing applied"))
+      (is (equal (format nil "the folder's~%") (goal-file dir "done.txt")) "the folder as it moved")
+      (is-carrying (text (car (last (goal-answers "p"))))
+        ("attempt A was the one to meet it") ("do not apply to the folder as it now stands") ("they stay in"))
+      (is (not (search "Goal met" (car (last (goal-answers "p"))))) "the note never says met")
+      (is (await (:timeout 20) (nodecode-goal::poke) (goal-facts-of "p" "goal.swept")) "swept")
+      ;; A's copy stays, where the note says its changes are
+      (is (= 2 (length (nlk:lines (goal-git dir "worktree" "list")))) "the met attempt's copy kept"))))
+
 (deftest goal-cell-k-attempts-stop-with-the-goal-and-leave-no-copy ()
   (with-goal ()
     (let ((dir (goal-repo "s")))
