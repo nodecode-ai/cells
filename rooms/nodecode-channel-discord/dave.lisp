@@ -103,7 +103,8 @@ TYPE one of :sap :string :size :u16 :u32 :int :bool :void."
   (flet ((alien (type)
            (ecase type
              (:sap 'sb-alien:system-area-pointer) (:string 'sb-alien:c-string)
-             (:size 'sb-alien:unsigned-long) (:u16 'sb-alien:unsigned-short)
+             ;; size_t, not unsigned long: 64-bit Windows keeps a long at 32.
+             (:size 'sb-alien:size-t) (:u16 'sb-alien:unsigned-short)
              (:u32 'sb-alien:unsigned-int) (:int 'sb-alien:int)
              ;; (boolean 8), not the default 32: a C bool is one octet, and
              ;; reading four of them reads whatever is beside it.
@@ -181,7 +182,7 @@ TYPE one of :sap :string :size :u16 :u32 :int :bool :void."
   ;; buffer it allocated is freed with its own allocator.
   (let ((out (gensym "OUT")) (len (gensym "LEN")))
     `(sb-alien:with-alien ((,out sb-alien:system-area-pointer (sb-sys:int-sap 0))
-                           (,len (sb-alien:unsigned 64) 0))
+                           (,len sb-alien:size-t 0))
        (let ((,pointer (sb-alien:alien-sap (sb-alien:addr ,out)))
              (,length (sb-alien:alien-sap (sb-alien:addr ,len))))
          ,@body)
@@ -190,11 +191,14 @@ TYPE one of :sap :string :size :u16 :u32 :int :bool :void."
 
 (defmacro with-alien-strings ((pointer strings) &body body)
   "POINTER is a const char** over STRINGS for BODY."
-  ;; The pointer array is a pinned vector of the C strings' addresses.
+  ;; The pointer array is a pinned vector of the C strings' addresses, one
+  ;; machine word each: a word is a pointer wide on every SBCL target, and a
+  ;; vector of 64-bit integers is no specialized array on a 32-bit one, so
+  ;; VECTOR-SAP refuses it there and the file does not compile.
   (let ((aliens (gensym "ALIENS")) (array (gensym "ARRAY")))
     `(let* ((,aliens (mapcar (lambda (string) (sb-alien:make-alien-string (dave-text string)))
                              ,strings))
-            (,array (map '(simple-array (unsigned-byte 64) (*))
+            (,array (map '(simple-array sb-ext:word (*))
                          (lambda (alien) (sb-sys:sap-int (sb-alien:alien-sap alien))) ,aliens)))
        (nlk:with-cleanup ((mapc #'sb-alien:free-alien ,aliens))
          (sb-sys:with-pinned-objects (,array)
@@ -253,7 +257,7 @@ length, a CAPACITY-byte output and a count out: the octets it wrote, or
 (values NIL CODE) when it refuses."
   (with-alien-octets (input frame)
     (with-alien-octets (out output)
-      (sb-alien:with-alien ((written (sb-alien:unsigned 64) 0))
+      (sb-alien:with-alien ((written sb-alien:size-t 0))
         (let ((code (apply routine (append leading (list input (length frame) out capacity
                                                          (sb-alien:alien-sap
                                                           (sb-alien:addr written)))))))
