@@ -26,6 +26,14 @@ SESSIONS = {}
 COUNTER = 0
 
 
+def eager_servers(params, servers):
+    """The names of SERVERS that params' _meta.antigravity.eagerMcpServers names, as agy 1.5.27 reads it."""
+    named = ((params.get("_meta") or {}).get("antigravity") or {}).get("eagerMcpServers") or []
+    if isinstance(named, str):
+        named = [named]
+    return [s.get("name") for s in servers if s.get("name") in named]
+
+
 def record(entry):
     if not LOG:
         return
@@ -84,8 +92,18 @@ def handle_prompt(req_id, params):
     if joined.startswith("tool ") and mcp_url:
         mcp_rpc(mcp_url, 1, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {}})
         listed = mcp_rpc(mcp_url, 2, "tools/list", {})
-        tool_names = [t["name"] for t in listed.get("result", {}).get("tools", [])]
-        record({"mcp": "tools/list", "tools": tool_names})
+        tools = listed.get("result", {}).get("tools", [])
+        tool_names = [t["name"] for t in tools]
+        # agy 1.5.27 declares a client's MCP tool to the model only when its server is named eager
+        # or the tool asks alwaysLoad; any other sits behind call_mcp_tool, which the lane's gate denies.
+        eager = [t["name"] for t in tools
+                 if SESSIONS.get(sid, {}).get("eager") or (t.get("_meta") or {}).get("antigravity/alwaysLoad")]
+        record({"mcp": "tools/list", "tools": tool_names, "eager": eager})
+        if "eval" not in eager:
+            update(sid, {"sessionUpdate": "agent_message_chunk",
+                         "content": {"type": "text", "text": "eval is lazy: only call_mcp_tool, which the gate denies"}})
+            send({"jsonrpc": "2.0", "id": req_id, "result": {"stopReason": "end_turn"}})
+            return
         update(sid, {"sessionUpdate": "agent_thought_chunk",
                      "content": {"type": "text", "text": "calling nodecode tool"}})
         res = mcp_rpc(mcp_url, 3, "tools/call", {"name": "eval", "arguments": {"form": "(+ 20 22)"}})
@@ -153,10 +171,12 @@ def main():
                 sid = f"fake-agy-{COUNTER}"
                 servers = params.get("mcpServers") or []
                 mcp_url = servers[0].get("url") if servers else None
-                SESSIONS[sid] = {"mcp_url": mcp_url, "model": "gemini-4-neon", "level": "high"}
+                SESSIONS[sid] = {"mcp_url": mcp_url, "model": "gemini-4-neon", "level": "high",
+                                 "eager": bool(eager_servers(params, servers))}
             append = (((params.get("_meta") or {}).get("antigravity") or {}).get("systemPrompt") or {}).get("append", "")
             record({"method": "session/new", "sessionId": sid, "hasMcp": bool(mcp_url),
-                    "systemAppendLen": len(append), "cwd": params.get("cwd")})
+                    "systemAppendLen": len(append), "cwd": params.get("cwd"),
+                    "eagerMcpServers": eager_servers(params, servers)})
             send({"jsonrpc": "2.0", "id": req_id,
                   "result": {
                       "sessionId": sid,
@@ -187,8 +207,10 @@ def main():
             servers = params.get("mcpServers") or []
             mcp_url = servers[0].get("url") if servers else None
             with STATE_LOCK:
-                SESSIONS[sid] = {"mcp_url": mcp_url, "model": "gemini-4-neon", "level": "high"}
-            record({"method": "session/resume", "sessionId": sid, "hasMcp": bool(mcp_url)})
+                SESSIONS[sid] = {"mcp_url": mcp_url, "model": "gemini-4-neon", "level": "high",
+                                 "eager": bool(eager_servers(params, servers))}
+            record({"method": "session/resume", "sessionId": sid, "hasMcp": bool(mcp_url),
+                    "eagerMcpServers": eager_servers(params, servers)})
             send({"jsonrpc": "2.0", "id": req_id, "result": {"sessionId": sid}})
         elif method == "session/set_config_option":
             sid = params.get("sessionId", "")

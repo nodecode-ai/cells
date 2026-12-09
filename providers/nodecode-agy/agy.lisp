@@ -772,6 +772,17 @@ a held call must not hold up the next request."
   (ignore-errors (bt2:join-thread (mcp-server-thread server)))
   (ignore-errors (usocket:socket-close (mcp-server-listener server))))
 
+(defun eager-meta (&optional append)
+  "The _meta a session/new or session/resume carries: nodecode's MCP server
+named eager, and APPEND, when given, appended to agy's system prompt. agy acp
+1.5.27 loads a client's MCP tools lazily by default, behind its own
+call_mcp_tool, which the workspace gate denies: the model then has no nodecode
+tool it may call."
+  (let ((antigravity (nlk:json-object "eagerMcpServers" (vector +server-name+))))
+    (when append
+      (setf (gethash "systemPrompt" antigravity) (nlk:json-object "append" append)))
+    (nlk:json-object "antigravity" antigravity)))
+
 (defun mcp-servers (link)
   "The mcpServers a session of LINK gets: nodecode's endpoint, LINK's path."
   (vector (nlk:json-object "type" "http" "name" +server-name+
@@ -786,6 +797,8 @@ a held call must not hold up the next request."
                   collect (nlk:json-object
                            "name" (nlk:json-value function :string "name")
                            "description" (or (nlk:json-value function :string "description") "")
+                           ;; declared eagerly as mcp_nodecode_<tool>, never behind call_mcp_tool
+                           "_meta" (nlk:json-object "antigravity/alwaysLoad" t)
                            "inputSchema" (let ((schema (gethash "parameters" function)))
                                            (if (hash-table-p schema)
                                                schema
@@ -806,10 +819,7 @@ and nodecode's SYSTEM."
                              (nlk:json-object
                               "cwd" (namestring (workspace-directory))
                               "mcpServers" (mcp-servers link)
-                              "_meta" (nlk:json-object
-                                       "antigravity" (nlk:json-object
-                                                      "systemPrompt" (nlk:json-object
-                                                                      "append" (system-append system cwd)))))
+                              "_meta" (eager-meta (system-append system cwd)))
                              :timeout 120))
          (acp-id (nlk:json-value result :string "sessionId")))
     (unless acp-id (lane-fail 502 "agy's session/new named no session"))
@@ -832,7 +842,8 @@ and nodecode's SYSTEM."
         (call-agent agent "session/resume"
                     (nlk:json-object "sessionId" (link-acp-id link)
                                      "cwd" (namestring (workspace-directory))
-                                     "mcpServers" (mcp-servers link))
+                                     "mcpServers" (mcp-servers link)
+                                     "_meta" (eager-meta))
                     :timeout 120)
         (setf (link-generation link) (agent-generation agent)
               (link-model link) nil (link-level link) nil)
