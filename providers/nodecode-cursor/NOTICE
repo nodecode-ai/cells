@@ -4,7 +4,10 @@ its sign-in (registry/oauth/cursor.ts), its Cursor Agent wire (providers/cursor.
 connect-frame.ts, connect-error-detail.ts, cursor/interaction-query.ts,
 cursor/exec-modern.ts, cursor-external-tool-handoff.md and the agent.proto field
 numbers), its model listing (catalog/src/discovery/cursor.ts), and its bundled
-model rows (models.json, wire.json). oh-my-pi is distributed under this license:
+model rows (models.json, wire.json); and, from later commits, the external
+executor's toolset header (d33a0edb00), the <rules> entry a history-bearing
+root carries (6e6fc85594) and the CallDynamicTool history (d719ad4444,
+f65fd09117). oh-my-pi is distributed under this license:
 
 MIT License
 

@@ -41,11 +41,22 @@ client ... end the turn", files the call on the round's message, and the
 service ends its turn. Nodecode's own turn loop runs the tool; the next round
 carries the result in the history, and the service continues from there.
 
-Every native tool the service asks for over the exec channel (shell, read,
+Every run is limited to the MCP calls and the MCP catalog lookup, as omp
+limits an external executor's run (`x-cursor-agent-allowed-tools:
+mcp_tool_call,get_mcp_tools_tool_call`), so the model is offered Nodecode's
+tools and none of Cursor's own (shell, read, grep, ...). All of Nodecode's
+tools are advertised, a `bash` or `read` among them, and the history replays
+each call as Cursor's `CallDynamicTool` into the `pi-agent` namespace, the
+shape the model calls them in. Once the conversation has history the system
+prompt also rides as the `<rules>` entry after the system entries, since the
+service builds that entry from the request context only for a conversation
+without history.
+
+A native tool the service still asks for over the exec channel (shell, read,
 write, grep, ls, delete, diagnostics, the `pi_*` family, subagents, ...) is
 refused in its own typed result, as omp refuses it when no local handler is
-installed, so the model turns to the tools Nodecode advertises. Hosted web
-search and fetch are approved; questions, mode switches and plans are refused.
+installed. Hosted web search and fetch are approved; questions, mode switches
+and plans are refused.
 
 ## Sign-in
 
@@ -152,8 +163,8 @@ What the cell cannot carry without a core change:
   to dispatch one of the turn's tools and get its result while its stream is
   open: something like `(nle::run-tool-now name arguments) => result text`,
   recording the call and its result as the turn loop would. Without it every
-  native ask is refused, and only MCP calls (Nodecode's advertised tools)
-  reach the turn loop, one round each.
+  native ask is refused, and the run is offered only MCP calls (Nodecode's
+  advertised tools), which reach the turn loop one round each.
 - **Calls the service resolves itself.** Cursor runs some calls on its side
   (todos, `connect_scm`, hosted web fetch, the edit tool) and omp shows each
   as a call already paired with its result; omp also files every refused
