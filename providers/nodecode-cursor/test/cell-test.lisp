@@ -245,18 +245,22 @@ vector its octets, a list its parts."
                                                                     :external-format :utf-8))))
           (is (equalp (cu-len #x12) (nodecode-cursor::pb-get run 2)))
           (let ((root (nodecode-cursor::pb-all state 1)))
-            (is (= 4 (length root)) "system, user, the assistant round, its result")
-            (is (equal "user" (nlk:json-value (json (second root)) :string "role")))
-            (let ((assistant (json (third root))))
+            (is (= 5 (length root)) "system, the rules, user, the assistant round, its result")
+            (is (search "<rules>" (nlk:json-value (json (second root)) :string "content")))
+            (is (equal "user" (nlk:json-value (json (third root)) :string "role")))
+            (let ((assistant (json (fourth root))))
               (is (equal "Adding." (nlk:json-value (aref (nlk:json-value assistant :array "content") 0) :string "text")))
               (let ((part (aref (nlk:json-value assistant :array "content") 1)))
                 (is (equal "tool-call" (nlk:json-value part :string "type")))
                 (is (equal "tc_1" (nlk:json-value part :string "toolCallId")) "the id within Cursor's charset")
-                (is (equal "(+ 1 2)" (nlk:json-value part :string "args" "form")))))
-            (let ((result (json (fourth root))))
+                (is (equal "CallDynamicTool" (nlk:json-value part :string "toolName")) "in the shape the model calls it")
+                (is (equal "pi-agent" (nlk:json-value part :string "args" "namespace")))
+                (is (equal "eval" (nlk:json-value part :string "args" "toolName")))
+                (is (equal "(+ 1 2)" (nlk:json-value part :string "args" "arguments" "form")))))
+            (let ((result (json (fifth root))))
               (is (equal "tool" (nlk:json-value result :string "role")))
               (is (equal "3" (nlk:json-value (aref (nlk:json-value result :array "content") 0) :string "result")))
-              (is (equal "eval" (nlk:json-value (aref (nlk:json-value result :array "content") 0) :string "toolName")))))
+              (is (equal "CallDynamicTool" (nlk:json-value (aref (nlk:json-value result :array "content") 0) :string "toolName")))))
           (let* ((turns (nodecode-cursor::pb-all state 8))
                  (turn (nodecode-cursor::pb-sub (nodecode-cursor::pb-decode (blob (first turns))) 1))
                  (steps (nodecode-cursor::pb-all turn 2)))
@@ -292,7 +296,8 @@ vector its octets, a list its parts."
                       (state (nodecode-cursor::pb-sub (nodecode-cursor::pb-sub (nodecode-cursor::pb-decode (nodecode-cursor::request-octets request)) 1) 1))
                       (assistant (nlk:decode-json
                                   (sb-ext:octets-to-string
-                                   (gethash (nodecode-cursor::hex (third (nodecode-cursor::pb-all state 1)))
+                                   ;; system, the rules, user, the round
+                                   (gethash (nodecode-cursor::hex (fourth (nodecode-cursor::pb-all state 1)))
                                             (nodecode-cursor::conv-blobs conversation))
                                    :external-format :utf-8))))
                  (aref (nlk:json-value assistant :array "content") 0))))
@@ -305,6 +310,35 @@ vector its octets, a list its parts."
         (is (signals-error nle::provider-config-error
               (nodecode-cursor::build-request (history "claude-opus-5-5") "kimi-k3-high" "kimi-k3-high" :normalized "conv-4"
                                               (nodecode-cursor::make-conversation))))))))
+
+(deftest cursor-cell-offers-every-tool-as-its-own-and-keeps-the-rules-with-history ()
+  (with-cell-stop ((cursor-start))
+    (let ((nle::*provider* "cursor") (nle::*model* "grok-4.7") (nle::*api-key* "tok") (nle::*endpoint* nil))
+      (let ((tools (vector (nlk:json-object "type" "function"
+                                            "function" (nlk:json-object "name" "bash" "description" "Run a command."
+                                                                        "parameters" (nlk:json-object "type" "object")))
+                           (nlk:json-object "type" "function"
+                                            "function" (nlk:json-object "name" "eval" "description" "Evaluate."
+                                                                        "parameters" (nlk:json-object "type" "object"))))))
+        ;; a tool named like one of Cursor's own is still offered: the run has no native tool
+        (is (equal '("bash" "eval") (mapcar #'car (nodecode-cursor::tool-definitions tools "grok-4.7")))))
+      (flet ((root (messages)
+               (let* ((context (compiled-context messages))
+                      (conversation (nodecode-cursor::make-conversation))
+                      (request (nodecode-cursor::build-request context "grok-4.7" "grok-4.7" :normalized "conv-9" conversation))
+                      (state (nodecode-cursor::pb-sub (nodecode-cursor::pb-sub (nodecode-cursor::pb-decode (nodecode-cursor::request-octets request)) 1) 1)))
+                 (values (mapcar (lambda (id)
+                                   (nlk:decode-json (sb-ext:octets-to-string (gethash (nodecode-cursor::hex id) (nodecode-cursor::conv-blobs conversation))
+                                                                             :external-format :utf-8)))
+                                 (nodecode-cursor::pb-all state 1))
+                         (nle::compiled-turn-context-system-prompt context)))))
+        ;; a root without history is the system alone: the service builds the rules from the request context
+        (is (= 1 (length (root (list (nle::message "user" "hi"))))))
+        (multiple-value-bind (entries system)
+            (root (list (nle::message "user" "hi") (nle::message "assistant" "hello") (nle::message "user" "again")))
+          (is (equal '("system" "user" "user" "assistant") (mapcar (lambda (entry) (nlk:json-value entry :string "role")) entries)))
+          ;; with history the system prompt rides as the rules entry right after the system
+          (is (equal (format nil "<rules>~%~a~%</rules>" system) (nlk:json-value (second entries) :string "content"))))))))
 
 (deftest cursor-cell-projects-tool-schemas-for-the-models-that-need-it ()
   (let ((projected (nodecode-cursor::project-schema
@@ -602,6 +636,8 @@ the turn once the call is answered."
               (is (equal "cli-2026.09.02-c22c1a3" (cu-header headers "x-cursor-client-version")))
               (is (equal "true" (cu-header headers "x-cursor-streaming")))
               (is (equal "1" (cu-header headers "connect-protocol-version")))
+              ;; the run is offered Nodecode's tools and no native one
+              (is (equal "mcp_tool_call,get_mcp_tools_tool_call" (cu-header headers "x-cursor-agent-allowed-tools")))
               (is (equalp (cu-frame (cu-len #x0a id)) body) "the body is one frame of the BidiRequestId"))
             (let ((appends (cu-appends service)))
               (destructuring-bind (id seqno data headers) (first appends)
@@ -609,7 +645,8 @@ the turn once the call is answered."
                 (is (eql 0 seqno) "the run request goes first")
                 (is (equalp request data) "and is the request the round keeps")
                 (is (equal "application/proto" (cu-header headers "content-type")))
-                (is (equal "true" (cu-header headers "x-cursor-streaming")) "with the run's own headers"))
+                (is (equal "true" (cu-header headers "x-cursor-streaming")) "with the run's own headers")
+                (is (equal "mcp_tool_call,get_mcp_tools_tool_call" (cu-header headers "x-cursor-agent-allowed-tools"))))
               (is (equal (loop for i below (length appends) collect i) (mapcar #'second appends)))
               (let ((sent (mapcar (lambda (append) (third append)) appends)))
                 (is (find (cu-len #x1a #x08 #x05 (cu-len #x12 (cu-len #x0a system-json))) sent :test #'equalp))

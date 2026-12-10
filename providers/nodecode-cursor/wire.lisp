@@ -239,13 +239,6 @@ call id, and the ids of the calls the assistant made there."
                       (setf (gethash (first call) paired) t)))))
     (values results paired)))
 
-(defun call-name (messages id)
-  "The tool the call ID of MESSAGES names."
-  (dolist (message messages "")
-    (when (equal (message-role message) "assistant")
-      (let ((call (find id (assistant-calls message) :key #'first :test #'equal)))
-        (when call (return (second call)))))))
-
 (defun orphan-result-text (message)
   "A tool result with no call before it, as text (cursorOrphanToolResultText)."
   (let ((text (result-text message)))
@@ -292,7 +285,7 @@ blobs behind SYSTEM-IDS, each tool round's results right after it."
                                "role" "tool"
                                "id" (normalize-call-id id)
                                "content" (vector (nlk:json-object "type" "tool-result"
-                                                                  "toolName" (call-name messages id)
+                                                                  "toolName" +dynamic-tool+
                                                                   "toolCallId" (normalize-call-id id)
                                                                   "result" (result-text message)))))
                    (setf (gethash id emitted) t))))
@@ -316,11 +309,15 @@ blobs behind SYSTEM-IDS, each tool round's results right after it."
                                                                              "modelName" (round-model message)))))))
                                   (let ((text (nle::message-content message)))
                                     (and (plusp (length text)) (list (nlk:json-object "type" "text" "text" text))))
+                                  ;; in Cursor's own shape for a call into the
+                                  ;; dynamic namespace, where the run keeps every tool
                                   (mapcar (lambda (call)
                                             (nlk:json-object "type" "tool-call"
                                                              "toolCallId" (normalize-call-id (first call))
-                                                             "toolName" (second call)
-                                                             "args" (third call)))
+                                                             "toolName" +dynamic-tool+
+                                                             "args" (nlk:json-object "namespace" +provider-identifier+
+                                                                                     "toolName" (second call)
+                                                                                     "arguments" (third call))))
                                           (assistant-calls message)))))
                       (when parts
                         (push-json (nlk:json-object "role" "assistant" "content" (coerce parts 'vector))))))
@@ -399,11 +396,32 @@ message the action carries, or NIL) and what answered it, as turn blobs."
   "The root prompt blob ids a checkpoint STATE holds."
   (pb-all state 1))
 
-(defun conversation-state-for (messages blobs system-ids history-end target cached)
+(defun rules-entry (system)
+  "buildCursorRulesEntryJson: the <rules> user entry the service builds from
+the request context's rules while the root prompt holds no history, or NIL
+without a SYSTEM prompt."
+  (when (plusp (length (nlk:trimmed (or system ""))))
+    (nlk:json-object "role" "user" "content" (format nil "<rules>~%~a~%</rules>" system))))
+
+(defun with-rules-entry (root blobs system-ids system)
+  "ROOT with the <rules> entry of SYSTEM right after its SYSTEM-IDS when it
+carries history: the service keeps a history-bearing root as sent, its
+system entries replaced by its own, and builds no <rules> entry for it."
+  (let ((rules (rules-entry system)))
+    (if (and rules (> (length root) (length system-ids)))
+        (append (subseq root 0 (length system-ids))
+                (list (json-blob blobs rules))
+                (nthcdr (length system-ids) root))
+        root)))
+
+(defun conversation-state-for (messages blobs system-ids history-end target cached &key system)
   "buildCursorConversationState: the history rebuilt over the cached
-checkpoint's other fields while its system prompt is the same."
+checkpoint's other fields while its system prompt is the same; SYSTEM, the
+system prompt, rides as a <rules> entry once the root carries history."
   (let* ((turns (turn-blobs messages blobs history-end target))
-         (root (root-prompt-blobs messages blobs system-ids (or history-end (length messages)) target))
+         (root (with-rules-entry
+                (root-prompt-blobs messages blobs system-ids (or history-end (length messages)) target)
+                blobs system-ids system))
          (head (subseq (state-root-ids cached) 0 (min (length system-ids) (length (state-root-ids cached)))))
          (matching (and (= (length head) (length system-ids))
                         (every #'equalp head system-ids))))
@@ -411,9 +429,19 @@ checkpoint's other fields while its system prompt is the same."
 
 ;;; --- the tools and the rules the service is told -----------------------------------
 
-(defparameter +native-tool-names+ '("bash" "read" "write" "delete" "ls" "grep" "todo")
-  "Tools Cursor drives natively over the exec channel, which advertising as
-MCP tools would offer twice.")
+(defparameter +allowed-tools-header+ "x-cursor-agent-allowed-tools"
+  "The header the service reads to limit a run's toolset to the listed
+ToolCall member names, as Cursor's own SDK sends it for its tools option.")
+
+(defparameter +allowed-tools+ "mcp_tool_call,get_mcp_tools_tool_call"
+  "omp's toolset for a run whose tools an external executor owns: MCP calls
+and the MCP catalog lookup the service serves itself. A native tool (shell,
+read, grep, ...) could only be refused here, since the cell has no tool to
+run while its stream is open, so the run is not offered one.")
+
+(defparameter +dynamic-tool+ "CallDynamicTool"
+  "The tool through which the model calls one of the advertised tools: they
+are kept in the dynamic namespace +PROVIDER-IDENTIFIER+.")
 
 (defparameter +schema-value-keys+
   '("additionalProperties" "unevaluatedProperties" "unevaluatedItems" "items" "additionalItems"
@@ -510,23 +538,20 @@ projectSchemaForCursor): no composition keyword anywhere, no negation of one."
         (t value)))
 
 (defun tool-definitions (tools model-id)
-  "buildMcpToolDefinitions: Nodecode's TOOLS (chat wrappers) as ((NAME .
-McpToolDefinition) ...), the natively driven ones left out (write kept
-whenever any tool is advertised), schemas projected for a model that needs it."
-  (let* ((functions (map 'list (lambda (wrapper) (gethash "function" wrapper)) (or tools #())))
-         (advertised (remove-if (lambda (fn) (member (gethash "name" fn) +native-tool-names+ :test #'equal))
-                                functions))
-         (write (find "write" functions :key (lambda (fn) (gethash "name" fn)) :test #'equal)))
-    (when advertised
-      (loop for fn in (if write (append advertised (list write)) advertised)
-            for name = (gethash "name" fn)
-            for schema = (let ((raw (gethash "parameters" fn)))
-                           (cond ((not (hash-table-p raw))
-                                  (nlk:json-object "type" "object" "properties" (make-hash-table :test #'equal)
-                                                   "required" #()))
-                                 ((tool-schema-projection-p model-id) (project-schema (dereference raw raw)))
-                                 (t raw)))
-            collect (cons name (mcp-tool-definition name (or (gethash "description" fn) "") schema))))))
+  "buildMcpToolDefinitions for an external executor: every one of Nodecode's
+TOOLS (chat wrappers) as ((NAME . McpToolDefinition) ...), since the run
+drives no tool natively (+ALLOWED-TOOLS+), schemas projected for a model
+that needs it."
+  (let ((functions (map 'list (lambda (wrapper) (gethash "function" wrapper)) (or tools #()))))
+    (loop for fn in functions
+          for name = (gethash "name" fn)
+          for schema = (let ((raw (gethash "parameters" fn)))
+                         (cond ((not (hash-table-p raw))
+                                (nlk:json-object "type" "object" "properties" (make-hash-table :test #'equal)
+                                                 "required" #()))
+                               ((tool-schema-projection-p model-id) (project-schema (dereference raw raw)))
+                               (t raw)))
+          collect (cons name (mcp-tool-definition name (or (gethash "description" fn) "") schema)))))
 
 (defun request-rules (system)
   "buildCursorRequestContextRules: the system prompt as an always-applied rule."
@@ -557,7 +582,8 @@ cached checkpoint (a rotated conversation)."
          (images (and active (user-images items)))
          (system-ids (system-blobs blobs system))
          (state (conversation-state-for messages blobs system-ids active model-id
-                                        (and (not fresh) (conv-state conversation))))
+                                        (and (not fresh) (conv-state conversation))
+                                        :system system))
          (action (conversation-action (and active (or (plusp (length (nlk:trimmed text))) images)
                                            (user-message text (uuid) images)))))
     (multiple-value-bind (base-id details-id parameters max-mode) (resolve-wire-model model-id wire-id mode)
@@ -952,6 +978,7 @@ final step's completion after answer text with no call left open."
          (headers (append (client-headers token :content-type "application/connect+proto")
                           `(("connect-protocol-version" . "1")
                             ("x-request-id" . ,request-id)
+                            (,+allowed-tools-header+ . ,+allowed-tools+)
                             ("x-cursor-streaming" . "true"))))
          (proxy (nle::effective-provider-config-proxy config))
          (seconds (nle::effective-provider-config-request-timeout config))
