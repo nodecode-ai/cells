@@ -3478,10 +3478,57 @@ the one active there last."
   ;; A peer's line that names this bot is the same conversation's: it
   ;; steers the turn running in its thread, or is that lane's next turn --
   ;; never a fork blind to the work the thread holds.
+  (when (conversation-surface host candidate)
+    (thread-lane host candidate target)))
+
+(defun conversation-surface (host candidate &aux (target (channel-target candidate)))
+  "The key of the one conversation CANDIDATE was said on -- a direct message,
+a thread the bot takes part in, or a peer's line in its thread -- or NIL on a
+surface of many conversations."
   (when (or (equal "direct_message" (source-field candidate "chat_kind"))
             (candidate-joined-p candidate)
             (candidate-peer-p candidate))
-    (thread-lane host candidate target)))
+    (list (host-id host) (getf target :channel-id) (getf target :thread-id))))
+
+;;; --- a conversation's lane opens once ------------------------------------------
+;;; A line on a conversation surface with no live lane opens one, and it
+;;; does so off the adapter thread (ANSWER-MESSAGE). A second line that
+;;; arrives before that lane exists -- one answer the platform carried as two
+;;; messages, two lines typed at once -- would find no lane either and open
+;;; one of its own, and two turns would run side by side on one thread, each
+;;; blind to the other's half (2026-12-10: a peer's reply split 367 ms apart
+;;; woke two lanes in one thread, both writing the same files). So the first
+;;; line notes an OPENING on its surface, and every line after it waits
+;;; behind that opening until the lane exists, then talks to it as any line
+;;; there does: it steers the turn running, or is the lane's next turn.
+
+(defvar *surface-openings* (make-hash-table :test #'equal :synchronized t)
+  "Each conversation surface a lane is opening on, keyed as
+CONVERSATION-SURFACE: the candidates that reached it meanwhile, newest
+first.")
+
+(defun open-or-hold (surface candidate)
+  "Whether CANDIDATE waits behind the lane opening on SURFACE (:HELD), or
+opens it (:OPEN), the opening noted."
+  (sb-ext:with-locked-hash-table (*surface-openings*)
+    (multiple-value-bind (held present) (gethash surface *surface-openings*)
+      (cond (present
+             (setf (gethash surface *surface-openings*) (cons candidate held))
+             :held)
+            (t (setf (gethash surface *surface-openings*) '())
+               :open)))))
+
+(defun settle-opening (host surface)
+  "The lane opening on SURFACE is open, or failed to: every line that waited
+behind it is answered now, in the order it came."
+  ;; Each is answered as a line arriving now would be: the lane that opened
+  ;; is the surface's live one (CONVERSATION-LANE), and an opening that
+  ;; failed leaves the first of them to open the next.
+  (let ((held (sb-ext:with-locked-hash-table (*surface-openings*)
+                (prog1 (gethash surface *surface-openings*)
+                  (remhash surface *surface-openings*)))))
+    (dolist (candidate (reverse held))
+      (answer-message host candidate))))
 
 (defun thread-lane (host candidate &optional (target (channel-target candidate)))
   "HOST's live lane on the surface CANDIDATE was said on, TARGET, or NIL: the
@@ -3576,7 +3623,12 @@ lane running a turn there, else the one active there last."
               (lane-id (and anchor
                             (lane-id
                              (room-session-id (platform-session-prefix host.platform) candidate)
-                             anchor))))
+                             anchor)))
+              ;; The one conversation this line would open a lane on, which
+              ;; a line already opening it holds the next ones behind.
+              (surface (and (not own-thread-p) (conversation-surface host candidate))))
+         (when (and surface (eq :held (open-or-hold surface candidate)))
+           (return-from answer-message nil))
                   ;; The lane id IS the message id, so a redelivered event finds its own lane
          ;; already interned, and a lane that moved into a thread is addressed by that
          ;; message too (BIND-LANE-ADDRESS, at admission), so the address book catches
@@ -3604,14 +3656,21 @@ lane running a turn there, else the one active there last."
                    (lambda ()
                      (if own-thread-p
                          (start-threaded-ask host candidate lane-id)
-                         (nlk:with-cleanup ((release-ask-claim host anchor))
+                         (nlk:with-cleanup ((release-ask-claim host anchor)
+                                            (when surface
+                                              (settle-opening host surface)))
                            (let ((ask (build-ask host candidate lane-id nil
                                                  :ambient-room parent-room)))
                              (setf (ask-message-id ask) anchor)
                              (gate-ask host ask)))))))
              (unless (and (or own-thread-p parent-room) host.worker
                           (delivery-worker-enqueue host.worker thunk))
-               (funcall thunk)))))))))
+               (funcall thunk))
+             (return-from answer-message nil)))
+         ;; No lane opens -- the line is one a lane already took, or another
+         ;; delivery has it in flight: what waited behind it goes on.
+         (when surface
+           (settle-opening host surface)))))))
 
 (defun answer-card (host candidate line &aux (card (or (source-field candidate "card_text") ""))
                                               (mark (format nil "Answered: ~a" line)))

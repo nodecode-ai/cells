@@ -986,6 +986,43 @@ semaphore."
         (is (null (nck::answer-message host (line "42" "6"))))
         (is (null (plan-matching (recorded-plans executor) :label "send_message")))))))
 
+(deftest channel-thread-a-line-split-in-two-is-one-lane ()
+  ;; One line the platform carried as two messages a moment apart -- a peer's
+  ;; answer past the message limit, two lines typed at once -- reaches a
+  ;; joined thread whose lane was reaped. Each half opens its lane off the
+  ;; adapter thread, so neither finds the other's there: the second still
+  ;; talks to the lane the first opened, after it, never to a second lane
+  ;; running beside it on the same thread.
+  (with-ask-host (host thread-ask-host :answers ("one" "two" "three") :responses (replies "42")
+                  :name "thread-split-line")
+    (setf (nck:host-policy host)
+          (channel-policy :allowed-channels '("100") :channel-match :discord))
+    (let ((held (bt2:make-semaphore))
+          (lanes (nck:host-lanes host)))
+      ;; A busy worker: both halves are taken before either opens a lane.
+      (nck:delivery-worker-enqueue (nck:host-worker host)
+                                   (lambda () (bt2:wait-on-semaphore held :timeout 10)))
+      (flet ((half (message text)
+               (let ((candidate (test-candidate :thread "42" :parent "100" :message message
+                                                :text text)))
+                 (setf (gethash "joined" (gethash "source" candidate)) t)
+                 (nck:handle-candidate host candidate)))
+             (thread-lanes (&aux (found '()))
+               (nck:map-lanes lanes (lambda (lane)
+                                      (when (equal "42" (getf (nck:lane-target lane) :thread-id))
+                                        (push lane found))))
+               found))
+        (half "6" "the first half")
+        (half "7" "and the second half")
+        (bt2:signal-semaphore held)
+        (is (await (:timeout 20)
+              (and (or (nck:find-lane lanes "chat-100-t42-m7")
+                       (<= 2 (count-session-events "chat-100-t42-m6" "turn.input_committed")))
+                   (notany #'nck:lane-active-turn-id (thread-lanes)))))
+        (is (null (nck:find-lane lanes "chat-100-t42-m7")) "the second half opened no lane")
+        (is (equal '("chat-100-t42-m6") (mapcar #'nck:lane-session-id (thread-lanes))))
+        (is (= 2 (count-session-events "chat-100-t42-m6" "turn.input_committed")) "both halves reached the first's lane")))))
+
 (deftest channel-thread-a-follow-up-in-the-thread-is-its-lanes-next-turn ()
   ;; End to end: the ask opens its thread and answers there; the asker types a
   ;; follow-up in the thread with no mention, and it runs as the same lane's
