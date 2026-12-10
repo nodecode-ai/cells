@@ -692,6 +692,27 @@ pings (DISCORD-ROLE-BOTS)."
                             collect (nlk:json-object "id" id "name" name))
                       'vector))))
 
+(defparameter +discord-thread-starter-type+ 21
+  "The type of Discord's notice inside a thread opened off a message: it
+carries that message as its referenced_message.")
+
+(defun thread-opening-candidates (body bot-user-id)
+  "The candidates BODY -- a thread's messages as THREAD-OPENING-PLAN reads
+them, newest first -- holds, oldest first: the post the thread opened from,
+which Discord's notice in the thread carries, then each message said there."
+  ;; A forum post's first message is the thread's own, its id the thread's,
+  ;; and reads as any other; the notice of anything else is no line.
+  (loop for message in (sort (coerce (if (vectorp body) body #()) 'list) #'<
+                             :key (lambda (message)
+                                    (or (parse-integer (or (nlk:json-value message :string "id") "")
+                                                       :junk-allowed t)
+                                        0)))
+        for said = (if (eql (nlk:json-value message :integer "type") +discord-thread-starter-type+)
+                       (nlk:json-value message :object "referenced_message")
+                       message)
+        for candidate = (and said (discord-message-candidate said bot-user-id))
+        when candidate collect candidate))
+
 (defun discord-message-candidate (data bot-user-id)
   "DATA — the d object of a MESSAGE_CREATE or a MESSAGE_UPDATE dispatch —
 as the one candidate shape admission reads: the words, the attachments, and the

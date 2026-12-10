@@ -105,6 +105,7 @@ it over any platform, and the /channels status surface.")
    #:platform-plan-thread #:platform-plan-delete-thread #:platform-plan-close-thread #:platform-edit-spent-p #:platform-closed-note
    #:platform-close-refusal #:platform-plan-control-followup
    #:platform-thread-of-refusal
+   #:platform-plan-thread-opening #:platform-thread-opening-of
    #:platform-tables
    #:platform-thread-id-of
    #:platform-thread-link #:platform-plan-file #:+reaction-seen+

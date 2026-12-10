@@ -1057,3 +1057,23 @@ whose d object is D-JSON. KEYS reach the router as they are."
         (is (not (may "t6")) "and taken back, the deny holds again")
         (event "GUILD_UPDATE" "{\"id\": \"g1\", \"owner_id\": \"999\", \"roles\": [{\"id\": \"500\", \"permissions\": \"0\"}]}")
         (is (may "t6") "the guild's owner may do anything")))))
+
+(deftest channel-discord-a-thread-read-back-is-its-opening-post-then-its-lines ()
+  ;; GET /channels/<thread>/messages answers newest first, Discord's notice
+  ;; of the post the thread opened from among it: the candidates are that
+  ;; post -- the notice's referenced message, its id the thread's -- then
+  ;; each line said there, oldest first. The names it learns stay its own.
+  (let* ((ncd::*discord-user-names* (make-hash-table :test #'equal))
+         (body (cell-json "[{\"id\": \"45\", \"type\": 0, \"channel_id\": \"40\",
+                              \"content\": \"tell me whats the issue here\",
+                              \"author\": {\"id\": \"u1\", \"username\": \"mike\"}},
+                             {\"id\": \"41\", \"type\": 21, \"channel_id\": \"40\", \"content\": \"\",
+                              \"author\": {\"id\": \"u1\", \"username\": \"mike\"},
+                              \"referenced_message\": {\"id\": \"40\", \"type\": 0, \"channel_id\": \"c1\",
+                                \"guild_id\": \"g1\", \"content\": \"watch: models.dev#14944 (open)\",
+                                \"author\": {\"id\": \"999\", \"username\": \"yellow\", \"bot\": true}}}]"))
+         (said (ncd::thread-opening-candidates body "999")))
+    (is (equal '("40" "45") (mapcar (lambda (c) (nck:source-field c "message_id")) said)))
+    (is (equal "watch: models.dev#14944 (open)" (gethash "text" (first said))))
+    (is (search "/channels/40/messages?before=45&limit="
+                (nck:request-plan-path (ncd::thread-opening-plan "40" "45"))))))
