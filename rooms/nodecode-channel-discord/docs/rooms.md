@@ -273,7 +273,12 @@ said there. The record is what lets the bot remember earlier exchanges.
 - When a turn ends, the ask and its answer are written back to the room as
   one exchange, so the next ask sees them.
 - Context (messages that were not asks) is held, up to 40 lines of 300
-  characters, and rides into the next ask.
+  characters, and rides into the next ask. In a thread that is the
+  channel's context and then the thread's own.
+- The first ask in a thread the bot has no record of (someone else's
+  thread, opened off any message, the bot's own posts included) also reads
+  the thread back: the message it was opened from and up to 40 messages
+  before the ask.
 - A thread's record starts from the channel's record as it stood when the
   thread was made. The thread's exchanges are also written to the channel's
   record, so a later thread sees earlier threads' conversations. The model

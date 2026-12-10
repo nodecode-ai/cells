@@ -1048,6 +1048,18 @@ or NIL for the kit's words: open again once anyone writes in it.")
 this bot cannot close THREAD-ID (PLATFORM-PLAN-CLOSE-THREAD answers NIL
 there) -- who can, in its own terms -- or NIL for the kit's words.")
 
+(nlk:define-side-table platform-plan-thread-opening (:test #'eq :weakness :key :synchronized t)
+  "A PLATFORM's (thread-id message-id &key timeout-seconds) => the plan that
+reads what THREAD-ID held before MESSAGE-ID: the post it opened from and the
+lines said in it (THREAD-OPENING). NIL where the platform cannot read a thread
+back: a lane opening there has only what the room heard.")
+
+(nlk:define-side-table platform-thread-opening-of (:test #'eq :weakness :key :synchronized t)
+  "A PLATFORM's (body) => the candidates the BODY of a
+PLATFORM-PLAN-THREAD-OPENING execution holds, oldest first, each as the
+adapter normalizes a message: the post the thread opened from, its id the
+thread's own, then each line said there.")
+
 (nlk:define-side-table platform-plan-control-followup (:test #'eq :weakness :key :synchronized t)
   "A PLATFORM's (payload &key text timeout-seconds) => the plans that tell
 the presser of PAYLOAD, alone, TEXT after the press has been answered -- or
@@ -2600,13 +2612,55 @@ next ask."
   ;; only when an ask carries the chatter: a voice note is what a room says as
   ;; much as a typed line is, and a question about it comes after.
   ;; NOTE-AMBIENT buffers nothing for a candidate with no line.
+  (note-ambient host
+                (room-session-id (platform-session-prefix host.platform) candidate)
+                (ambient-entry host candidate)))
+
+(defun ambient-entry (host candidate &key (cap +room-ambient-line-cap+))
+  "CANDIDATE as one entry of a room's chatter (NOTE-AMBIENT): its line, its
+text capped at CAP, or (LINE . RECORDINGS) for a message whose recordings
+ride with it; NIL for a message with no line."
   (let* ((recordings (remove-if-not #'recording-attachment-p
                                     (candidate-attachments candidate)))
-         (line (host-speaker-line host candidate :cap +room-ambient-line-cap+
-                                                 :attachments recordings)))
-    (note-ambient host
-                  (room-session-id (platform-session-prefix host.platform) candidate)
-                  (if (and line recordings) (cons line recordings) line))))
+         (line (host-speaker-line host candidate :cap cap :attachments recordings)))
+    (if (and line recordings) (cons line recordings) line)))
+
+(defun thread-opening (host candidate room &aux (thread (source-field candidate "thread_id"))
+                                                (message-id (source-field candidate "message_id")))
+  "(values OPENING READ-P) for the ask CANDIDATE typed inside a thread whose
+ROOM has no record yet: what the thread held before the ask, read from the
+platform (PLATFORM-PLAN-THREAD-OPENING), oldest first, each (MESSAGE-ID .
+ENTRY) as the room's chatter is buffered -- the post the thread opened from,
+then the lines said there. READ-P is NIL where nothing was read: a room with a
+record, a platform that cannot read a thread back, or a read that failed."
+  ;; A thread the bot took part in reaches its lane by the room's fork. One it
+  ;; never did has no record, and its fork holds only the channel: a person
+  ;; opened it off a post the bot made outside any lane -- which the room
+  ;; never hears, a bot's own line -- said what they wanted there, and only
+  ;; then named the bot, whose lane opened with neither (2026-12-10). The
+  ;; read is the thread as it stands, so it also holds what a restart lost of
+  ;; what the room heard there. The post the thread opened from -- its id is
+  ;; the thread's -- is capped as the message a reply answers is: it is what
+  ;; the thread is about.
+  (when (and thread message-id (not (nlk:session-exists-p room)))
+    (let ((plan (host-plan host #'platform-plan-thread-opening thread message-id))
+          (read (platform-thread-opening-of host.platform)))
+      (when (and plan read)
+        (let ((result (execute-plan host.executor plan)))
+          (if (execution-ok-p result)
+              (values (loop for said in (funcall read (execution-body result))
+                            for id = (source-field said "message_id")
+                            for entry = (ambient-entry host said
+                                                       :cap (if (equal id thread)
+                                                                +reply-context-cap+
+                                                                +room-ambient-line-cap+))
+                            when (and id entry (not (equal id message-id)))
+                              collect (cons id entry))
+                      t)
+              (progn
+                (warn "~a: could not read back thread ~a: ~a"
+                      (platform-id host.platform) thread (execution-error result))
+                nil)))))))
 
 (defun attachment-key (attachment)
   "What makes two attachment entries one file: the platform's id for it,
@@ -2647,13 +2701,17 @@ answered and the line it said. NIL for a message, whose id is its own key."
             (nlk:short-digest (candidate-said host candidate) 8))))
 
 (defun build-ask (host candidate lane-session-id continue-p
-                  &key ambient-room)
+                  &key ambient-room (opening nil opening-p))
   "The ask CANDIDATE opens, under LANE-SESSION-ID."
   ;; CONTINUE-P marks it as the next turn of a lane that exists. AMBIENT-ROOM
-  ;; names where the chatter that rides in with the ask is taken from,
-  ;; defaulting to its own room: a thread the kit just opened for an ask takes
-  ;; the PARENT channel's, because the thread's own record starts with this
-  ;; very ask. Nothing else rides in: the conversation the question was born
+  ;; names the PARENT channel of an ask in a thread, whose chatter rides in
+  ;; first: a thread the kit just opened for an ask has nothing of its own
+  ;; yet, its record starting with this very ask, and one a person opened has
+  ;; the lines said there before the bot was named, which ride in after it --
+  ;; they are what the mention points at. OPENING, THREAD-OPENING's read of a
+  ;; thread the room has no record of, stands in for the thread's own chatter,
+  ;; less the lines the parent's already carries. Nothing else rides in: the
+  ;; conversation the question was born
   ;; out of reaches the lane by the fork — the room chain composes it message
   ;; by message, each in its own user turn — never as text pasted into this
   ;; ask. The contract says how the room reaches the lane — every line, or
@@ -2667,7 +2725,18 @@ answered and the line it said. NIL for a message, whose id is its own key."
          (agent (if lane
                     lane.agent
                     (values (agent-for host room (channel-target candidate) (candidate-source candidate)))))
-         (ambient (drain-ambient host (or ambient-room room))))
+         (parent (and ambient-room (not (equal ambient-room room))
+                      (drain-ambient host ambient-room)))
+         (own (drain-ambient host room))
+         (ambient (append parent
+                          (if opening-p
+                              (loop for (id . entry) in opening
+                                    for tag = (format nil "[m~a " id)
+                                    unless (find-if (lambda (heard)
+                                                      (search tag (if (consp heard) (car heard) heard)))
+                                                    parent)
+                                      collect entry)
+                              own))))
     (multiple-value-bind (ask-line line-anchors)
         (host-speaker-line host candidate :attachments (candidate-attachments candidate)
                                           :reply-context t
@@ -3595,9 +3664,11 @@ lane running a turn there, else the one active there last."
          (line (let ((said (candidate-said host candidate)))
                  (or (asked-reply host candidate said) said)))
          ;; An ask typed INSIDE an existing thread carries the parent
-         ;; channel's live chatter, exactly as a thread-opening ask does; the
-         ;; conversation itself is the fork's, never text read back. The
-         ;; target's :CHANNEL-ID is that parent channel.
+         ;; channel's live chatter, exactly as a thread-opening ask does, and
+         ;; then the thread's own; the conversation itself is the fork's,
+         ;; never text read back -- unless the room has no record of the
+         ;; thread, which it then reads (THREAD-OPENING). The target's
+         ;; :CHANNEL-ID is that parent channel.
          (parent-room (room-parent-session-id host target)))
     (cond
       ((slash-line-p line)
@@ -3659,8 +3730,16 @@ lane running a turn there, else the one active there last."
                          (nlk:with-cleanup ((release-ask-claim host anchor)
                                             (when surface
                                               (settle-opening host surface)))
-                           (let ((ask (build-ask host candidate lane-id nil
-                                                 :ambient-room parent-room)))
+                           (let ((ask (multiple-value-bind (opening read-p)
+                                          (and parent-room
+                                               (thread-opening
+                                                host candidate
+                                                (room-session-id
+                                                 (platform-session-prefix host.platform)
+                                                 candidate)))
+                                        (apply #'build-ask host candidate lane-id nil
+                                               :ambient-room parent-room
+                                               (and read-p (list :opening opening))))))
                              (setf (ask-message-id ask) anchor)
                              (gate-ask host ask)))))))
              (unless (and (or own-thread-p parent-room) host.worker

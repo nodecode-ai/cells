@@ -167,7 +167,13 @@ names that one."
         ;; thread Discord has archived would reopen it -- and a refusal follows
         ;; it privately; a Close the bot cannot keep says who can.
         (nck::platform-plan-control-followup platform) #'interaction-followup-plans
-        (nck::platform-close-refusal platform) #'close-refusal-text)
+        (nck::platform-close-refusal platform) #'close-refusal-text
+        ;; A lane opening in a thread the room never heard -- a person's,
+        ;; off the bot's own post -- reads what the thread held before its
+        ;; ask (NCK::THREAD-OPENING).
+        (nck::platform-plan-thread-opening platform) #'thread-opening-plan
+        (nck::platform-thread-opening-of platform)
+        (lambda (body) (thread-opening-candidates body bot-user-id)))
   platform)
 
 (defun discord-platform-record (bot-user-id application-id)

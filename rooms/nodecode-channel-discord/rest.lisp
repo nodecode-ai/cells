@@ -678,6 +678,19 @@ holds it now."
   (rest-plan "GET" (format nil "/channels/~a/messages/~a" channel-id message-id)
              "read_message" t timeout-seconds))
 
+(defparameter +thread-opening-messages+ 40
+  "How many of a thread's messages before an ask a lane opening there reads
+(THREAD-OPENING-PLAN): as many lines as a room's chatter keeps.")
+
+(defun thread-opening-plan (thread-id message-id &key (timeout-seconds 30))
+  "GET /channels/<thread>/messages?before=<message>: what THREAD-ID held
+before MESSAGE-ID, newest first, Discord's notice of the post it opened from
+among it."
+  ;; Retried: a read changes nothing.
+  (rest-plan "GET" (format nil "/channels/~a/messages?before=~a&limit=~d"
+                           thread-id message-id +thread-opening-messages+)
+             "read_thread" t timeout-seconds))
+
 (defun message-restate-plan (channel-id message-id flags &key (timeout-seconds 30))
   "PATCH /channels/<channel>/messages/<message> {flags}: the one flag a bot may
 set on another member's message, SUPPRESS_EMBEDS, written as FLAGS holds it.

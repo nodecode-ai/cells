@@ -1203,3 +1203,69 @@ semaphore."
           (is (await-plan executor :content "fixed"))
           (is (null (recorded-plan executor "rename_thread")))
           (is (null asked)))))))
+
+(defun thread-reading-platform (said)
+  "The thread test platform that reads a thread back: each of SAID, a plist
+of TEST-CANDIDATE keys, is one message the thread held, oldest first."
+  (let ((platform (test-platform :threads t)))
+    (setf (nck:platform-plan-thread-opening platform)
+          (lambda (thread-id message-id &key timeout-seconds)
+            (nck:rest-plan "GET" (format nil "/rooms/~a/messages?before=~a" thread-id message-id)
+                           "read_thread" t timeout-seconds))
+          (nck:platform-thread-opening-of platform)
+          (lambda (body)
+            (declare (ignore body))
+            (mapcar (lambda (keys) (apply #'test-candidate keys)) said)))
+    platform))
+
+(deftest channel-thread-a-lane-opening-in-a-thread-it-never-heard-reads-it ()
+  ;; A person opened thread 42 off a post the bot made outside any lane, said
+  ;; what they wanted there unmentioned, then named the bot alone: the room
+  ;; has no record of the thread, so the lane's first ask reads it back --
+  ;; the post it opened from, the line before the mention -- and carries both
+  ;; ahead of its own line (2026-12-10, a bare mention whose ask carried
+  ;; nothing else).
+  (with-ask-host (host thread-ask-host
+                  :platform (thread-reading-platform
+                             '((:channel "100" :message "42" :user "999" :user-name "bot"
+                                :text "QA-ALERT watch: models.dev#14944 (open)")
+                               (:thread "42" :parent "100" :message "5"
+                                :text "tell me whats the issue here")))
+                  :answers ("the PR is still open")
+                  :responses (list (nck:make-scripted-response 200 #()) (reply 200 "id" "p1"))
+                  :name "thread-never-heard")
+    (setf (nck:host-policy host)
+          (channel-policy :allowed-channels '("100") :channel-match :discord))
+    (thread-ask host "<@999>" :thread "42" :parent "100" :message "6")
+    (is (await-plan executor :label "send_message"))
+    (is (search "/rooms/42/messages?before=6"
+                (nck:request-plan-path (recorded-plan executor "read_thread"))))
+    (is-present (lane (await-lane host "chat-100-t42-m6")) "the lane opened in the thread"
+      (let* ((prompt (nck:lane-prompt lane))
+             (alert (search "QA-ALERT" prompt))
+             (asked (search "tell me whats the issue here" prompt))
+             (mention (search "[m6 " prompt)))
+        (is (and alert asked mention (< alert asked mention)))))))
+
+(deftest channel-thread-an-ask-in-a-thread-carries-the-thread-s-own-chatter ()
+  ;; A line said in a thread nobody addressed to the bot is chatter of the
+  ;; THREAD's room, and the ask typed there next carries it -- after the
+  ;; parent channel's, which an ask in a thread carries too. A platform that
+  ;; cannot read a thread back relies on this alone.
+  (with-ask-host (host thread-ask-host
+                  :answers ("the answer")
+                  :responses (replies "p1")
+                  :name "thread-own-chatter")
+    (setf (nck:host-policy host)
+          (channel-policy :allowed-channels '("100") :channel-match :discord))
+    (nck:observe-candidate host (test-candidate :channel "100" :message "3" :user-name "bob"
+                                                :text "the deploy is red"))
+    (nck:observe-candidate host (test-candidate :thread "42" :parent "100" :message "5"
+                                                :text "tell me whats the issue here"))
+    (thread-ask host "<@999>" :thread "42" :parent "100" :message "6")
+    (is (await-plan executor :label "send_message"))
+    (is-present (lane (await-lane host "chat-100-t42-m6")) "the lane opened in the thread"
+      (let* ((prompt (nck:lane-prompt lane))
+             (parent (search "the deploy is red" prompt))
+             (own (search "tell me whats the issue here" prompt)))
+        (is (and parent own (< parent own)))))))
