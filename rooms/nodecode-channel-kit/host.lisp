@@ -4633,7 +4633,7 @@ an ask, or rejected with its reason on the status surface."
              (candidate-operator-p host candidate))
     (answer-message host candidate)
     (return-from handle-candidate :answer))
-  (when (or (plusp (length text)) attachments)
+  (when (or (plusp (length text)) (candidate-embed-text candidate) attachments)
     (set-channel-status (host-id host) :last-event-at-ms
                         (* 1000 (- (get-universal-time) nlk:+unix-epoch+)))
     ;; when it was sent, before anything reads its line: the bracket carries it

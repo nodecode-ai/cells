@@ -644,6 +644,59 @@ to hear (NCK::RECORDING-ATTACHMENT-P)."
                                                   (nlk:json-value attachment :number "duration_secs"))))
                  'vector))))
 
+(defun trimmed-embed-text (value)
+  "VALUE trimmed when it is a non-empty string, else NIL."
+  (when (stringp value)
+    (let ((trimmed (nlk:trimmed value)))
+      (and (plusp (length trimmed)) trimmed))))
+
+(defun discord-embed-field-text (field)
+  "One Discord embed field (name and value) as a piece of text, or NIL when empty."
+  (when (hash-table-p field)
+    (let ((name (trimmed-embed-text (nlk:json-value field :string "name")))
+          (value (trimmed-embed-text (nlk:json-value field :string "value"))))
+      (cond ((and name value) (format nil "~a: ~a" name value))
+            (name name)
+            (value value)))))
+
+(defun discord-one-embed-text (embed &optional content)
+  "One rich Discord embed object as plain text prefixed with \"[embed] \", or
+NIL for auto-generated link/media previews and embeds carrying no text."
+  ;; Bots and webhooks send rich embeds (type "rich", or omitted in minimal
+  ;; fixtures). Link and media unfurls carry another type (article, link,
+  ;; image, video, gifv) and are skipped so pasting a URL does not flood the
+  ;; room with page boilerplate.
+  (when (hash-table-p embed)
+    (let ((kind (nlk:json-value embed :string "type")))
+      (when (or (null kind) (equal kind "rich"))
+        (let* ((author (trimmed-embed-text (nlk:json-value embed :string "author" "name")))
+               (title (trimmed-embed-text (nlk:json-value embed :string "title")))
+               (description (trimmed-embed-text (nlk:json-value embed :string "description")))
+               (fields (loop for field across (or (nlk:json-value embed :array "fields") #())
+                             for text = (discord-embed-field-text field)
+                             when text collect text))
+               (footer (trimmed-embed-text (nlk:json-value embed :string "footer" "text")))
+               (url (trimmed-embed-text (nlk:json-value embed :string "url")))
+               (extra-url (and url
+                               (not (and (stringp content) (search url content)))
+                               (not (and description (search url description)))
+                               url))
+               (parts (remove nil (append (list author title description)
+                                          fields
+                                          (list footer extra-url)))))
+          (when parts
+            (format nil "[embed] ~{~a~^ | ~}" parts)))))))
+
+(defun discord-embeds-text (message)
+  "The rich embeds MESSAGE carries, each as one \"[embed] ...\" line, or NIL
+when it carries none."
+  (let* ((content (nlk:json-value message :string "content"))
+         (lines (loop for embed across (or (nlk:json-value message :array "embeds") #())
+                      for line = (discord-one-embed-text embed content)
+                      when line collect line)))
+    (when lines
+      (format nil "~{~a~^~%~}" lines))))
+
 ;;; --- who a message names ---------------------------------------------------------
 ;;; A mention is <@id> on the wire; the line the model reads spells it @name
 ;;; (DISCORD-STRIP-MENTION), and a message that names other bots beside this
@@ -735,6 +788,12 @@ source coordinates, the reply gesture included."
                            (and (plusp (length snapshots))
                                 (nlk:json-value (aref snapshots 0) :object "message")))))
          (own (or (nlk:json-value data :string "content") ""))
+         (own-embeds (discord-embeds-text data))
+         (forwarded-embeds (and forwarded (discord-embeds-text forwarded)))
+         (embeds (cond ((and own-embeds forwarded-embeds)
+                        (format nil "~a~%~a" own-embeds forwarded-embeds))
+                       (t (or own-embeds forwarded-embeds))))
+         (ref-embeds (and ref (discord-embeds-text ref)))
          (type (nlk:json-value data :integer "type"))
          (bots (discord-mentioned-bots data bot-user-id)))
     (note-thread-channel (nlk:json-value data :any "thread"))
@@ -749,10 +808,12 @@ source coordinates, the reply gesture included."
              (parent-channel (when thread (or parent channel-id))))
         (nlk:json-object
          "text" (if forwarded
-                    (format nil "~@[~a~%~][forwarded message] ~a"
-                            (and (plusp (length own)) own)
-                            (or (nlk:json-value forwarded :string "content") ""))
+                    (let ((said (or (nlk:json-value forwarded :string "content") "")))
+                      (format nil "~@[~a~%~][forwarded message]~@[ ~a~]"
+                              (and (plusp (length own)) own)
+                              (and (plusp (length said)) said)))
                     own)
+         :when embeds "embed_text" embeds
          "attachments" (let ((own (discord-attachments data))
                              (theirs (and forwarded (discord-attachments forwarded))))
                          (if theirs (concatenate 'vector own theirs) own))
@@ -761,6 +822,7 @@ source coordinates, the reply gesture included."
                            "user_id" (nlk:json-value ref :string "author" "id")
                            "user_name" (nlk:json-value ref :string "author" "username")
                            "text" (or (nlk:json-value ref :string "content") "")
+                           :when ref-embeds "embed_text" ref-embeds
                            ;; A reply to a voice note is about what it says.
                            "attachments" (discord-attachments ref)))
          "source"

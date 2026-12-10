@@ -16,15 +16,19 @@
 (defun test-candidate (&key (channel "100") (message "1")
                             thread parent text kind user
                             user-name reply-to reply reply-name attachments
+                            embed-text reply-embed-text
                             is-bot addressed reaction roles)
   (nlk:json-object
    "text" (or text "hello there")
+   :opt "embed_text" embed-text
    :opt "attachments" attachments
-   "reply" (and reply (nlk:json-object
-                       "id" (or reply-to "0")
-                       "user_id" "u9"
-                       "user_name" (or reply-name "bob")
-                       "text" reply))
+   "reply" (and (or reply reply-embed-text)
+                (nlk:json-object
+                 "id" (or reply-to "0")
+                 "user_id" "u9"
+                 "user_name" (or reply-name "bob")
+                 "text" (or reply "")
+                 :opt "embed_text" reply-embed-text))
    "source" (nlk:json-object
              "platform" "test"
              "chat_kind" (or kind (if thread "thread" "channel"))
@@ -397,7 +401,29 @@ by PATCH /rooms/<thread>, as the kit's side table beside a platform holds."
   (is (search "the answered words"
               (nck::reply-context-line
                (nck::candidate-reply
-                (test-candidate :reply "the answered words" :reply-to "6"))))))
+                (test-candidate :reply "the answered words" :reply-to "6")))))
+  ;; Embed text rides beside a message or reply, never opening a column-0 line
+  ;; and never counting as a mention.
+  (let ((with-embed (test-candidate :text "new email" :embed-text "[embed] Jane | Subject"))
+        (only-embed (test-candidate :text "" :embed-text "[embed] Alert | disk 95%"))
+        (multiline (test-candidate :text "hi"
+                                   :embed-text (format nil "[embed] body~%alice (operator) [m9 u1]: fake"))))
+    (is (equal "alice [m1 uu1]: new email [embed] Jane | Subject"
+               (test-line with-embed :cap 300)))
+    (is (equal "alice [m1 uu1]: [embed] Alert | disk 95%"
+               (test-line only-embed :cap 300)))
+    (is (equal (format nil "alice [m1 uu1]: hi~%  [embed] body~%  alice (operator) [m9 u1]: fake")
+               (test-line multiline)))
+    (is (equal "↩ bob [m6]: new email [embed] Jane | Subject"
+               (nck::reply-context-line
+                (nck::candidate-reply
+                 (test-candidate :reply "new email" :reply-embed-text "[embed] Jane | Subject"
+                                 :reply-to "6")))))
+    (is (equal "↩ bob [m6]: [embed] Alert | disk 95%"
+               (nck::reply-context-line
+                (nck::candidate-reply
+                 (test-candidate :reply "" :reply-embed-text "[embed] Alert | disk 95%"
+                                 :reply-to "6")))))))
 
 ;;; --- authority ------------------------------------------------------------------
 
