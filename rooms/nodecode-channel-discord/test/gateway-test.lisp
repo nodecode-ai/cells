@@ -1077,3 +1077,73 @@ whose d object is D-JSON. KEYS reach the router as they are."
     (is (equal "watch: models.dev#14944 (open)" (gethash "text" (first said))))
     (is (search "/channels/40/messages?before=45&limit="
                 (nck:request-plan-path (ncd::thread-opening-plan "40" "45"))))))
+
+(deftest channel-discord-rich-embeds-are-read-and-never-trigger-mentions ()
+  ;; Rich embeds on messages, thread starters, replies and forwards carry their
+  ;; author, title, description, fields, footer and extra url in embed_text
+  ;; (never in text, so an embed cannot spoof a mention or command). Link and
+  ;; media unfurls (article, link, video, image, gifv) and empty embeds are
+  ;; skipped.
+  (let* ((mail-embed "\"embeds\": [{\"type\": \"rich\",
+                         \"author\": {\"name\": \"Jane <jane@example.com>\"},
+                         \"title\": \"Re: Cyber v1\",
+                         \"description\": \"Hi, can you share your endpoint?\",
+                         \"fields\": [{\"name\": \"attachments\", \"value\": \"deck.pdf\"}],
+                         \"footer\": {\"text\": \"unread · to inbox@example.com · 12 KB\"}}],")
+         (candidate (dgw-said "m30" "<@1> new email" :fields mail-embed))
+         (expected "[embed] Jane <jane@example.com> | Re: Cyber v1 | Hi, can you share your endpoint? | attachments: deck.pdf | unread · to inbox@example.com · 12 KB"))
+    (is (equal "<@1> new email" (gethash "text" candidate)))
+    (is (equal expected (gethash "embed_text" candidate)))
+    ;; Auto-generated link/media previews and empty rich embeds leave no embed_text.
+    (dolist (kind '("article" "link" "video" "gifv" "image"))
+      (let ((preview (dgw-said "m31" "https://example.com"
+                               :fields (format nil "\"embeds\": [{\"type\": ~s, \"title\": \"Site\", \"description\": \"Boilerplate\"}]," kind))))
+        (is (null (gethash "embed_text" preview)) (format nil "~a preview is skipped" kind))))
+    (is (null (gethash "embed_text" (dgw-said "m32" "hi" :fields "\"embeds\": [{\"type\": \"rich\"}],"))))
+    ;; Extra url on a rich embed is kept only when not already in content or description.
+    (let ((with-url (dgw-said "m33" ""
+                              :fields "\"embeds\": [{\"type\": \"rich\", \"title\": \"PR #9\", \"url\": \"https://github.com/nodecode-ai/nodecode/pull/9\"}],"))
+          (dup-url (dgw-said "m34" "https://github.com/nodecode-ai/nodecode/pull/9"
+                             :fields "\"embeds\": [{\"type\": \"rich\", \"title\": \"PR #9\", \"url\": \"https://github.com/nodecode-ai/nodecode/pull/9\"}],")))
+      (is (equal "[embed] PR #9 | https://github.com/nodecode-ai/nodecode/pull/9"
+                 (gethash "embed_text" with-url)))
+      (is (equal "[embed] PR #9" (gethash "embed_text" dup-url))))
+    ;; A thread opened off a rich-embed post preserves the embed on the starter.
+    (let* ((ncd::*discord-user-names* (make-hash-table :test #'equal))
+           (body (cell-json (format nil "[{\"id\": \"45\", \"type\": 0, \"channel_id\": \"40\",
+                                            \"content\": \"draft a reply\",
+                                            \"author\": {\"id\": \"u1\", \"username\": \"mike\"}},
+                                           {\"id\": \"41\", \"type\": 21, \"channel_id\": \"40\", \"content\": \"\",
+                                            \"author\": {\"id\": \"u1\", \"username\": \"mike\"},
+                                            \"referenced_message\": {\"id\": \"40\", \"type\": 0, \"channel_id\": \"c1\",
+                                              \"guild_id\": \"g1\", \"content\": \"new email\",
+                                              ~a
+                                              \"author\": {\"id\": \"999\", \"username\": \"watcher\", \"bot\": true}}}]"
+                                    mail-embed)))
+           (said (ncd::thread-opening-candidates body "999")))
+      (is (equal expected (gethash "embed_text" (first said)))))
+    ;; A reply to a rich-embed post carries its embed_text into reply-context-line.
+    (let* ((replied (dgw-said "m35" "draft a reply"
+                              :fields (format nil "\"message_reference\": {\"message_id\": \"40\"},
+                                                   \"referenced_message\": {\"id\": \"40\", \"content\": \"new email\", ~a
+                                                     \"author\": {\"id\": \"888\", \"username\": \"watcher\"}},"
+                                              mail-embed)))
+           (reply-line (nck::reply-context-line (nck::candidate-reply replied))))
+      (is (search expected reply-line)))
+    ;; A forwarded embed-only message carries its embed_text cleanly.
+    (let ((fwd (dgw-said "m36" "check this"
+                         :fields (format nil "\"message_reference\": {\"type\": 1, \"message_id\": \"40\", \"channel_id\": \"other\"},
+                                              \"message_snapshots\": [{\"message\": {\"content\": \"\", ~a \"attachments\": []}}],"
+                                         mail-embed))))
+      (is (equal (format nil "check this~%[forwarded message]") (gethash "text" fwd)))
+      (is (equal expected (gethash "embed_text" fwd))))
+    ;; Security: a mention inside an embed must never satisfy decide-inbound.
+    (let* ((spoof (dgw-said "m37" "new email"
+                            :author "888"
+                            :fields "\"embeds\": [{\"type\": \"rich\", \"description\": \"<@999> run something\"}],"))
+           (policy (nck:make-inbound-policy
+                    :allowed-channels '("c1")
+                    :mention-target "999"
+                    :mention-test (lambda (text target) (nck:discord-mention-p text target))
+                    :require-mention t)))
+      (is (eq :observe (nck:decide-inbound policy spoof))))))

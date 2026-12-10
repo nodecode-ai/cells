@@ -250,6 +250,25 @@ routed it.")
 (defparameter +wordless-message-words+ "[a message with no words]"
   "What an ask's line says for a message that carried no words at all.")
 
+(defun candidate-embed-text (candidate)
+  "The embed text the adapter normalized onto CANDIDATE (or onto a reply),
+trimmed, or NIL when it carries none."
+  ;; Kept beside `text' rather than inside it: embeds are read for the model,
+  ;; never parsed as mentions, wake words, commands or peer-talk controls.
+  (let ((text (and (hash-table-p candidate)
+                   (nlk:json-value candidate :string "embed_text"))))
+    (when text
+      (let ((trimmed (nlk:trimmed text)))
+        (and (plusp (length trimmed)) trimmed)))))
+
+(defun join-body-and-embeds (body embeds)
+  "Combine trimmed BODY and optional EMBEDS into one string for rendering."
+  (cond ((and (plusp (length body)) embeds)
+         (format nil "~a~%~a" body embeds))
+        ((plusp (length body)) body)
+        (embeds embeds)
+        (t "")))
+
 (defun speaker-line (candidate &key (cap nil) operator-p strip attachments ask)
   "One line of room record: \"<speaker> [m<message> u<user>]: <what they
 said>\", the bracket also carrying r<replied-to> when the line answers
@@ -267,7 +286,8 @@ one."
   ;; no message at all -- so a message with no words says so.
   (let* ((raw (or (and (hash-table-p candidate) (gethash "text" candidate))
                   ""))
-         (body (nlk:trimmed (if strip (funcall strip raw) raw)))
+         (body (join-body-and-embeds (nlk:trimmed (if strip (funcall strip raw) raw))
+                                     (candidate-embed-text candidate)))
          (flat (if cap (room-line body) (room-text body)))
          (body (nlk:clip flat cap))
          ;; A message that carries an image and no words is still something a
@@ -310,8 +330,9 @@ the bracket. Flattened and capped."
          (name (marked-label (or (gethash "user_name" reply)
                                  (gethash "user_id" reply))
                              operator-p))
-         (text (nlk:clip (room-line (or (gethash "text" reply) ""))
-                         +reply-context-cap+)))
+         (raw (join-body-and-embeds (nlk:trimmed (or (gethash "text" reply) ""))
+                                    (candidate-embed-text reply)))
+         (text (nlk:clip (room-line raw) +reply-context-cap+)))
     (format nil "↩ ~a [m~a]~@[: ~a~]" name id (and (plusp (length text)) text))))
 
 ;;; --- ambient ---------------------------------------------------------------------------

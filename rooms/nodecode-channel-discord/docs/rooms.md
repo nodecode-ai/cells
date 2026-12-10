@@ -279,6 +279,10 @@ said there. The record is what lets the bot remember earlier exchanges.
   thread, opened off any message, the bot's own posts included) also reads
   the thread back: the message it was opened from and up to 40 messages
   before the ask.
+- Rich embeds (author, title, description, fields, footer) on messages,
+  thread-opening posts, replies and forwards are read as context; link and
+  media previews are skipped, and embed text never triggers a mention or
+  command.
 - A thread's record starts from the channel's record as it stood when the
   thread was made. The thread's exchanges are also written to the channel's
   record, so a later thread sees earlier threads' conversations. The model

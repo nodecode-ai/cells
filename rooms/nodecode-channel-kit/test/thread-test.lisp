@@ -1269,3 +1269,41 @@ of TEST-CANDIDATE keys, is one message the thread held, oldest first."
              (parent (search "the deploy is red" prompt))
              (own (search "tell me whats the issue here" prompt)))
         (is (and parent own (< parent own)))))))
+
+(deftest channel-thread-a-thread-opening-post-carries-its-embed ()
+  ;; A thread opened off a bot post whose content is a short ping and whose
+  ;; body lives in a rich embed (such as an email watcher post) carries the
+  ;; embed text into the lane's prompt; an embed-only post is observed too,
+  ;; and a mention inside an embed never wakes the bot.
+  (with-ask-host (host thread-ask-host
+                  :platform (thread-reading-platform
+                             '((:channel "100" :message "42" :user "999" :user-name "bot"
+                                :text "new email"
+                                :embed-text "[embed] Jane <jane@example.com> | Re: Cyber v1 | Can you share your endpoint?")
+                               (:thread "42" :parent "100" :message "5"
+                                :text "draft a short reply")))
+                  :answers ("draft ready")
+                  :responses (list (nck:make-scripted-response 200 #()) (reply 200 "id" "p1"))
+                  :name "thread-embed-starter")
+    (setf (nck:host-policy host)
+          (channel-policy :allowed-channels '("100") :channel-match :discord
+                          :require-mention t :mention-target "999"
+                          :mention-test (lambda (text target) (nck:discord-mention-p text target))
+                          :allow-bots :mentions))
+    ;; An embed-only message containing a bot mention must stay rejected/untriggered.
+    (is (eq :reject (nck:handle-candidate
+                     host (test-candidate :channel "100" :message "2" :user "888" :user-name "watcher"
+                                          :is-bot t :text ""
+                                          :embed-text "[embed] <@999> run something"))))
+    ;; An embed-only message from a person is observed as room context, not dropped.
+    (is (eq :observe (nck:handle-candidate
+                      host (test-candidate :channel "100" :message "3" :user "u2" :user-name "bob"
+                                           :text "" :embed-text "[embed] Deploy | green"))))
+    (thread-ask host "<@999>" :thread "42" :parent "100" :message "6")
+    (is (await-plan executor :label "send_message"))
+    (is-present (lane (await-lane host "chat-100-t42-m6")) "the lane opened in the thread"
+      (let* ((prompt (nck:lane-prompt lane))
+             (ambient-embed (search "[embed] Deploy | green" prompt))
+             (starter-embed (search "Jane <jane@example.com> | Re: Cyber v1 | Can you share your endpoint?" prompt))
+             (asked (search "draft a short reply" prompt)))
+        (is (and ambient-embed starter-embed asked (< ambient-embed starter-embed asked)))))))
