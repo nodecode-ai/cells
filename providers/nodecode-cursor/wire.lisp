@@ -272,6 +272,10 @@ a stock greeting when there is none."
                                                         system
                                                         "You are a helpful assistant.")))))
 
+(defparameter +dynamic-tool+ "CallDynamicTool"
+  "The tool through which the model calls one of the advertised tools: they
+are kept in the dynamic namespace +PROVIDER-IDENTIFIER+.")
+
 (defun root-prompt-blobs (messages blobs system-ids end target)
   "buildRootPromptMessagesJson: the first END MESSAGES as the prompt's JSON
 blobs behind SYSTEM-IDS, each tool round's results right after it."
@@ -438,10 +442,6 @@ ToolCall member names, as Cursor's own SDK sends it for its tools option.")
 and the MCP catalog lookup the service serves itself. A native tool (shell,
 read, grep, ...) could only be refused here, since the cell has no tool to
 run while its stream is open, so the run is not offered one.")
-
-(defparameter +dynamic-tool+ "CallDynamicTool"
-  "The tool through which the model calls one of the advertised tools: they
-are kept in the dynamic namespace +PROVIDER-IDENTIFIER+.")
 
 (defparameter +schema-value-keys+
   '("additionalProperties" "unevaluatedProperties" "unevaluatedItems" "items" "additionalItems"
