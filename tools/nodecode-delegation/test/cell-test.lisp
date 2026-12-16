@@ -137,3 +137,34 @@
     (let ((problems (format nil "~{~a~^; ~}" (nodecode-delegation::setting :route-problems))))
       (is (search "no-model needs a model" problems))
       (is (search "fast is listed twice" problems)))))
+
+;;; --- the deadline -------------------------------------------------------------------
+
+(deftest delegation-cell-the-deadline-cancels-the-exact-child-turn ()
+  (let ((asked '()))
+    (with-stubbed-fdefinitions
+        ((nlk:turn-terminal-kind (turn-id) (declare (ignore turn-id)) nil)
+         (nlk:request-cancel-turn (session-id turn-id &optional reason retract)
+           (declare (ignore reason retract)) (push (cl:list session-id turn-id) asked) t))
+      (is (eq :cancel-requested (nodecode-delegation::wait-for-child "child-1" "turn-1" 0)) "a successful request is requested, not confirmed")
+      (is (equal '(("child-1" "turn-1")) asked) "the exact turn id is handed to the cancel"))))
+
+(deftest delegation-cell-a-cancel-request-that-errors-is-unconfirmed ()
+  (with-stubbed-fdefinitions
+      ((nlk:turn-terminal-kind (turn-id) (declare (ignore turn-id)) nil)
+       (nlk:request-cancel-turn (session-id turn-id &optional reason retract)
+         (declare (ignore session-id turn-id reason retract)) (error "no such turn")))
+    (is (eq :cancel-unconfirmed (nodecode-delegation::wait-for-child "child-1" "turn-1" 0)) "a refused request is not reported as a stop")))
+
+(deftest delegation-cell-a-child-that-settles-at-the-deadline-reports-its-kind ()
+  (let ((calls 0))
+    (with-stubbed-fdefinitions
+        ((nlk:turn-terminal-kind (turn-id) (declare (ignore turn-id)) (if (= 1 (incf calls)) nil "turn.cancelled"))
+         (nlk:request-cancel-turn (session-id turn-id &optional reason retract)
+           (declare (ignore session-id turn-id reason retract)) t))
+      (is (equal "turn.cancelled" (nodecode-delegation::wait-for-child "child-1" "turn-1" 0)) "the terminal fact wins when it lands before the request"))))
+
+(deftest delegation-cell-wait-for-child-returns-the-terminal-kind ()
+  (with-stubbed-fdefinitions
+      ((nlk:turn-terminal-kind (turn-id) (declare (ignore turn-id)) "turn.completed"))
+    (is (equal "turn.completed" (nodecode-delegation::wait-for-child "child-1" "turn-1" 30)) "a finished child returns its terminal kind")))

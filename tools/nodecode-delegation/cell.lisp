@@ -149,38 +149,25 @@ the report. A symbol, so a test or another cell can substitute one.")
 (defparameter *save-mode* 'save-mode
   "What /delegation writes a mode through: (MODE) => a line about the write.")
 
-(defun event-count (id kind) (nlk:events :session-id id :kind kind :as :count))
-
-(defun last-reply (id)
-  "The newest assistant text of session ID, or NIL."
-  (let* ((payload (nlk:events :session-id id :kind "turn.assistant_message_completed"
-                               :order :newest :as :payload))
-         (message (and payload (nlk:json-value payload :any "message")))
-         (text (and message (nle::content-text (nlk:json-value message :any "content")))))
-    (and (stringp text) (plusp (length text)) text)))
-
-(defun active-turn-id (id)
-  (let ((payload (nlk:events :session-id id :kind "turn.started" :order :newest :as :payload)))
-    (and payload (nlk:json-value payload :string "turn-id"))))
-
-(defun wait-for-idle (id seconds)
-  "Wait until ID's turn ends => :DONE, or :TIMEOUT once it was asked to stop."
-  (let ((deadline (+ (get-universal-time) seconds)))
+(defun wait-for-child (id turn-id seconds)
+  "Return TURN-ID's terminal kind, or the outcome of requesting cancellation."
+  (let ((deadline (+ (get-internal-real-time)
+                     (* seconds internal-time-units-per-second))))
     (loop
-      (let ((begun (event-count id "turn.started"))
-            (ended (+ (event-count id "turn.completed")
-                      (event-count id "turn.failed")
-                      (event-count id "turn.cancelled"))))
-        (cond ((and (plusp begun) (>= ended begun)) (return :done))
-              ((> (get-universal-time) deadline)
-               (ignore-errors (nlk:request-cancel-turn id (active-turn-id id)
-                                                       "the delegate call's seconds ran out"))
-               (return :timeout))
+      (let ((terminal (nlk:turn-terminal-kind turn-id)))
+        (cond (terminal (return terminal))
+              ((>= (get-internal-real-time) deadline)
+               (let ((requested
+                       (ignore-errors
+                         (nlk:request-cancel-turn
+                          id turn-id "the delegate call's seconds ran out"))))
+                 ;; It may settle between the read and the request.
+                 (return (or (nlk:turn-terminal-kind turn-id)
+                             (if requested :cancel-requested :cancel-unconfirmed)))))
               (t (sleep 0.5)))))))
 
 (defun run-task (route task seconds)
-  "Run TASK in a fresh subagent session on ROUTE and answer its last words and
-the route they came off."
+  "Run TASK on ROUTE. Return completed text, or signal a child turn error."
   (unless (nlk:store-open-p) (fail "no store is open; a subagent is a durable session"))
   (let* ((origin nlk:*scribe-session-id*)
          (id (nlk:make-durable-id "delegate"))
@@ -192,14 +179,21 @@ the route they came off."
                                         :provider (route-provider route)
                                         :model (route-model route)
                                         :effort (route-effort route))
-    (nle:submit id task :source "delegation" :source-id origin)
-    (let ((ending (wait-for-idle id seconds)))
-      (format nil "~a~%~a~a"
-              (or (last-reply id) "(the subagent's turn ended without an answer)")
-              (route-report route id)
-              (if (eq ending :timeout)
-                  (format nil "~%the subagent ran past its ~d seconds and was stopped" seconds)
-                  "")))))
+    (let* ((admission (nle:submit id task :source "delegation" :source-id origin))
+           (turn-id (nlk:active-input-admission-turn-id admission)))
+      (unless turn-id
+        (fail "delegation ~a: no child turn ID; nothing was cancelled" id))
+      (let ((ending (wait-for-child id turn-id seconds)))
+        (if (equal ending "turn.completed")
+            (let ((answer (nlk:turn-answer id turn-id)))
+              (unless (and (stringp answer) (plusp (length answer)))
+                (fail "delegation ~a: child turn ended without an answer" id))
+              (format nil "~a~%~a" answer (route-report route id)))
+            (fail "delegation ~a: ~a" id
+                  (case ending
+                    (:cancel-requested "deadline reached; cancellation requested, not confirmed")
+                    (:cancel-unconfirmed "deadline reached; cancellation could not be confirmed")
+                    (otherwise ending))))))))
 
 ;;; --- the tool -----------------------------------------------------------------
 
