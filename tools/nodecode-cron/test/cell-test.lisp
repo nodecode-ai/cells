@@ -370,6 +370,36 @@ message as its JSON text."
           (nle::messages-at-boundary
            (nle::history-turns-from-events (nle::collect-visible-session-events session)) 0)))
 
+(deftest cron-cell-report-blocker-posts-a-fixed-category-for-an-active-fire ()
+  (with-cron-runtime (:submits t :job (job "30m" "x" :name "blocked"))
+    (nodecode-cron::tick (+ +cron-now+ 1800))
+    (with-stubbed-fdefinitions
+        ((nle:turn () (list :turn-id "t1" :session-id "cron-blocked"))
+         (nodecode-cron::cron-fire-turn-p (turn-id) (declare (ignore turn-id)) t))
+      (is (search "cron blocked reported a blocker: missing-input" (cron:report-blocker "missing-input")) "the verb answers what it recorded")
+      (let ((notice (cell-notice "cron-blocker:blocked")))
+        (is (equal "cron blocked reported a blocker: missing-input" (second notice)))
+        (is (eq :warning (third notice)) "the blocker is a warning on the standing board"))
+      (is (search "already reported a blocker" (refusal-text cron:cron-error (cron:report-blocker "tool-failure"))) "a second category from the same fire is refused"))
+    (is (search "use missing-input" (refusal-text cron:cron-error (cron:report-blocker "free text from the model"))) "free text is refused"))
+  ;; Outside a live fire, an interactive caller is refused too.
+  (with-cron-runtime ()
+    (with-stubbed-fdefinitions
+        ((nle:turn () nil))
+      (is (search "only for the active scheduled fire" (refusal-text cron:cron-error (cron:report-blocker "missing-input"))) "an interactive caller has no fire to report"))))
+
+(deftest cron-cell-a-healthy-fire-clears-a-standing-blocker ()
+  (with-cron-runtime (:submits t :job (job "30m" "x" :name "blocked"))
+    (nodecode-cron::tick (+ +cron-now+ 1800))
+    (with-stubbed-fdefinitions
+        ((nle:turn () (list :turn-id "t1" :session-id "cron-blocked"))
+         (nodecode-cron::cron-fire-turn-p (turn-id) (declare (ignore turn-id)) t))
+      (cron:report-blocker "dependency-unavailable"))
+    (is (cell-notice "cron-blocker:blocked") "the blocker stands while the fire is open")
+    (cron-finish "cron-blocked" "all good")
+    (nodecode-cron::tick (+ +cron-now+ 1801))
+    (is (null (cell-notice "cron-blocker:blocked")) "a fire with no blocker clears last fire's")))
+
 (deftest cron-cell-a-failed-fire-is-taken-back-before-the-next (with-cron-runtime (:store t))
   ;; A fire that failed left its prompt on the job's chain with no answer, and
   ;; the next fire's prompt joined it in one user message: a job failing every

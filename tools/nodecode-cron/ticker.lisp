@@ -91,6 +91,7 @@ turn has said so far."
   (session "" :type string)
   (turn-id nil :type (or null string))
   (answer nil :type (or null string))
+  (blocker nil :type (or null string))
   (status nil :type (or null string))
   (detail nil :type (or null string)))
 
@@ -170,6 +171,15 @@ schedule, the delivery rule, the limit. Data, so a layer can reword it.")
   (nlk:with-handlers ((error (condition)
                         (warn "cron: notice for ~a not posted: ~a" (job-id job) condition)))
     (nle:notice (apply #'format nil control args) :level level :key (format nil "cron:~a" job.id))))
+
+(defun blocker-key (id)
+  "The local notice for JOB ID; separate from the owner's cron alert feed."
+  (format nil "cron-blocker:~a" id))
+
+(defun clear-blocker (id)
+  (let ((key (blocker-key id)))
+    (when (assoc key (nlk:standing-notices) :test #'equal)
+      (nle:notice nil :key key))))
 
 (defun post-clear (job)
   "Take down what stands on the board under JOB's key."
@@ -535,6 +545,7 @@ REPLY, trimmed and case-insensitive -- or no answer at all."
          ;; silence too: a real failure arrives as a failure, never as a blank.
          ;; Any fire that answers ends a run of failures.
          (setf job.failures 0)
+         (unless fire.blocker (clear-blocker id))
          (if (silent-answer-p fire.answer)
              (progn
                ;; A silent fire is a success: a failure or a cancel still
