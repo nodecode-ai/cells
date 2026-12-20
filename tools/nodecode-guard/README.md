@@ -68,7 +68,8 @@ can write a file or start a program, so the guard does not scan the call's
 text: it reads the call. It finds the spawn calls in the form -- `(sh ...)`,
 `run-program`, `launch-program`, `run-shell-command` -- and takes each one's
 command from its literal arguments: a string, a `($ "name")` the strings
-object resolves, or a `(list ...)` of strings. Only that text meets the rules.
+object resolves, or a `(list ...)` of strings, or a variable the call binds
+once to one of those. Only that text meets the rules.
 
 A file edit that mentions `sudo`, a comment that names a rule, and a test
 string are therefore never refused. (An earlier guard scanned the whole call,
@@ -78,9 +79,12 @@ A shell command is then cut into the commands it runs, and each command
 starts a line, so a rule reads a command's own words and never its
 arguments': `rg -n sudo src` passes, `cd x && sudo ls` does not.
 
-A command the form cannot show -- built from a variable, or the spawner
-passed as a function, as in `(funcall #'uiop:run-program cmd)` -- falls back
-to the whole call, read token by token, the way every call was read before.
+A command the form cannot show -- built by a function, as in
+`(sh (format nil "cd ~a && make" dir))`, or the spawner passed as one, as in
+`(funcall #'uiop:run-program cmd)` -- is made of the form's strings, so every
+string the form holds is read as a command on its own. Two strings side by
+side are never one command: a script that lists `('cargo','rustc')` does not
+run `cargo rustc`.
 
 When guard refuses, the agent reads:
 
@@ -148,6 +152,6 @@ it: press space on it twice in `/cells`, or ask Nodecode to run
 The tests cover each built-in rule and its nearest false positive (cleanup
 that is not a critical path, a file name that ends in `r` or `f`, a danger
 word as an argument), the reading of a call (commands only, strings the
-command reads, the whole-call fallback for a hidden command), `deny` and
+command reads, each literal of a hidden command on its own), `deny` and
 `gated` and `allow` from config, and a refusal reaching the model and being
 recorded as failed.
