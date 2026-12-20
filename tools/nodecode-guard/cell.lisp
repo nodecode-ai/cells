@@ -19,9 +19,11 @@
 ;;;; ((sh ...), run-program, launch-program, run-shell-command)
 ;;;; are found in the form, each one's command is taken from its literal
 ;;;; arguments (a string, a ($ "name") the strings object resolves, or a
-;;;; (list ...) of strings), and only that text meets the shell rules. A
-;;;; command the form cannot show -- built from a variable, or the spawner
-;;;; passed as a function -- falls back to the whole call, read loosely.
+;;;; (list ...) of strings, or a symbol the call binds once to one of those),
+;;;; and only that text meets the shell rules. A command the form cannot show
+;;;; -- built by a function, or the spawner passed as one -- is made of the
+;;;; form's strings, so each string is read as a command on its own: two
+;;;; strings side by side are never one command.
 ;;;; Without this, a comment naming a rule, a file name, or a test string
 ;;;; would be refused as if it were the command.
 ;;;;
@@ -86,42 +88,80 @@ form read in any package is recognized."
                      (mapcar (lambda (item) (or (dollar-name item) item)) items)))))
         (t nil)))
 
-(defun spawn-call-command (call strings)
+(defun bound-values (forms)
+  "Each symbol FORMS bind with let, let*, setf or setq => the value forms bound
+to it, as a table keyed by the symbol's name."
+  (let ((table (make-hash-table :test #'equal)))
+    (labels ((bind (place value)
+               (when (and (symbolp place) place (not (keywordp place)))
+                 (push value (gethash (operator-name place) table))))
+             (walk (x)
+               (when (consp x)
+                 (let ((name (operator-name (car x))))
+                   (cond ((and (member name '("let" "let*") :test #'equal) (listp (second x)))
+                          (dolist (binding (second x))
+                            (when (and (consp binding) (consp (cdr binding)))
+                              (bind (first binding) (second binding)))))
+                         ((member name '("setf" "setq") :test #'equal)
+                          (loop for (place value) on (rest x) by #'cddr
+                                do (bind place value)))))
+                 (walk (car x))
+                 (walk (cdr x)))))
+      (mapc #'walk forms))
+    table))
+
+(defun argument-command (x strings bindings)
+  "The text argument X names as a command: its literal, or the literal a symbol
+bound once in the call holds; NIL when X hides it."
+  (or (literal-command x strings)
+      (and (symbolp x) x (not (keywordp x))
+           (let ((values (gethash (operator-name x) bindings)))
+             (and (= 1 (length values))
+                  (literal-command (first values) strings))))))
+
+(defun spawn-call-command (call strings bindings)
   "CALL's command text, or NIL when one of its arguments hides it."
   (let ((rest (rest call)) (parts '()) (hidden nil))
     (loop while rest
           do (if (keywordp (first rest))
                  (setf rest (cddr rest)) ; a keyword and its value are settings
-                 (let ((text (literal-command (first rest) strings)))
+                 (let ((text (argument-command (first rest) strings bindings)))
                    (cond (text (push text parts))
                          (t (setf hidden t)))
                    (setf rest (cdr rest)))))
     (when (and (not hidden) parts)
       (format nil "~{~a~^ ~}" (nreverse parts)))))
 
+(defun call-forms (form-text)
+  "The forms FORM-TEXT holds, in order, as far as it reads."
+  (let ((forms '()))
+    (when (stringp form-text)
+      (ignore-errors
+        (with-input-from-string (in form-text)
+          (let ((*read-eval* nil) (*package* (find-package :nodecode-guard)))
+            (loop for form = (read in nil :eof)
+                  until (eq form :eof)
+                  do (push form forms))))))
+    (nreverse forms)))
+
 (defun call-commands (form-text strings)
   "The commands FORM-TEXT runs, and how to read them.
 => (values TEXT MODE): MODE :COMMAND when the form shows them, :LOOSE when
 one is hidden behind a variable or a function, NIL when the form runs nothing."
-  (let ((commands '()) (hidden nil) (saw nil))
+  (let* ((forms (call-forms form-text)) (bindings (bound-values forms))
+         (commands '()) (hidden nil) (saw nil))
     (labels ((walk (x)
                (cond ((consp x)
                       (let ((name (operator-name (car x))))
                         (when (member name +spawn-operators+ :test #'equal)
                           (setf saw t)
-                          (let ((command (spawn-call-command x strings)))
+                          (let ((command (spawn-call-command x strings bindings)))
                             (if command (push command commands) (setf hidden t)))))
                       (walk (car x))
                       (walk (cdr x)))
                      (t (when (member (operator-name x) +spawn-operators+ :test #'equal)
                           (setf saw t))))))
-      (when (stringp form-text)
-        (ignore-errors
-          (with-input-from-string (in form-text)
-            (let ((*read-eval* nil) (*package* (find-package :nodecode-guard)))
-              (loop for form = (read in nil :eof)
-                    until (eq form :eof)
-                    do (walk form))))))
+      (mapc #'walk (call-forms form-text))
       (cond ((and saw (not hidden))
              (values (format nil "~{~a~^~%~}" (nreverse commands)) :command))
             (saw (values form-text :loose))
@@ -132,11 +172,6 @@ one is hidden behind a variable or a function, NIL when the form runs nothing."
   "The characters that open and close a shell quotation.")
 (defparameter +command-breaks+ ";|&"
   "An unquoted one of these starts the next command.")
-(defparameter +token-breaks+
-  (format nil " ~c~c~c~c~c()[]{};|&,"
-          #\Tab #\Newline #\Return (code-char 34) (code-char 39))
-  "What separates one token of a loosely read call from the next.")
-
 (defun command-lines (text)
   "TEXT's commands, one per line and trimmed: an unquoted ; & | or newline
 starts the next one, and a quoted one is part of the word it sits in."
@@ -157,14 +192,17 @@ starts the next one, and a quoted one is part of the word it sits in."
                                   (string-trim (list #\Space #\Tab #\Return) line))
                                 (nreverse lines))))))
 
-(defun loose-lines (text)
-  "TEXT tokenized broadly, every token on its own line: the reading a call
-gets when its command is hidden, and the reading every call got before."
-  (with-output-to-string (out)
-    (loop for c across text
-          do (if (find c +token-breaks+)
-                 (terpri out)
-                 (write-char c out)))))
+(defun hidden-commands (form-text)
+  "What a call whose command is hidden could run: every string its forms hold,
+in the order written, each its own text. Its comments are no part of it, and
+a list of strings is a list of texts: an argv reaches its spawn call shown."
+  (let ((commands '()))
+    (labels ((walk (x)
+               (cond ((stringp x) (push x commands))
+                     ((consp x) (walk (car x)) (walk (cdr x)))
+                     ((vectorp x) (map nil #'walk x)))))
+      (mapc #'walk (call-forms form-text)))
+    (nreverse commands)))
 
 (defun printed-forms (text)
   "TEXT's forms printed back with their comments gone, or TEXT itself when it
@@ -286,9 +324,13 @@ an ungated rule reads."
 (defun spawn-refusal (form-text strings)
   "The refusal the commands a call runs earn, or NIL."
   (multiple-value-bind (text mode) (call-commands form-text strings)
-    (when text
-      (nlk:text-rules-refusal (setting :spawn)
-                              (if (eq mode :command) (command-lines text) (loose-lines text))))))
+    (flet ((refusal (command)
+             (nlk:text-rules-refusal (setting :spawn) (command-lines command))))
+      (case mode
+        (:command (refusal text))
+        ;; Each literal alone: read as one text, a rule's \s+ would join the
+        ;; last word of one string to the first of the next.
+        (:loose (some #'refusal (hidden-commands form-text)))))))
 
 (defun refuse-or-run (op next)
   "The :TOOL point: a matched rule answers a refusal, the call's failure, and

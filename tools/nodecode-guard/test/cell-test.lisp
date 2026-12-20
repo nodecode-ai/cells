@@ -129,13 +129,41 @@ text ...): :ALLOWED, or the refusal string."
   (let ((verdict (guard-verdict "(progn (write-file \"x\" ($ \"t\")) (sh \"ls\"))" "t" "sudo rm -rf /")))
     (is (eq :allowed verdict) "a strings entry no spawn call names is a payload")))
 
-(deftest guard-cell-reads-the-whole-call-when-the-command-is-hidden (with-cell-stop ((guard-start)))
-  ;; A command built from a variable, or a spawner passed as a function, shows
-  ;; no text of its own: the whole call (comments aside) is read, as every call
-  ;; was before.
+(deftest guard-cell-reads-what-a-hidden-command-is-made-of (with-cell-stop ((guard-start)))
+  ;; A variable the call binds once to a literal is that literal. A command
+  ;; built by a function, or a spawner passed as one, shows no text of its own:
+  ;; every string the form holds is read as the command it could be.
   (is (stringp (guard-verdict "(let ((cmd \"sudo ls\")) (sh cmd))")))
   (is (stringp (guard-verdict "(funcall #'uiop:run-program \"sudo ls\")")))
-  (is (eq :allowed (guard-verdict "(let ((cmd \"ls\")) (sh cmd))"))))
+  (is (eq :allowed (guard-verdict "(let ((cmd \"ls\")) (sh cmd))")))
+  (is (search "privilege" (guard-verdict "(let ((cmd (format nil \"cd ~a && sudo ls\" d))) (sh cmd))")))
+  (is (eq :allowed (guard-verdict "(let ((cmd (format nil \"ls ~a\" d))) (sh cmd))"))))
+
+(deftest guard-cell-reads-a-hidden-commands-literals-one-at-a-time ()
+  ;; A hidden command is built from the form's literals, so each one is read
+  ;; the way a shown command is, on its own: two strings side by side are never
+  ;; one command, and a comment is never a command. Read one token per line,
+  ;; a remote dry run whose Python listed the process names ('cargo','rustc')
+  ;; was refused as the local compile `cargo rustc` (2026-12-20).
+  (with-cell-stop ((guard-start
+                     "deny" (vector (nlk:json-object
+                                     "id" "local-cargo"
+                                     "pattern" "(?<![^\\n])(?:\\S*/)?cargo\\s+(?:build|test|check|run|rustc)\\b"
+                                     "reason" "compile on vise"
+                                     "gated" t))))
+    (let ((names "(let ((script \"busy = name.startswith(('cargo', 'rustc'))\")) (sh (format nil \"ssh vise python3 - <<'PY'~%~a~%PY\" script)))"))
+      (is (eq :allowed (guard-verdict names)) "names a script compares are not a command"))
+    (let ((remote "(let ((d \"x\")) (sh (format nil \"ssh vise 'cd ~a && cargo build'\" d)))"))
+      (is (eq :allowed (guard-verdict remote)) "a command quoted to ssh is its argument, as when shown"))
+    (let ((comment (format nil ";; cargo build runs on vise~%(let ((c \"ls\")) (sh c))")))
+      (is (eq :allowed (guard-verdict comment)) "a comment is not a command"))
+    (let ((local "(let ((d \"x\")) (sh (format nil \"cd ~a && cargo build\" d)))"))
+      (is (search "local-cargo" (guard-verdict local)) "a string that runs the compile still does"))
+    (let ((names "(let ((tools '(\"cargo\" \"rustc\"))) (sh (format nil \"pgrep -x ~{~a~^ ~}\" tools)))"))
+      (is (eq :allowed (guard-verdict names)) "a list of names is no argv"))
+    (let ((argv "(let ((argv (list \"rm\" \"-rf\" \"/\"))) (uiop:run-program argv))"))
+      (is (search "rm-critical" (guard-verdict argv)) "an argv bound to the variable a spawn takes is read as it"))
+    (is (search "privilege" (guard-verdict "(let ((cmd \"cd x && sudo ls\")) (sh cmd))")))))
 
 ;;; --- the config surface ----------------------------------------------------
 
