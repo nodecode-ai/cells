@@ -21,6 +21,7 @@
   (:export
    ;; model-facing vocabulary (see the primer in cell.lisp)
    #:add #:jobs #:list #:show #:edit #:pause #:resume #:remove #:run #:runs
+   #:report-blocker
    ;; wake-ups of its own (wake.lisp)
    #:wake #:wake-next
    ;; the one condition

@@ -155,6 +155,33 @@ and its session, pin, persist, poke. Returns the job."
             job.id (schedule-display job.schedule) job.check
             (next-text job) job.session)))
 
+(define-verb report-blocker (reason)
+  "Report one blocked scheduled fire. Accept a fixed category, never free text."
+  (let* ((category (find reason '("missing-input" "access-unavailable" "tool-failure"
+                                 "dependency-unavailable") :test #'equal))
+         (turn (nle:turn))
+         (turn-id (getf turn :turn-id))
+         (session-id (getf turn :session-id)))
+    (unless category
+      (fail "use missing-input, access-unavailable, tool-failure, or dependency-unavailable"))
+    (with-cron-lock
+      (let ((fire (and turn-id session-id (cron-fire-turn-p turn-id)
+                       (find-if (lambda (entry)
+                                  (and (equal turn-id (fire-turn-id entry))
+                                       (equal session-id (fire-session entry))
+                                       (null (fire-status entry))))
+                                *inflight*))))
+        (unless fire (fail "report-blocker is only for the active scheduled fire"))
+        (when (and fire.blocker (not (equal category fire.blocker)))
+          (fail "this fire already reported a blocker"))
+        (let* ((id fire.job-id)
+               (key (blocker-key id))
+               (text (format nil "cron ~a reported a blocker: ~a" id category)))
+          (unless (equal text (second (assoc key (nlk:standing-notices) :test #'equal)))
+            (nle:notice text :level :warning :key key))
+          (setf fire.blocker category)))))
+  "Blocker recorded on the local notice board. No one will reply during this run.")
+
 (define-verb jobs ()
   "Every job, one line each."
   (jobs-text))
@@ -226,6 +253,7 @@ registry is written after it -- the ticker woken too, with POKE."
 (define-job-verb remove (id)
   "Forget job ID. Its session and transcript stay in the store." (:refuse t)
   (setf *jobs* (cl:remove job *jobs*))
+  (clear-blocker id)
   (format nil "job ~a removed; its session ~a keeps its history" id (job-session job)))
 
 (define-job-verb run (id &optional extra)
@@ -500,7 +528,7 @@ thread, and the standing line for the jobs that keep the gateway up."
                      (declare (ignore session-id))
                      (wake-slash args))
             :description "Wake-ups of its own: on, off, or one now")
-  (:help :cron "cron:add schedules a prompt (\"every day at 9am\", \"in 45m\"); a fire's answer arrives as your next turn" +primer+)
+  (:help :cron "cron:add schedules a prompt (\"every day at 9am\", \"in 45m\"); a fire's answer arrives as your next turn. If an unattended fire cannot do its work, use (cron:report-blocker REASON): \"missing-input\", \"access-unavailable\", \"tool-failure\", or \"dependency-unavailable\". No free text or secrets." +primer+)
   (:route "/api/cron/jobs" #'jobs-route)
   (:command "cron" (lambda (args session-id)
                      (declare (ignore session-id))
