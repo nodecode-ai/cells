@@ -367,12 +367,14 @@ when the request is empty or a slash command, or when it is longer than
   (format nil "<skill_relevance>~%Relevant to the current request: ~a. Ignore this if it does not fit what the user actually asked for.~%</skill_relevance>"
           name))
 
-(defun record-suggestion (turn round)
+(defun record-suggestion (turn round &optional (turn-id turn))
   "At a turn's first round: the skill that fits it, as one reminder on the
-round about to be asked. Every failure is silent — a router problem must
-never break a turn."
+round about to be asked. TURN is the durable turn object *record* wants,
+TURN-ID the string scope *turn-text* reads events from — the :ROUND hook
+supplies both, tests pass one string for both. Every failure is silent —
+a router problem must never break a turn."
   (when (and turn (eql 0 round) (keyed-p))
-    (let* ((asked (funcall *turn-text* turn))
+    (let* ((asked (funcall *turn-text* turn-id))
            (text (and asked (string-trim " " asked))))
       (when (and text (plusp (length text)))
         (let ((result (route-request text)))

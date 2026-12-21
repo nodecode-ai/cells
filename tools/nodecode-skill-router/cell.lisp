@@ -75,11 +75,12 @@ that request now and says what it named."
                (skill-router-error (condition) (format nil "skill-router: ~a" condition)))))))
 
 (defun observe-round (op next)
-  "The :ROUND point: op is (:session-id ID :turn TURN :round N). At a turn's
-first round the skill that fits it is recorded as that round's reminder.
-NEXT runs first, and a router failure is silent: it must never break a turn."
+  "The :ROUND point: op is (:session-id ID :turn-id STRING :turn TURN :round N).
+At a turn's first round the skill that fits it is recorded as that turn's
+reminder. NEXT runs first, and a router failure is silent: it must never
+break a turn."
   (prog1 (funcall next op)
-    (handler-case (record-suggestion (getf op :turn) (getf op :round))
+    (handler-case (record-suggestion (getf op :turn) (getf op :round) (getf op :turn-id))
       (error () nil))))
 
 (nle:define-cell skill-router
