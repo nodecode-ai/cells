@@ -125,6 +125,7 @@ a cache of its own."
         (is (search "stars 42  forks 5  Common Lisp  3 issues  pushed " text) "with its counts, language and age")
         (is (search "A parser for a small language" text) "and its description")
         (is (search "tomekdot/beta [private] [fork]" text) "a private fork says so")
+        (is (search "tomekdot/beta [private] [fork]  stars 7  forks 1" text) "with its own counts, not its flags echoed")
         (is (search "someone/gamma [archived]" text) "so does an archived repository")
         (is (some-call "api /user/repos?per_page=100&page=1") "one page of a hundred is asked for")
         (is (some-call "affiliation=owner") "and only the account's own repositories")))))
