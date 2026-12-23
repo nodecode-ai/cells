@@ -123,6 +123,11 @@ the bot knows another bot's roles only from the messages that bot has
 posted. On the thread's board, bots called by a role come after any bot
 the message mentions by name, in the order their accounts were made.
 
+A person's message that names another bot and not this one, by its mention
+anywhere in the message or a role only that bot holds, is that bot's: in a
+thread several bots share, that bot answers first, and on a thread's board
+the other bots read it as context and leave it to the bot it names.
+
 The peers are kept with the thread and survive restarts. A person who
 mentions another bot beside this one inside a thread adds it as a peer
 there.
