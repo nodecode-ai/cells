@@ -92,6 +92,42 @@ the message it answers."
         (is (equal '("555" "777" "999") (nck::thread-slots host "5")) "which is the team's board")
         (is (null (search "it is yours" (nck::lane-where lane))) "and no bot is told the ask is its own")))))
 
+(deftest channel-owner-a-line-naming-another-bot-is-its ()
+  ;; 2026-12-23, a team's board two bots shared: a person's "<@&R> see
+  ;; image" and "but <@&R> can you..." named one of them by the role it
+  ;; holds, and the other answered both. A bot named by a role only it holds
+  ;; is pointed at as its own mention points at it; and on a board, a line
+  ;; naming only other bots is theirs: this bot hears it, answers nothing and
+  ;; never takes it over.
+  (with-thread-peers ("5" "8")
+    (let ((host (owner-host "999"))
+          (alpha '(("777" . "alpha"))))
+      (nck::note-thread-peers host "5" (others-of "999"))
+      (nck::note-thread-post host "5" "999" "gamma" "4")
+      (flet ((line (thread text bots)
+               (person-line "999" text :bots bots :thread thread :parent "100" :message "7")))
+        (is (equal "999" (first (nck::ask-rank host (line "5" "next priority" :none)))) "the bot that answered last owns a line naming no one")
+        (is (equal "777" (first (nck::ask-rank host (line "5" "<@&r7> see image" alpha)))) "a line pinging a role only another bot holds is that bot's")
+        (is (equal "777" (first (nck::ask-rank host (line "5" "but <@&r7> can you look" alpha)))) "wherever in the line it pings it")
+        (is (not (nck::board-line-for-others-p host (line "5" "<@&r7> see image" alpha))) "off a board the owner's grace still holds")
+        (setf (gethash (cons "test" "8") nck::*thread-slots*) '("999" "777"))
+        (nck::note-thread-peers host "8" alpha)
+        (flet ((theirs (text bots) (nck::board-line-for-others-p host (line "8" text bots))))
+          (is (theirs "<@&r7> see image" alpha) "on a board, a line pinging a peer's role is the peer's")
+          (is (theirs "but <@777> can you look" alpha) "and so is one naming the peer mid-sentence")
+          (is (not (theirs "go on" :none)) "a line naming no one is still the whole board's")
+          (is (not (theirs "<@777> <@999> compare" alpha)) "one naming this bot too is its own")
+          (is (not (theirs "<@&r1> all of you" alpha)) "and so is a role this bot holds as well"))))
+    (with-ask-host (host thread-ask-host :answers ("not mine") :responses (replies "8" "p1" "p2"))
+      (setf (nck:host-policy host) (owner-policy "999"))
+      (setf (gethash (nck::peer-key host "8") nck::*thread-slots*) '("999" "777"))
+      (let ((line (person-line "999" "but <@&r7> can you look" :bots '(("777" . "alpha"))
+                               :thread "8" :parent "100" :message "9")))
+        (setf (gethash "joined" (gethash "source" line)) t)
+        (is (eq :observe (nck:handle-candidate host line)) "a board's line for a peer is only heard here")
+        (sleep 0.3)
+        (is (null (plan-matching (recorded-plans executor) :content "not mine")) "and this bot posts nothing for it")))))
+
 (defun owner-line-where (self owner-p)
   "A person's line naming no one in a thread the three bots share, as the
 bot SELF reads it, in the first thread where SELF owns it (OWNER-P) or does

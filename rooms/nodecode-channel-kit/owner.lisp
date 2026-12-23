@@ -208,12 +208,20 @@ own too; (:SEEN USER KEY), another bot's eye or edit at KEY. NIL notes nothing."
       (let* ((replied (let ((reply (candidate-reply candidate)))
                         (and (hash-table-p reply) (gethash "user_id" reply))))
              (named (remove-if-not (lambda (id) (mention-position text id)) ids))
+             ;; The bots it points at by name: its mention of each, or a role
+             ;; one holds, whose holders the adapter read into the line's
+             ;; mentioned bots -- "<@&R> see this" is the R-holder's ask.
+             (mentioned (candidate-mentioned-bots candidate))
+             (pointed (mention-order text (remove-if-not (lambda (id)
+                                                           (or (member id named :test #'equal)
+                                                               (assoc id mentioned :test #'equal)))
+                                                         ids)))
              ;; Then whoever answered in the thread last: the person goes on
              ;; with the bot they were talking to.
              (posted (mapcar #'car (thread-posters host thread (source-field candidate "message_id"))))
              (picked (remove-duplicates
                       (append (and (member replied ids :test #'equal) (list replied))
-                              (mention-order text named)
+                              pointed
                               posted)
                       :test #'equal :from-end t))
              (drawn (sort (set-difference (cons self ids) picked :test #'equal)
@@ -226,10 +234,32 @@ own too; (:SEEN USER KEY), another bot's eye or edit at KEY. NIL notes nothing."
   (note-asked-peers host candidate)
   (answer-message host (woken-ask host candidate)))
 
+(defun board-line-for-others-p (host candidate &aux (policy (host-policy host)))
+  "Whether CANDIDATE is a person's line on a team's board that names other
+ bots -- by their mention or a role they hold -- and not this one: their ask,
+ which this bot only hears."
+  ;; The board's own rules leave its lines to every bot on it (ASK-RANK has
+  ;; no owner there), and a line opening with a peer's mention was already
+  ;; theirs (ADDRESSED-ELSEWHERE-P); "see <@&R>'s image" or "but <@peer> can
+  ;; you..." woke the whole board (2026-12-23).
+  (let ((thread (source-field candidate "thread_id"))
+        (text (let ((text (gethash "text" candidate))) (if (stringp text) text ""))))
+    (and thread
+         (typep policy 'inbound-policy)
+         (not (candidate-bot-p candidate))
+         (candidate-mentioned-bots candidate)
+         (not (self-named-p policy candidate text))
+         (not (role-pinged-p policy text))
+         (thread-slots host thread (candidate-room host candidate))
+         t)))
+
 (defun defer-to-owner (host candidate)
   "When another bot owns CANDIDATE's ask (ASK-RANK), leave it to that bot and
  watch: take it over once this bot's grace ends with no bot ranked before it
- seen in the thread. => T when deferred."
+ seen in the thread. A team's board line naming only other bots is theirs and
+ never taken over (BOARD-LINE-FOR-OTHERS-P). => T when deferred."
+  (when (board-line-for-others-p host candidate)
+    (return-from defer-to-owner t))
   (let* ((rank (ask-rank host candidate))
          (at (position (host-self-id host) rank :test #'equal)))
     (when (and at (plusp at))

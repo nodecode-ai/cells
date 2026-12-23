@@ -570,6 +570,62 @@ adapter and the fake gateway have stopped."
   (clrhash ncd::*known-threads*)
   (clrhash ncd::*thread-owners*))
 
+(deftest channel-discord-a-line-naming-another-bot-by-role-is-its ()
+  ;; 2026-12-23: on a team's board two bots shared, a person named one of
+  ;; them by the role Discord gives it -- "<@&R> see image", "but <@&R> can
+  ;; you..." -- and the other, which needs no mention there, answered both.
+  ;; Read the way the gateway reads them, a line naming another bot by a role
+  ;; it holds, or by its pill mid-sentence, is that bot's.
+  (clrhash ncd::*known-threads*)
+  (clrhash ncd::*thread-owners*)
+  (let ((ncd:*self-role-ids* (make-hash-table :test #'equal :synchronized t))
+        (ncd:*guild-bots* (make-hash-table :test #'equal :synchronized t))
+        (ncd::*discord-user-names* (make-hash-table :test #'equal :synchronized t)))
+    (with-temp-store ()
+      (let* ((host (test-host :platform (ncd:discord-platform :bot-user-id "999")
+                              :name "discord-line-for-another-bot"))
+             (adapter (ncd::%make-discord-adapter :host host :bot-user-id "999"))
+             (beta "\"mentions\": [{\"id\": \"1542\", \"username\": \"Beta\", \"bot\": true}],")
+             (role "\"mention_roles\": [\"600\"],"))
+        (setf (nck:host-worker host) :inline
+              (nck:host-policy host) (ncd:discord-inbound-policy :require-mention t :bot-user-id "999"))
+        (flet ((dispatch (event d-json)
+                 (ncd:discord-handle-dispatch adapter (dgw-dispatch event d-json)))
+               (said (thread text &optional (fields ""))
+                 (ncd:route-discord-message
+                  (dgw-dispatch "MESSAGE_CREATE" (dgw-d "20" text :channel thread :author "u2" :fields fields))
+                  :bot-user-id "999")))
+          (unwind-protect
+               (with-stubbed-fdefinition (nck:delivery-worker-enqueue (worker job)
+                                           (declare (ignore worker))
+                                           (funcall job)
+                                           t)
+                 (dispatch "THREAD_CREATE" "{\"id\": \"t1\", \"parent_id\": \"c1\", \"owner_id\": \"555\"}")
+                 (dispatch "THREAD_CREATE" "{\"id\": \"t2\", \"parent_id\": \"c1\", \"owner_id\": \"555\"}")
+                 (ncd:note-self-dispatches
+                  (dgw-dispatch "GUILD_CREATE" "{\"id\": \"g1\", \"members\": [
+                                  {\"user\": {\"id\": \"1542\", \"username\": \"Beta\", \"bot\": true}, \"roles\": [\"600\"]},
+                                  {\"user\": {\"id\": \"999\", \"username\": \"gamma\", \"bot\": true}, \"roles\": [\"456\"]}]}")
+                  "999")
+                 ;; t1: a thread both bots posted in, this one last.
+                 (nck::note-thread-post host "t1" "1542" "Beta" "8")
+                 (nck::note-thread-post host "t1" "999" "gamma" "10")
+                 (is (equal '("999" "1542") (nck::ask-rank host (said "t1" "and the logs?"))) "a line naming no one goes on with the bot that answered last")
+                 (is (equal "1542" (first (nck::ask-rank host (said "t1" "<@&600> see image" role)))) "one pinging a role only Beta holds is Beta's")
+                 (is (equal "1542" (first (nck::ask-rank host (said "t1" "but <@&600> can you look" role)))) "wherever in the line")
+                 ;; t2: the two bots' board.
+                 (setf (gethash (nck::peer-key host "t2") nck::*thread-slots*) '("999" "1542"))
+                 (is (nck::defer-to-owner host (said "t2" "<@&600> see image" role)) "on the board, a line pinging Beta's role is left to Beta")
+                 (is (nck::defer-to-owner host (said "t2" "but <@&600> can you look" role)) "and so is one pinging it mid-sentence")
+                 (is (nck::defer-to-owner host (said "t2" "but <@1542> can you look" beta)) "or naming Beta by its pill mid-sentence")
+                 (is (not (nck::defer-to-owner host (said "t2" "and the logs?"))) "a line naming no one is the whole board's")
+                 (is (not (nck::defer-to-owner host (said "t2" "<@&600> <@999> both look"
+                                                          "\"mention_roles\": [\"600\"], \"mentions\": [{\"id\": \"999\", \"username\": \"gamma\", \"bot\": true}],"))) "and one naming this bot as well is its own"))
+            (remhash (nck::peer-key host "t2") nck::*thread-slots*)
+            (remhash (nck::peer-key host "t1") nck::*thread-posters*)))))
+    (clrhash ncd::*known-threads*)
+    (clrhash ncd::*thread-owners*)))
+
 (deftest channel-discord-edit-involves-the-bot ()
   ;; The edit path asks the room's own mention rule — MENTION-INVOLVES-P
   ;; through the host policy — rather than a copy of it: an entity mention
