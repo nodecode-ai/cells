@@ -427,7 +427,13 @@ that route read, or NIL."
           (route (route-discord-control payload)
                  (lambda (host press)
                    (or (board-pressed press) (control-pressed host press))))
-          (route (route-discord-reaction payload :bot-user-id bot) #'reaction-noticed)))))
+          (route (route-discord-reaction payload :bot-user-id bot) #'reaction-noticed)
+          ;; A person's press on a peer's card reopens the thread's talk here too.
+          (route (route-discord-card-edit payload :bot-user-id bot)
+                 (lambda (host edit)
+                   (peer-card-answered host (getf edit :thread-id) (getf edit :message-id)
+                                       (getf edit :author-id) (getf edit :edited)
+                                       (getf edit :text))))))))
 
 ;;; --- a thread's link, given back -----------------------------------------------------
 ;;; A stale copy of a message (ROUTE-DISCORD-THREAD-RESTATEMENT) costs every

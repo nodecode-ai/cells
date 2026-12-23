@@ -3751,8 +3751,13 @@ lane running a turn there, else the one active there last."
          (when surface
            (settle-opening host surface)))))))
 
+(defparameter +answered-mark+ "Answered: "
+  "What the line under a pressed card's words opens with (ANSWER-CARD), the
+answer it took after it -- what every peer's kit reads on the card's edit
+(PEER-CARD-ANSWERED).")
+
 (defun answer-card (host candidate line &aux (card (or (source-field candidate "card_text") ""))
-                                              (mark (format nil "Answered: ~a" line)))
+                                              (mark (format nil "~a~a" +answered-mark+ line)))
   "Worker thread: the card CANDIDATE pressed, answered with LINE — its
 choices go, and a line under its words says which answer it took."
   ;; OpenClaw's mark on a question it asked: the question stays
@@ -3970,6 +3975,59 @@ THREAD-ID's talk, taken: once, then NIL, as for any line that did not wake it."
 for this bot's own."
   (when thread-id
     (setf (gethash (peer-key host thread-id) *talk-finals*) final)))
+
+;;; A press on a card's choice reaches the one bot whose card it is: the
+;;; platform hands the press to that bot alone, as a person's line that opens
+;;; a new talk in its kit (PEER-RUN). Every other peer sees only the card's
+;;; edit, the mark ANSWER-CARD leaves under its words -- and, without reading
+;;; it, holds the talk its final answer closed as closed still: the presser's
+;;; answer to the press, a peer's line naming the bot it hands the work to,
+;;; reached that bot as context and woke no one. So the mark is read as the
+;;; person's line it stands for.
+
+(defparameter +card-answer-fresh-seconds+ 120
+  "How far a card's edit may stand from now and still be a press just made:
+a press's edit arrives within seconds, and an older one is the platform
+restating the message.")
+
+(defvar *card-answers* (make-hash-table :test #'equal :synchronized t)
+  "(platform id . message id) -> the stamp of the card's edit a press made
+that PEER-CARD-ANSWERED counted: a restatement of the same edit counts once.")
+
+(defun card-answered-p (host text)
+  "Whether TEXT, a card's words, ends in the mark a press leaves under them
+(ANSWER-CARD): +ANSWERED-MARK+ as the platform draws its footer, and the
+answer it took, on one line."
+  (let* ((mark (string-left-trim '(#\Space #\Tab #\Return #\Newline)
+                                 (funcall (platform-answer-body host.platform) "" +answered-mark+)))
+         (at (and (stringp text) (search mark text :from-end t)))
+         (answer (and at (nlk:trimmed (subseq text (+ at (length mark)))))))
+    (and answer (plusp (length answer)) (not (find #\Newline answer)) t)))
+
+(defun peer-card-answered (host thread-id message-id author-id edited text
+                           &key (now (get-universal-time)))
+  "Connection thread: MESSAGE-ID, a card AUTHOR-ID -- THREAD-ID's peer --
+posted there, edited at EDITED (a universal time) into TEXT. When TEXT bears
+the mark a person's press leaves (CARD-ANSWERED-P) and the edit is fresh,
+the talk a final answer closed opens again, as a person's line opens it
+(PEER-RUN): the presser's answer to the press wakes the peer it names. A
+restated edit counts once. => T when it opened the talk."
+  ;; Hash reads and writes only: the connection's own thread runs this.
+  (let ((key (and thread-id message-id (peer-key host thread-id))))
+    (when (and key (integerp edited)
+               (talk-closed-p host thread-id)
+               (assoc author-id (thread-peers host thread-id) :test #'equal)
+               (< (abs (- now edited)) +card-answer-fresh-seconds+)
+               (card-answered-p host text)
+               (sb-ext:with-locked-hash-table (*card-answers*)
+                 (let ((card (cons (platform-id host.platform) message-id)))
+                   (unless (eql edited (gethash card *card-answers*))
+                     (when (> (hash-table-count *card-answers*) 1024)
+                       (clrhash *card-answers*))
+                     (setf (gethash card *card-answers*) edited)))))
+      (remhash key *talk-wakes*)
+      (remhash key *talk-finals*)
+      t)))
 
 (defun talk-final-p (host lane text heard &aux (thread (getf (lane-target lane) :thread-id)))
   "Whether LANE's answer TEXT, built on HEARD -- the peer line it answers, or

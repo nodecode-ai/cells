@@ -896,6 +896,24 @@ the message something said to us, or NIL for every other update."
                (funcall involves-p content))
       (discord-message-candidate data bot-user-id))))
 
+(defun route-discord-card-edit (payload &key bot-user-id)
+  "(:THREAD-ID T :MESSAGE-ID M :AUTHOR-ID A :EDITED U :TEXT C) for a
+MESSAGE_UPDATE dispatch that edits another bot's message -- what a person's
+press on that bot's card makes of it (NCK:PEER-CARD-ANSWERED), U the edit's
+stamp as a universal time -- or NIL for every other payload."
+  ;; A press reaches only the bot whose card it is; the rest of the thread's
+  ;; peers see this edit. The channel of a message in a thread is the thread.
+  (let* ((data (dispatch-data payload "MESSAGE_UPDATE"))
+         (author (nlk:json-value data :string "author" "id"))
+         (content (nlk:json-value data :string "content"))
+         (edited (nlk:iso-universal (nlk:json-value data :string "edited_timestamp"))))
+    (when (and edited author (stringp content)
+               (nlk:json-value data :any "author" "bot")
+               (not (equal author bot-user-id)))
+      (list :thread-id (nlk:json-value data :string "channel_id")
+            :message-id (nlk:json-value data :string "id")
+            :author-id author :edited edited :text content))))
+
 ;;; Discord resolves a message's link previews after the message lands and
 ;;; announces them as an update of the whole message, written from the copy
 ;;; it took when the message arrived. A thread opened on the message in

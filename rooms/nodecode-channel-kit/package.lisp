@@ -110,7 +110,7 @@ it over any platform, and the /channels status surface.")
    #:platform-thread-id-of
    #:platform-thread-link #:platform-plan-file #:+reaction-seen+
    #:+reaction-done+ #:+reaction-failed+
-   #:control-pressed #:reaction-noticed #:note-bot-presence
+   #:control-pressed #:reaction-noticed #:peer-card-answered #:note-bot-presence
    #:note-thread-post #:thread-posts-known-p
    #:make-host-from-section #:section-thread-behavior
    #:thread-title #:thread-ask-p #:message-target #:host-id
