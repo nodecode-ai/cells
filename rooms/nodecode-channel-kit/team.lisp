@@ -854,14 +854,20 @@ by its scorer's key once the board ranks more than one."
                                              (and several (result-scorer default e))))
                          (reverse (board-scores host thread))))))
 
+;; The score's file name opens with a dot, which no part of a ref name may:
+;; git looks a short name up in its own directory before refs/heads, so a score
+;; at board/THREAD there is a broken ref to every command naming that branch.
+;; An older kit still writes that name and this script moves it away, so a
+;; score found there is the newer one; the lock keeps its name for both kits.
 (defparameter +board-promote-script+
   "set -eu
 cd \"$1\"
 common=$(git rev-parse --git-common-dir)
 mkdir -p \"$common/board\"
-file=\"$common/board/$2\"
-exec 9>\"$file.lock\"
+file=\"$common/board/.$2\"
+exec 9>\"$common/board/$2.lock\"
 flock 9
+if [ -f \"$common/board/$2\" ]; then mv -f \"$common/board/$2\" \"$file\"; fi
 old=$(git rev-parse -q --verify \"$3\" || true)
 held=''
 [ -f \"$file\" ] && held=$(cut -d' ' -f1 \"$file\")
@@ -874,7 +880,8 @@ echo \"promoted $5 $6 $4\"
 "
   "bash: promote $4 to ref $3 in repo $1 for board $2 when its value $5 (score $6)
 beats the value the board's best holds -- under a lock, the ref moved by
-compare-and-swap.")
+compare-and-swap, the score kept in the git directory where no ref name
+reaches it.")
 
 (defun board-promote (thread repository commit &key (platform "discord"))
   "Move the best branch of the scorer this bot's newest verify ran on THREAD
