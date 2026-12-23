@@ -419,6 +419,56 @@ its board posted."
             (is (equal "board/42-bbbbbb" (getf promoted :branch))))
           (is (equal (nlk:trimmed (git "rev-parse" "HEAD~1")) (nlk:trimmed (git "rev-parse" "board/42-aaaaaa"))) "the first scorer's best stays"))))))
 
+(deftest channel-team-a-promoted-branch-reads-by-its-short-name ()
+  ;; Git looks a short name up in its own directory before refs/heads, so a
+  ;; score kept there under the branch's name was read as a broken ref: every
+  ;; command naming the branch warned about it.
+  (with-temp-workspace (repo)
+    (flet ((git (&rest args)
+             (nlk:trimmed
+              (uiop:run-program (list* "git" "-C" (namestring repo) "-c" "user.name=t" "-c" "user.email=t@t" args)
+                                :output :string :error-output :output))))
+      (git "init" "-q")
+      (git "commit" "-q" "--allow-empty" "-m" "one")
+      (with-team-thread (host "42" :peers '(("777" . "alpha")))
+        (let ((nck::*hosts* (list host)))
+          (running-thread-lane host)
+          (push (list :score "3/4" :value 3/4 :at 1 :scorer "aaaaaa") (gethash (cons "test" "42") nck::*board-scores*))
+          (is-present (promoted (nck:board-promote "42" repo "HEAD" :platform "test")) "the result promoted"
+            (is (getf promoted :promoted))
+            (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" (getf promoted :branch)))
+                "the commit alone, and no warning")))))))
+
+(deftest channel-team-promote-carries-over-the-score-an-older-kit-kept ()
+  ;; An older kit keeps the score at the branch's own name in the git
+  ;; directory. Its score is the one the branch holds, whichever way it
+  ;; compares with this kit's last, and it moves out of git's sight.
+  (with-temp-workspace (repo)
+    (flet ((git (&rest args)
+             (nlk:trimmed
+              (uiop:run-program (list* "git" "-C" (namestring repo) "-c" "user.name=t" "-c" "user.email=t@t" args)
+                                :output :string :error-output :output)))
+           (older-kit-keeps (line)
+             (with-open-file (out (merge-pathnames ".git/board/42-aaaaaa" repo)
+                                  :direction :output :if-exists :supersede)
+               (write-line line out)))
+           (promotes-p (score value)
+             (push (list :score score :value value :at 1 :scorer "aaaaaa")
+                   (gethash (cons "test" "42") nck::*board-scores*))
+             (getf (nck:board-promote "42" repo "HEAD" :platform "test") :promoted)))
+      (git "init" "-q")
+      (git "commit" "-q" "--allow-empty" "-m" "one")
+      (with-team-thread (host "42" :peers '(("777" . "alpha")))
+        (let ((nck::*hosts* (list host)))
+          (running-thread-lane host)
+          (is (promotes-p "2/8" 1/4) "the first result promotes")
+          (older-kit-keeps "0.75 6/8")
+          (is (not (promotes-p "4/8" 1/2)) "a result under the older kit's does not")
+          (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" "board/42-aaaaaa")) "and git no longer sees the score")
+          (is (not (promotes-p "5/8" 5/8)) "the score stays kept once it moved")
+          (older-kit-keeps "0.125 1/8")
+          (is (promotes-p "4/8" 1/2) "a result over the one the older kit left there does"))))))
+
 (deftest channel-team-the-brief-names-the-slots-and-the-verbs ()
   ;; A lane in a team's thread is told its slot, its peers' and the verbs.
   (with-team-thread (host "42" :peers '(("777" . "alpha") ("888" . "beta")))
