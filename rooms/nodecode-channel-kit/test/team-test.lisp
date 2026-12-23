@@ -438,6 +438,31 @@ its board posted."
             (is (getf promoted :promoted))
             (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" (getf promoted :branch))) "the commit alone, and no warning")))))))
 
+(deftest channel-team-a-deleted-board-branch-holds-no-score ()
+  ;; A board's branch goes once it is merged, and the score kept for it goes
+  ;; with it: a full score nothing holds beat every later result.
+  (with-temp-workspace (repo)
+    (flet ((git (&rest args)
+             (nlk:trimmed
+              (uiop:run-program (list* "git" "-C" (namestring repo) "-c" "user.name=t" "-c" "user.email=t@t" args)
+                                :output :string :error-output :output)))
+           (promotes-p (score value)
+             (push (list :score score :value value :at 1 :scorer "aaaaaa")
+                   (gethash (cons "test" "42") nck::*board-scores*))
+             (getf (nck:board-promote "42" repo "HEAD" :platform "test") :promoted)))
+      (git "init" "-q")
+      (git "commit" "-q" "--allow-empty" "-m" "one")
+      (with-team-thread (host "42" :peers '(("777" . "alpha")))
+        (let ((nck::*hosts* (list host)))
+          (running-thread-lane host)
+          (is (promotes-p "4/4" 1) "the first result promotes")
+          (git "branch" "-D" "board/42-aaaaaa")
+          (git "commit" "-q" "--allow-empty" "-m" "two")
+          (is (promotes-p "3/4" 3/4) "with the branch gone, any result is the first again")
+          (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" "refs/heads/board/42-aaaaaa")) "and the branch is back at it")
+          (is (not (promotes-p "2/4" 1/2)) "the new branch's score is kept")
+          (is (promotes-p "4/4" 1) "and only a better one beats it"))))))
+
 (deftest channel-team-promote-carries-over-the-score-an-older-kit-kept ()
   ;; An older kit keeps the score at the branch's own name in the git
   ;; directory. Its score is the one the branch holds, whichever way it

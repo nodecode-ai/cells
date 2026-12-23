@@ -859,6 +859,8 @@ by its scorer's key once the board ranks more than one."
 ;; at board/THREAD there is a broken ref to every command naming that branch.
 ;; An older kit still writes that name and this script moves it away, so a
 ;; score found there is the newer one; the lock keeps its name for both kits.
+;; A score counts only while its branch is there: once the branch is deleted,
+;; as after a merge, the next result is the board's first again.
 (defparameter +board-promote-script+
   "set -eu
 cd \"$1\"
@@ -870,7 +872,7 @@ flock 9
 if [ -f \"$common/board/$2\" ]; then mv -f \"$common/board/$2\" \"$file\"; fi
 old=$(git rev-parse -q --verify \"$3\" || true)
 held=''
-[ -f \"$file\" ] && held=$(cut -d' ' -f1 \"$file\")
+if [ -n \"$old\" ] && [ -f \"$file\" ]; then held=$(cut -d' ' -f1 \"$file\"); fi
 if [ -n \"$held\" ] && ! awk -v a=\"$5\" -v b=\"$held\" 'BEGIN { exit !(a > b) }'; then
   echo \"kept $(cat \"$file\") $old\"; exit 0
 fi
@@ -879,9 +881,9 @@ echo \"$5 $6\" > \"$file\"
 echo \"promoted $5 $6 $4\"
 "
   "bash: promote $4 to ref $3 in repo $1 for board $2 when its value $5 (score $6)
-beats the value the board's best holds -- under a lock, the ref moved by
-compare-and-swap, the score kept in the git directory where no ref name
-reaches it.")
+beats the value the board's branch holds -- a branch that is gone holds none
+-- under a lock, the ref moved by compare-and-swap, the score kept in the git
+directory where no ref name reaches it.")
 
 (defun board-promote (thread repository commit &key (platform "discord"))
   "Move the best branch of the scorer this bot's newest verify ran on THREAD
