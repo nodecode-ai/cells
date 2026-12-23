@@ -467,6 +467,66 @@ adapter and the fake gateway have stopped."
   (clrhash ncd::*thread-owners*)
   (clrhash ncd::*thread-restatements*))
 
+(deftest channel-discord-a-press-on-a-peers-card-reopens-the-talk ()
+  ;; A team thread's talk closes on a peer's final answer, and the answer
+  ;; asks the person to pick. Their press reaches that peer alone: this bot
+  ;; sees only the card's edit, the answer the press took under its words.
+  ;; The edit opens the talk again, as the person's line it stands for, so
+  ;; the peer's answer to the press, naming this bot, wakes it. An edit that
+  ;; is no press, a stale one, a restatement of one already counted and a
+  ;; card that is no peer's open nothing.
+  (clrhash ncd::*known-threads*)
+  (let* ((host (test-host :platform (ncd:discord-platform :bot-user-id "999")
+                          :name "discord-card-press"))
+         (adapter (ncd::%make-discord-adapter :host host :bot-user-id "999"))
+         (heard '()))
+    (setf (nck:host-worker host) :inline
+          (nck:host-policy host) (ncd:discord-inbound-policy :bot-user-id "999" :allow-bots :mentions))
+    (unwind-protect
+         (with-stubbed-fdefinition (nck:handle-candidate (host candidate)
+                                     ;; admission as the kit runs it
+                                     (push (multiple-value-list
+                                            (multiple-value-call #'nck::peer-run host candidate
+                                              (nck:decide-inbound (nck:host-policy host)
+                                                                  (nck::mark-peer host candidate))))
+                                           heard))
+           (flet ((dispatch (event d-json)
+                    (ncd:discord-handle-dispatch adapter (dgw-dispatch event d-json)))
+                  (stamp (ago)
+                    (nlk:iso-time (- (get-universal-time) nlk:+unix-epoch+ ago)))
+                  (closed () (nck::talk-closed-p host "t1")))
+             (flet ((said (id text &optional (author "555"))
+                      ;; the words as JSON writes them, their line breaks and all
+                      (dispatch "MESSAGE_CREATE"
+                                (dgw-d id nil :channel "t1" :author author :user-name "scrap" :bot "true"
+                                              :fields (format nil "\"content\": ~a," (nlk::json-string-literal text))))
+                      (first heard))
+                    (edited (id text at &optional (author "555"))
+                      (dispatch "MESSAGE_UPDATE"
+                                (dgw-d id nil :channel "t1" :author author :user-name "scrap" :bot "true"
+                                              :fields (format nil "\"content\": ~a, \"edited_timestamp\": ~s,"
+                                                              (nlk::json-string-literal text) at)))
+                      (not (closed))))
+               (let ((press (stamp 1))
+                     (card (format nil "**Final answer**~%It holds.~%~%-# Answered: Approve")))
+                 (dispatch "THREAD_CREATE" "{\"id\": \"t1\", \"parent_id\": \"c1\", \"owner_id\": \"555\"}")
+                 (nck::note-thread-peers host "t1" '(("555" . "scrap")))
+                 (said "m1" (format nil "**Final answer**~%It holds.~%~%**Mike, approve the test?**"))
+                 (is (closed) "a peer's final answer closes the talk")
+                 (is (equal '(:observe "talk_closed") (said "m2" "<@999> one more thing")) "and a peer's line after it wakes no one")
+                 (is (not (edited "m1" "**Final answer** It holds, edited." press)) "an edit of the card that is no press keeps it closed")
+                 (is (not (edited "m1" card (stamp 600))) "and so does a press made long ago, restated")
+                 (is (not (edited "m9" card press "777")) "or a press on a card of a bot that is no peer")
+                 (is (edited "m1" card press) "a person's press on the peer's card opens the talk again")
+                 (let ((woke (said "m3" "<@999> Mike chose Approve on the button. Please run the test.")))
+                   (is (equal '(:answer nil) woke) "so the peer's answer to the press, naming this bot, wakes it"))
+                 (said "m4" (format nil "FINAL ANSWER~%Test ran."))
+                 (is (closed) "the next final answer closes the talk again")
+                 (is (not (edited "m1" card press)) "and a restatement of the press already counted leaves it closed")))))
+      (clrhash ncd::*known-threads*)
+      (dolist (table (list nck::*thread-peers* nck::*talk-wakes* nck::*talk-finals*))
+        (remhash (nck::peer-key host "t1") table)))))
+
 (deftest channel-discord-a-bot-removed-from-a-thread-takes-no-part-there ()
   ;; When a person removes the bot from a thread it takes part in, Discord
   ;; sends the bot its own THREAD_MEMBERS_UPDATE: the thread is no longer one

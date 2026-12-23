@@ -51,7 +51,7 @@
    ;; ingress normalization
    #:route-discord-message #:route-discord-message-update #:route-discord-thread-restatement
    #:route-discord-interaction #:route-discord-control
-   #:route-discord-reaction
+   #:route-discord-reaction #:route-discord-card-edit
    #:interaction-modal-plan #:discord-inbound-policy
    ;; what addresses the bot: its user id, and the roles it itself holds
    #:discord-self-role-ids #:note-self-roles #:*self-role-ids*
