@@ -436,8 +436,7 @@ its board posted."
           (push (list :score "3/4" :value 3/4 :at 1 :scorer "aaaaaa") (gethash (cons "test" "42") nck::*board-scores*))
           (is-present (promoted (nck:board-promote "42" repo "HEAD" :platform "test")) "the result promoted"
             (is (getf promoted :promoted))
-            (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" (getf promoted :branch)))
-                "the commit alone, and no warning")))))))
+            (is (equal (git "rev-parse" "HEAD") (git "rev-parse" "--verify" (getf promoted :branch))) "the commit alone, and no warning")))))))
 
 (deftest channel-team-promote-carries-over-the-score-an-older-kit-kept ()
   ;; An older kit keeps the score at the branch's own name in the git
