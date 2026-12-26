@@ -31,14 +31,14 @@ folder and every other mounted drive are read-only, except:
   the session's folder, or the one the command enters with `cd DIR`,
   `git -C DIR` or `:directory`;
 - **scratch**: `/tmp`, `~/.cache`, the npm and cargo caches, Nodecode's `tmp/`;
-- **what you open**: `writable` in the config, or `/allow-write ~/.config/niri`
-  for an hour (`/allow-write FOLDER MINUTES`; `off` closes it; alone it lists
-  what is open).
+- **what you open**: by answering the question (below), with `writable` in the
+  config, or with `/allow-write ~/.config/niri` for an hour (`/allow-write
+  FOLDER MINUTES`; `off` closes it; alone it lists what is open).
 
 The home folder itself is never writable, also when the session is opened on
 it. For a second project the agent names it: `(nodecode-guard:writing
 ("~/other") (sh ...))`. Dot folders (`~/.config`, `~/.ssh`, ...) are yours to
-open, and so are the folders `protected` lists; the agent asks you.
+open, and so are the folders `protected` lists: with `ask` on, you are asked.
 
 A script, a background job and anything else a command starts stay in its box.
 The same limits hold for `run-program`, `delete-file`, `delete-directory-tree`,
@@ -59,20 +59,30 @@ Keep snapshots or a backup all the same.
 
 ## Ask before refusing
 
-With `"ask": true` in the `guard` section, a call a rule matches is not refused
-at once. The web page and the desktop app put up a card above the message box:
-the rule, the command, the time left, and **Allow once** or **Deny**. The turn
-waits on it.
+With `"ask": true` in the `guard` section, you are asked instead of having to
+open folders yourself. The shell, the web page and the desktop app put the
+question up with its buttons, whichever chat it comes from, and the turn waits.
 
-- **Allow once** runs that one call. The next match asks again.
-- **Deny** refuses it, and the agent is told you chose Deny, so it asks you
-  rather than working around it.
-- **No answer** within `ask_seconds` (default 120) refuses it, saying so.
-- **Nobody to ask** (no page or app open, only a terminal or a chat lane)
-  refuses it at once, as with `ask` off.
+| The agent wants to | You see | Your choices |
+| --- | --- | --- |
+| change a program's settings | `Change files in ~/.config/niri?` and the command | **Allow once**, **Allow for 1 hour**, **Deny** |
+| delete in a settings or protected folder | `Delete ~/.config/niri/old?`, how much is in it, the command | **Allow once**, **Deny** |
+| run a command another rule stops | the rule and the command | **Allow once**, **Deny** |
 
-The card shows on whichever session the page is on, naming the session that
-asks. Esc on the turn ends the wait with the turn.
+- **Allow once** opens that one path to that one call.
+- **Deny**, and no answer within `ask_seconds` (default 120), refuse it. The
+  same question is not put again in that turn.
+- **Nobody to ask** (no shell, page or app open) refuses it at once.
+
+In the shell the question stands where the message box was, on Deny, and Esc
+denies; what you had typed comes back after. A key pressed in its first 0.7
+seconds does nothing, so one meant for the message box answers nothing.
+
+Some things no button gives, and they are refused without a question: deleting
+the home folder, a top-level folder, all of `~/.config`, `~/.ssh` or a
+`protected` folder, or a path that begins with a variable that may be empty;
+`sudo` and other root commands while `sandbox` is on; the guard's own settings.
+A `deny` rule of yours with `"ask": false` is never asked about either.
 
 ```jsonc
 "guard": { "ask": true, "ask_seconds": 120 }

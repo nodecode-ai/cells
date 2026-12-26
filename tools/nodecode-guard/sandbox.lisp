@@ -28,8 +28,8 @@
 
 (in-package #:nodecode-guard)
 
-(defvar *plan* nil "The folders the running command may write, while SH runs.")
-(defvar *named* '() "The folders WRITING opened around the running form.")
+(defvar *plan* nil "(FOLDERS HOLES) the running command may write, while SH runs.")
+(defvar *named* '() "The paths opened around the running form: by WRITING, or a person's Allow once.")
 (defvar *grants* '() "((FOLDER . EXPIRES) ...): what /allow-write opened, by universal time.")
 
 (defparameter +allow-minutes+ 60 "How long /allow-write opens a folder when it says no time.")
@@ -50,8 +50,8 @@
   (loop for (folder . expires) in *grants* when (< now expires) collect folder))
 
 (defun opened-folders ()
-  "The folders a person opened: the config's `writable' and the grants."
-  (append (mapcar #'expand-folder (setting :writable)) (open-grants)))
+  "The paths opened: the config's `writable', the grants, and the running form's."
+  (append (mapcar #'expand-folder (setting :writable)) (open-grants) *named*))
 
 (defparameter +nodecode-private+
   '("secrets" "backups" "link" "auth.json" "config.jsonc" "operator-token")
@@ -129,7 +129,7 @@ home directory, a folder above it, and one that is a person's to open."
   "Every folder COMMAND, run in DIRECTORY, may write, the ones that are there;
 one inside another is the other's, so a command can delete it."
   (let ((folders (remove-duplicates
-                  (remove nil (append (mapcar #'real-folder (append (scratch-folders) (opened-folders) *named*))
+                  (remove nil (append (mapcar #'real-folder (append (scratch-folders) (opened-folders)))
                                       (mapcan #'project-folders (named-folders command directory))))
                   :test #'string=)))
     ;; a folder with a mount of its own cannot be removed, busy
@@ -170,6 +170,24 @@ one inside another is the other's, so a command can delete it."
          :test #'string=)
         #'< :key #'length))
 
+(defun parent-folder (path) (subseq path 0 (max 1 (position #\/ path :from-end t))))
+
+(defun writable-holes (folders &optional deletions)
+  "The paths opened that no writable folder holds and are none themselves: a
+file, one not there yet, and DELETIONS."
+  (remove-if (lambda (path) (some (lambda (folder) (within-p path folder)) folders))
+             (remove-duplicates (append deletions (remove-if #'real-folder (opened-folders))) :test #'string=)))
+
+(defun hole-binds (parent holes)
+  "HOLES, paths in PARENT, free to write, replace and delete: PARENT writable, and
+everything else in it read-only."
+  ;; A path with a mount of its own cannot be renamed over or removed, busy.
+  (when (real-folder parent)
+    (list* "--bind" parent parent
+           (loop for entry in (folder-entries parent)
+                 unless (member entry holes :test #'string=)
+                   append (list "--ro-bind" entry entry)))))
+
 (defun ssh-binds ()
   "What keeps ssh working and its keys whole: ~/.ssh takes a new file, which is
 where a shared connection's socket is made, and every file in it stays as it is."
@@ -192,8 +210,9 @@ where a shared connection's socket is made, and every file in it stays as it is.
                        (and mode (member (logand mode sb-posix:s-ifmt) (list sb-posix:s-ifreg sb-posix:s-ifdir)))))
                    (nreverse entries))))
 
-(defun sandboxed-argv (argv folders)
-  "ARGV run with home and every drive read-only and FOLDERS writable."
+(defun sandboxed-argv (argv folders &optional holes)
+  "ARGV run with home and every drive read-only, FOLDERS writable, and HOLES, the
+single paths WRITABLE-HOLES answers."
   (let ((box (or (nlk::executable-on-path "bwrap")
                  (error "nodecode-guard: guard.sandbox is on and bubblewrap is not installed, so no command ~
                          runs: install the bubblewrap package, or turn guard.sandbox off")))
@@ -201,7 +220,13 @@ where a shared connection's socket is made, and every file in it stays as it is.
     (append (list (if (pathnamep box) (uiop:native-namestring box) box) "--dev-bind" "/" "/")
             (loop for drive in (mounted-drives) append (list "--ro-bind" drive drive))
             (list "--ro-bind" home home)
+            ;; the home's own files first: what is laid over them comes after
+            (when (member home holes :key #'parent-folder :test #'string=) (hole-binds home holes))
             (ssh-binds)
+            (loop for parent in (sort (remove home (remove-duplicates (mapcar #'parent-folder holes) :test #'string=)
+                                              :test #'string=)
+                                      #'< :key #'length)
+                  append (hole-binds parent holes))
             (loop for folder in (sort (copy-list folders) #'< :key #'length)
                   append (list "--bind" folder folder))
             (loop for folder in (closed-folders folders) append (list "--ro-bind" folder folder))
@@ -211,14 +236,17 @@ where a shared connection's socket is made, and every file in it stays as it is.
             (list "--")
             argv)))
 
-;;; --- the calls it binds -----------------------------------------------------
+;;; --- the running evaluation -------------------------------------------------
+
+(defun running-process ()
+  "The evaluation running on this thread, or NIL."
+  ;; Read by name: the variable is the core's own, not one it exports.
+  (let ((variable (find-symbol "*CURRENT-EXEC-PROCESS*" '#:nodecode.evolved)))
+    (and variable (boundp variable) (symbol-value variable))))
 
 (defun running-call ()
   "The text of the evaluation running on this thread, or NIL outside one."
-  ;; Read by name: the variable is the core's own, not one it exports.
-  (let* ((variable (find-symbol "*CURRENT-EXEC-PROCESS*" '#:nodecode.evolved))
-         (reader (find-symbol "EXEC-PROCESS-COMMAND" '#:nodecode.evolved))
-         (process (and variable (boundp variable) (symbol-value variable))))
+  (let ((reader (find-symbol "EXEC-PROCESS-COMMAND" '#:nodecode.evolved)) (process (running-process)))
     (when process
       (or (and reader (fboundp reader) (ignore-errors (funcall reader process))) ""))))
 
@@ -231,163 +259,6 @@ where a shared connection's socket is made, and every file in it stays as it is.
   (let ((folder (or directory (session-directory))))
     (absolute-path (if (pathnamep folder) (uiop:native-namestring folder) folder) (home-directory))))
 
-(defun command-text (command)
-  "COMMAND, a string or an argv, as text a shell would read the same way."
-  (if (stringp command)
-      command
-      (format nil "~{'~a'~^ ~}" (mapcar #'princ-to-string command))))
-
 (defun short-name (path)
   (let ((home (home-directory)))
     (if (within-p path home) (concatenate 'string "~" (subseq path (length home))) path)))
-
-(defun read-only-note (folders)
-  "What a command that met the read-only home is told."
-  (format nil "[nodecode-guard: this command could write ~{~a~^, ~} and /tmp; the rest of the home folder is ~
-               read-only to it. For a project, cd into it first, or name it: ~
-               (nodecode-guard:writing (\"~~/that-project\") (sh ...)). A settings or dot folder is the ~
-               person's to open: ask them to type /allow-write FOLDER. A program meant to stay open: ~
-               systemd-run --user PROGRAM.]"
-          (mapcar #'short-name folders)))
-
-(defun sandboxed-sh (next command &rest keys)
-  "SH's advice: a call's command runs in the box."
-  (if (or *plan* (null (running-call)))
-      (apply next command keys)
-      (let ((*plan* (writable-folders (command-text command) (native-directory (getf keys :directory)))))
-        (multiple-value-bind (answer status) (apply next command keys)
-          (values (if (and (stringp answer) (search "Read-only file system" answer))
-                      (format nil "~a~&~a" answer (read-only-note *plan*))
-                      answer)
-                  status)))))
-
-(defun sandboxed-spawn (next argv &rest keys)
-  "SPAWN-PROGRAM's advice: SH's child, and no other, starts in the box."
-  (apply next (if *plan* (sandboxed-argv argv *plan*) argv) keys))
-
-(defun mentions-p (call &rest names)
-  (and call (some (lambda (name) (search name call :test #'char-equal)) names)))
-
-(defun sandboxed-run-program (next program args &rest keys)
-  "SB-EXT:RUN-PROGRAM's advice: one the call itself writes starts in the box; one
-a cell or the core makes on the call's thread is that code's own."
-  (if (or *plan* (not (mentions-p (running-call) "run-program" "launch-program")))
-      (apply next program args keys)
-      (let* ((argv (mapcar (lambda (word) (if (pathnamep word) (uiop:native-namestring word) (princ-to-string word)))
-                           (cons program args)))
-             (boxed (sandboxed-argv argv (writable-folders (command-text argv)
-                                                           (native-directory (getf keys :directory))))))
-        (apply next (first boxed) (rest boxed) keys))))
-
-;;; --- what the image deletes and writes itself --------------------------------
-
-(defun check-deletion (file)
-  "Refuse deleting FILE from the call itself where a command could not."
-  (when (mentions-p (running-call) "delete-file" "delete-directory" "rename-file" "unlink" "rmdir")
-    (let* ((path (absolute-path (if (pathnamep file)
-                                    (uiop:native-namestring (merge-pathnames file))
-                                    (string file))
-                                (native-directory nil)))
-           (named (or (nlk:trimmed path) "/")))
-      (when (and (or (within-p named (home-directory)) (critical-path-p named))
-                 (or (critical-path-p named)
-                     (protected-path-p named)
-                     (not (some (lambda (folder) (within-p named folder))
-                                (cons (nodecode-directory) (writable-folders "" (native-directory nil)))))))
-        (error "refused by nodecode-guard: ~a is outside the folders this call may delete in; ~
-                (nodecode-guard:writing (\"~~/its-project\") ...) names a project, and a settings or dot ~
-                folder is the person's to open: ask them to type /allow-write FOLDER"
-               (short-name named))))))
-
-(defun checked-deletion (next file &rest args)
-  "The advice on each deleting function: the path judged, then the call."
-  (when (or (stringp file) (pathnamep file)) (check-deletion file))
-  (apply next file args))
-
-(defun checked-write (next path &rest args)
-  "The advice on WRITE-FILE and EDIT: a folder that is a person's to open."
-  (when (running-call)
-    (let ((full (absolute-path (if (pathnamep path) (uiop:native-namestring path) path) (native-directory nil))))
-      (when (and full (not (within-p full (nodecode-directory))) (protected-path-p full))
-        (error "refused by nodecode-guard: ~a is a settings or dot folder, the person's to open: ask them to ~
-                type /allow-write ~a"
-               (short-name full) (short-name (subseq full 0 (max 1 (position #\/ full :from-end t))))))))
-  (apply next path args))
-
-;;; --- naming and opening folders ---------------------------------------------
-
-(defun call-writing (folders thunk)
-  "WRITING's function: each folder checked, made when it is not there, and open
-to every command THUNK runs."
-  (let ((opened '()))
-    (dolist (folder folders)
-      (let ((path (absolute-path folder (native-directory nil))))
-        (when (or (null path) (within-p (home-directory) path))
-          (error "~a: the home folder itself is never opened; name the project in it" folder))
-        (when (protected-path-p path)
-          (error "~a is a settings or dot folder, the person's to open: ask them to type /allow-write ~a"
-                 folder (short-name path)))
-        (ensure-directories-exist (uiop:parse-native-namestring path :ensure-directory t))
-        (setf opened (append (project-folders path) (list path) opened))))
-    (let ((*named* (append opened *named*))) (funcall thunk))))
-
-(defmacro writing (folders &body body)
-  "Run BODY with FOLDERS, project folders of the home directory, writable to the
-commands it runs: (nodecode-guard:writing (\"~/work/site\") (sh \"make\"))."
-  `(call-writing (list ,@folders) (lambda () ,@body)))
-
-(defun allow-write (args session-id)
-  "/allow-write FOLDER [MINUTES] opens FOLDER to every command for a while;
-/allow-write off closes what was opened; with nothing, what is open."
-  (declare (ignore session-id))
-  (let* ((words (remove "" (uiop:split-string (or args "") :separator " ") :test #'string=))
-         (minutes (and (rest words) (ignore-errors (parse-integer (car (last words))))))
-         (folder (format nil "~{~a~^ ~}" (if minutes (butlast words) words)))
-         (path (and words (expand-folder folder))))
-    (cond ((not (setting :sandbox)) "guard.sandbox is off: commands write wherever you can")
-          ((null words)
-           (format nil "Every command may write: ~{~a~^, ~}, /tmp and the project it works in.~%Opened by /allow-write: ~
-                        ~:[nothing~;~:*~{~a~^, ~}~]"
-                   (mapcar #'short-name (append (scratch-folders) (mapcar #'expand-folder (setting :writable))))
-                   (mapcar #'short-name (open-grants))))
-          ((equal words '("off")) (setf *grants* '()) "Closed: only the project a command works in is writable again.")
-          ((or (null path) (within-p (home-directory) path)) "Not the whole home folder: name one folder in it.")
-          ((null (real-folder path)) (format nil "~a is no folder on this machine." folder))
-          (t (let ((minutes (max 1 (min 1440 (or minutes +allow-minutes+)))) (real (real-folder path)))
-               (setf *grants* (acons real (+ (get-universal-time) (* 60 minutes))
-                                     (remove real *grants* :key #'car :test #'string=)))
-               (format nil "~a is open to commands for ~d minute~:p. /allow-write off closes it."
-                       (short-name real) minutes))))))
-
-;;; --- on and off -------------------------------------------------------------
-
-(defun lay-sandbox ()
-  "Advise the functions above when the config says so; the cell's stop undoes it."
-  (when (setting :sandbox)
-    (flet ((advise (name fn)
-             (nle:hook name "nodecode-guard" fn)
-             (nle:on-stop (lambda () (nle:unhook name "nodecode-guard")))))
-      (advise 'nlk:spawn-program #'sandboxed-spawn)
-      (advise 'sb-ext:run-program #'sandboxed-run-program)
-      (dolist (name '(cl:delete-file cl:rename-file sb-ext:delete-directory uiop:delete-directory-tree
-                      sb-posix:unlink sb-posix:rmdir))
-        (advise name #'checked-deletion))
-      (dolist (name '("WRITE-FILE" "EDIT"))
-        (advise (find-symbol name '#:nodecode.evolved) #'checked-write))
-      ;; last, so a start that fails above leaves no command half bound
-      (advise (find-symbol "SH" '#:nodecode.evolved) #'sandboxed-sh))))
-
-(defparameter +guard-manual+
-  "Where a command may write. The home folder is read-only to every (sh ...) but for the project it works in: the
-session's folder, or the one the command enters with `cd DIR', `git -C DIR' or :directory. When the session's folder
-is the home folder itself, cd into the project first. ~/.cache, /tmp and Nodecode's tmp/ are always writable.
-
-  another project   (nodecode-guard:writing (\"~/other\") (sh ...))
-  a dot or settings folder (~/.config, ~/.ssh, ~/.local ...)   the person's: ask them to type /allow-write FOLDER
-  a program meant to stay open, and podman   systemd-run --user PROGRAM (--pipe --wait for its output): what starts
-                    inside a box keeps the box
-
-A deletion is refused before it runs when any path it names is the root, a home, a top-level or a protected folder,
-or begins with a variable that may be empty: write rm -rf \"${DIR:?}/build\". A refusal is not a thing to work
-around: say what you wanted to delete and let the person decide."
-  "What (help :guard) answers.")
