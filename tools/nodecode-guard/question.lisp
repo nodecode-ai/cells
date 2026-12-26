@@ -26,7 +26,9 @@
 (defvar *question-since* 0 "When the question on screen came up, internal real time.")
 (defvar *question-told* nil "The id a toast said waits behind another dialog.")
 
-(defun unix-now () (- (get-universal-time) #.(encode-universal-time 0 0 0 1 1 1970 0)))
+(defparameter +unix-epoch+ (encode-universal-time 0 0 0 1 1 1970 0))
+
+(defun unix-now () (- (get-universal-time) +unix-epoch+))
 
 (defun question-id (question) (gethash "question_id" question))
 
