@@ -1,4 +1,4 @@
-;;;; cell.lisp --- the whole guard cell: rule data and one :tool hook.
+;;;; cell.lisp --- the guard's rules, the :tool hook, and the cell.
 ;;;;
 ;;;; SPDX-License-Identifier: MIT
 ;;;;
@@ -10,8 +10,10 @@
 ;;;; NLK:CONFIG-REFUSAL, which the gateway's START-CELLS turns into one loud
 ;;;; warning with the gateway booting regardless.
 ;;;;
-;;;; NOT a security boundary: containment is an environment gate
-;;;; and eval has full host authority -- this is a speed bump.
+;;;; NOT a security boundary: a rule reads what a call says, and eval has full
+;;;; host authority -- this is a speed bump. What a command then does is held by
+;;;; the sandbox, when `sandbox' is on (sandbox.lisp); which paths a deletion
+;;;; names is read in shell.lisp.
 ;;;;
 ;;;; WHAT THE RULES READ. This is a MONO-TOOL organism: EVAL's
 ;;;; form carries file-edit payloads, comments and test strings beside the
@@ -48,9 +50,6 @@
 ;;;; `gated' means the rule reads the commands the call runs (the built-in
 ;;;; family's reading); an ungated rule reads the whole call. `allow' exempts
 ;;;; only the region it matches (span-scoped, waist/textrules.lisp).
-
-(defpackage #:nodecode-guard
-  (:use #:cl))
 
 (in-package #:nodecode-guard)
 
@@ -167,31 +166,6 @@ one is hidden behind a variable or a function, NIL when the form runs nothing."
             (saw (values form-text :loose))
             (t (values nil nil))))))
 
-(defparameter +backslash+ (code-char 92) "The shell's escape character.")
-(defparameter +quote-chars+ (format nil "~c~c" (code-char 34) (code-char 39))
-  "The characters that open and close a shell quotation.")
-(defparameter +command-breaks+ ";|&"
-  "An unquoted one of these starts the next command.")
-(defun command-lines (text)
-  "TEXT's commands, one per line and trimmed: an unquoted ; & | or newline
-starts the next one, and a quoted one is part of the word it sits in."
-  (let ((lines '()) (start 0) (i 0) (n (length text)) (quote nil))
-    (loop while (< i n)
-          do (let ((c (char text i)))
-               (cond ((char= c +backslash+) (incf i 2))
-                     (quote (when (char= c quote) (setf quote nil)) (incf i))
-                     ((position c +quote-chars+) (setf quote c) (incf i))
-                     ((or (find c +command-breaks+) (char= c #\Newline))
-                      (push (subseq text start i) lines)
-                      (setf start (1+ i))
-                      (incf i))
-                     (t (incf i)))))
-    (push (subseq text start) lines)
-    (format nil "~{~a~^~%~}"
-            (remove "" (mapcar (lambda (line)
-                                  (string-trim (list #\Space #\Tab #\Return) line))
-                                (nreverse lines))))))
-
 (defun hidden-commands (form-text)
   "What a call whose command is hidden could run: every string its forms hold,
 in the order written, each its own text. Its comments are no part of it, and
@@ -298,8 +272,6 @@ an ungated rule reads."
         :pattern ":\\(\\)\\s*\\{.*\\|.*&.*\\}\\s*;\\s*:")
   "Read against the whole call: its own separators are what it is made of.")
 
-(nlk:define-peripheral guard :not-running t)
-
 (defun compile-rules (values table)
   "The two rule sets the hook consults: :SPAWN reads the commands a call runs,
 :ANYWHERE reads the whole call. `deny' entries join the set their `gated' names."
@@ -325,12 +297,38 @@ an ungated rule reads."
   "The refusal the commands a call runs earn, or NIL."
   (multiple-value-bind (text mode) (call-commands form-text strings)
     (flet ((refusal (command)
-             (nlk:text-rules-refusal (setting :spawn) (command-lines command))))
+             (or (nlk:text-rules-refusal (setting :spawn) (command-lines command))
+                 (unless (some (lambda (pattern) (ignore-errors (cl-ppcre:scan pattern command)))
+                               (setting :allow))
+                   (deletion-refusal command (session-directory))))))
       (case mode
         (:command (refusal text))
         ;; Each literal alone: read as one text, a rule's \s+ would join the
         ;; last word of one string to the first of the next.
         (:loose (some #'refusal (hidden-commands form-text)))))))
+
+(defun own-rules-refusal (form-text)
+  "The refusal a call that opens the guard itself earns, or NIL: its section in
+the config, and what /allow-write writes, are the person's."
+  (labels ((opens-p (x)
+             (and (consp x)
+                  (or (and (member (operator-name (car x)) '("config-set" "config-unset") :test #'equal)
+                           (equal "guard" (let ((path (literal-list (second x)))) (first path))))
+                      (and (symbolp (car x)) (member (operator-name (car x)) '("allow-write") :test #'equal))
+                      (and (member (operator-name (car x)) '("setf" "setq" "push") :test #'equal)
+                           (find '*grants* (rest x)))
+                      (opens-p (car x))
+                      (opens-p (cdr x))))))
+    (when (some #'opens-p (call-forms form-text))
+      "rule guard-settings (the guard's own settings are the person's to change, in /settings or by /allow-write)")))
+
+(defun literal-list (x)
+  "The list X quotes or lists, or X as a list when it is one string."
+  (cond ((stringp x) (uiop:split-string x :separator "."))
+        ((and (consp x) (member (operator-name (car x)) '("quote" "list") :test #'equal))
+         (if (equal "quote" (operator-name (car x)))
+             (and (listp (second x)) (second x))
+             (rest x)))))
 
 (defun refuse-or-run (op next)
   "The :TOOL point: a matched rule answers a refusal, the call's failure, and
@@ -339,7 +337,8 @@ NEXT never runs."
          (form (and (hash-table-p arguments) (gethash "form" arguments)))
          (strings (and (hash-table-p arguments) (gethash "strings" arguments)))
          (text (if (stringp form) form (format nil "~s" form)))
-         (refusal (or (spawn-refusal text strings)
+         (refusal (or (own-rules-refusal text)
+                      (spawn-refusal text strings)
                       (nlk:text-rules-refusal (setting :anywhere)
                                               (whole-call-text text strings)))))
     (if refusal
@@ -393,8 +392,17 @@ NEXT never runs."
     ("allow" :list :doc "patterns whose matching region is exempt from every rule")
     ("ask" :boolean :default nil
      :doc "ask Allow once or Deny in the web page or desktop app before refusing; refuse as before when nobody is there")
-    ("ask_seconds" :integer :default 120 :doc "how long a question waits for an answer"))
+    ("ask_seconds" :integer :default 120 :doc "how long a question waits for an answer")
+    ("sandbox" :boolean :default nil
+     :doc "run every command with the home folder read-only but for the project it works in; Linux, needs bubblewrap")
+    ("writable" :list :doc "folders every command may write besides its project")
+    ("protected" :list :doc "folders treated as the dot folders are: closed to commands until /allow-write opens them"))
   ;; The compiled engines are settings: one compile per start, and the hook
   ;; reads them off the running cell rather than closing over them.
   (:settings (lambda (values table) (append (compile-rules values table) values)))
-  (:hook :tool #'refuse-or-run))
+  (:help "guard" "where a command may write: home is read-only but for the project it works in; read it when a write is refused"
+    +guard-manual+)
+  (:command "allow-write" #'allow-write :session nil
+   :description "Open a folder of yours to commands for a while: /allow-write FOLDER [MINUTES]")
+  (:hook :tool #'refuse-or-run)
+  (:start #'lay-sandbox))

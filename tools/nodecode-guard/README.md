@@ -18,6 +18,45 @@ needs no config: the built-in rules apply as soon as it is on.
 To turn it off, select it in `/cells` and press space, or set
 `"enabled": false` in its `guard` section.
 
+## Keep commands out of your home folder
+
+A rule reads what a command says. A script it starts, or a variable that turned
+out empty, does something else: on 2026-12-25 a test script ending in
+`rm -rf $D/cache $D/home $D/tmp` ran with `D` empty and deleted most of a
+`~/.config`. No pattern sees that. With `"sandbox": true` it cannot happen:
+every command the agent runs is started in a bubblewrap box where your home
+folder and every other mounted drive are read-only, except:
+
+- **the project it works in**: the repository (or, outside one, the folder) of
+  the session's folder, or the one the command enters with `cd DIR`,
+  `git -C DIR` or `:directory`;
+- **scratch**: `/tmp`, `~/.cache`, the npm and cargo caches, Nodecode's `tmp/`;
+- **what you open**: `writable` in the config, or `/allow-write ~/.config/niri`
+  for an hour (`/allow-write FOLDER MINUTES`; `off` closes it; alone it lists
+  what is open).
+
+The home folder itself is never writable, also when the session is opened on
+it. For a second project the agent names it: `(nodecode-guard:writing
+("~/other") (sh ...))`. Dot folders (`~/.config`, `~/.ssh`, ...) are yours to
+open, and so are the folders `protected` lists; the agent asks you.
+
+A script, a background job and anything else a command starts stay in its box.
+The same limits hold for `run-program`, `delete-file`, `delete-directory-tree`,
+`write-file` and `edit` written in a call.
+
+```jsonc
+"guard": { "sandbox": true, "writable": ["~/wt"], "protected": ["~/Documents"] }
+```
+
+It is Linux only and needs the `bubblewrap` package. With the package missing
+no command runs, rather than running without the box. It adds a few
+hundredths of a second to a command.
+
+It is made against mistakes, not against intent. Not covered: commands on
+another machine, a program started through `systemd-run --user` (which is how to
+start one meant to stay open, and podman), and a thread a call leaves behind.
+Keep snapshots or a backup all the same.
+
 ## Ask before refusing
 
 With `"ask": true` in the `guard` section, a call a rule matches is not refused
@@ -43,7 +82,10 @@ asks. Esc on the turn ends the wait with the turn.
 
 | Rule | Refuses | For example |
 | --- | --- | --- |
-| `rm-critical` | `rm` or `rmdir` of the root, a top-level folder, home, or a parent directory | `rm -rf /`, `rm -rf ~`, `rm -rf .` |
+| `rm-critical` | deleting the root, a top-level folder, home, or a parent directory | `rm -rf /`, `rm -rf /cache /home`, `find ~ -delete` |
+| `rm-protected` | deleting in a dot folder of home, or a folder `protected` lists | `rm -rf ~/.config`, `cd ~/.ssh && rm id` |
+| `rm-empty-variable` | deleting a path that begins with a variable that may be empty | `rm -rf $D/home` |
+| `guard-settings` | a call that changes the guard's own section or opens a folder | `(config-set '("guard" ...) ...)` |
 | `privilege` | `sudo` and `doas` | `sudo apt-get install jq` |
 | `world-writable` | `chmod` or `chown` of `777` | `chmod 777 /srv` |
 | `mkfs` | making a filesystem | `mkfs.ext4 /dev/sdb1` |
@@ -56,6 +98,10 @@ asks. Esc on the turn ends the wait with the turn.
 | `git-push-force` | `git push --force`, `-f`, or a `+refspec` | `git push --force origin main` |
 | `git-discard` | `git checkout -- .` and `git restore .` | `git restore .` |
 | `fork-bomb` | the shell fork bomb | `:(){ :|:& };:` |
+
+A deletion is read as the shell would run it: every path, `cd`, the variables
+the command itself sets, `bash -c '...'` and `ssh HOST '...'`. To delete under
+a variable, say that it must be set: `rm -rf "${D:?}/home"`.
 
 Removing anything else is left to the agent: `rm -rf build/`, `rm -f /tmp/x`
 and `rm src/src/tui/footer-proof` all pass. So do ordinary commands that
@@ -142,6 +188,11 @@ it: press space on it twice in `/cells`, or ask Nodecode to run
 | `enabled` | `true` | `false` turns guard off. |
 | `deny` | none | Your own rules, added to the built-in ones. |
 | `allow` | none | Patterns whose matching text no rule refuses. |
+| `ask` | `false` | Ask before refusing, where someone is there to answer. |
+| `ask_seconds` | `120` | How long a question waits. |
+| `sandbox` | `false` | Run every command with the home folder read-only but for its project. |
+| `writable` | none | Folders every command may write besides its project. |
+| `protected` | none | Folders treated as the dot folders are. |
 
 ## Testing
 

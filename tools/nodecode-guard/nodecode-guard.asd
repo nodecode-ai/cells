@@ -24,9 +24,13 @@
 (defsystem "nodecode-guard"
   :description "Refuses risky shell commands before they run"
   :license "MIT"
-  :version "0.2.0"
+  :version "0.3.0"
   :depends-on ("nodecode")
-  :components ((:file "cell"))
+  :serial t
+  :components ((:file "package")
+               (:file "shell")
+               (:file "sandbox")
+               (:file "cell"))
   :in-order-to ((test-op (test-op "nodecode-guard/test"))))
 
 (defsystem "nodecode-guard/test"
@@ -36,6 +40,7 @@
   :pathname "test/"
   :serial t
   :components ((:file "support")
-               (:file "cell-test"))
+               (:file "cell-test")
+               (:file "sandbox-test"))
   :perform (test-op (operation component)
                     (uiop:symbol-call '#:nodecode.test '#:run-guard-tests)))
