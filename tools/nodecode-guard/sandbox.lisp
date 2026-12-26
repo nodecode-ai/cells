@@ -18,8 +18,8 @@
 ;;;; is yours to write -- gives the whole home away to a session opened there.
 ;;;;
 ;;;; A child keeps its parent's box: a script, a background job, a program that
-;;;; outlives the call. The settings folders (~/.config, ~/.ssh, every other dot
-;;;; folder) are a person's to open.
+;;;; outlives the call. A program's settings open to the command that names them
+;;;; (settings.lisp); keys, wallets and browser profiles are a person's to open.
 ;;;;
 ;;;; It holds against a mistake, not against intent. What it does not cover: a
 ;;;; command run on another machine, a program started through the user's service
@@ -29,6 +29,8 @@
 (in-package #:nodecode-guard)
 
 (defvar *plan* nil "(FOLDERS HOLES) the running command may write, while SH runs.")
+(defvar *written* '() "The settings opened, unasked, to the running form's writes: a deletion there still asks.")
+(defvar *own-run* nil "True while the guard runs a program of its own.")
 (defvar *named* '() "The paths opened around the running form: by WRITING, or a person's Allow once.")
 (defvar *grants* '() "((FOLDER . EXPIRES) ...): what /allow-write opened, by universal time.")
 
@@ -51,10 +53,10 @@
 
 (defun opened-folders ()
   "The paths opened: the config's `writable', the grants, and the running form's."
-  (append (mapcar #'expand-folder (setting :writable)) (open-grants) *named*))
+  (append (mapcar #'expand-folder (setting :writable)) (open-grants) *named* *written*))
 
 (defparameter +nodecode-private+
-  '("secrets" "backups" "link" "auth.json" "config.jsonc" "operator-token")
+  '("secrets" "backups" "guard-copies" "link" "auth.json" "config.jsonc" "operator-token")
   "What of Nodecode's own home no command writes or deletes.")
 
 (defun protected-path-p (path)

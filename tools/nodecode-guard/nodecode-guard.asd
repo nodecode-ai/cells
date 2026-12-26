@@ -24,7 +24,7 @@
 (defsystem "nodecode-guard"
   :description "Refuses risky shell commands before they run"
   :license "MIT"
-  :version "0.4.0"
+  :version "0.5.0"
   :depends-on ("nodecode")
   :serial t
   :components ((:file "package")
@@ -32,6 +32,7 @@
                (:file "sandbox")
                (:file "deletion")
                (:file "permission")
+               (:file "settings")
                (:file "advice")
                (:file "question")
                (:file "cell"))

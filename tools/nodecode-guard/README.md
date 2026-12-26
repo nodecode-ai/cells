@@ -31,14 +31,22 @@ folder and every other mounted drive are read-only, except:
   the session's folder, or the one the command enters with `cd DIR`,
   `git -C DIR` or `:directory`;
 - **scratch**: `/tmp`, `~/.cache`, the npm and cargo caches, Nodecode's `tmp/`;
+- **a program's settings it names**: `write-file ~/.config/niri/config.kdl`,
+  `sed -i ... ~/.bashrc`, `cd ~/.config/niri && ...` write without a question.
+  The one folder is open, to the one command. What was in it is copied first, at
+  most once an hour, to `~/.nodecode/guard-copies/` (the newest five are kept; a
+  folder of over 5,000 files is not copied);
 - **what you open**: by answering the question (below), with `writable` in the
   config, or with `/allow-write ~/.config/niri` for an hour (`/allow-write
   FOLDER MINUTES`; `off` closes it; alone it lists what is open).
 
 The home folder itself is never writable, also when the session is opened on
 it. For a second project the agent names it: `(nodecode-guard:writing
-("~/other") (sh ...))`. Dot folders (`~/.config`, `~/.ssh`, ...) are yours to
-open, and so are the folders `protected` lists: with `ask` on, you are asked.
+("~/other") (sh ...))`. Keys, wallets and browser profiles (`~/.ssh`,
+`~/.gnupg`, `~/.config/google-chrome`, ...) are yours to open, and so are the
+folders `protected` lists: with `ask` on, you are asked. A script that does not
+say it writes a settings folder cannot, and neither can one whose variable came
+out empty.
 
 A script, a background job and anything else a command starts stay in its box.
 The same limits hold for `run-program`, `delete-file`, `delete-directory-tree`,
@@ -65,7 +73,7 @@ question up with its buttons, whichever chat it comes from, and the turn waits.
 
 | The agent wants to | You see | Your choices |
 | --- | --- | --- |
-| change a program's settings | `Change files in ~/.config/niri?` and the command | **Allow once**, **Allow for 1 hour**, **Deny** |
+| write where keys, wallets or a signed-in browser are kept, or in a `protected` folder | `Change files in ~/.ssh?` and the command | **Allow once**, **Allow for 1 hour**, **Deny** |
 | delete in a settings or protected folder | `Delete ~/.config/niri/old?`, how much is in it, the command | **Allow once**, **Deny** |
 | run a command another rule stops | the rule and the command | **Allow once**, **Deny** |
 
@@ -77,6 +85,8 @@ question up with its buttons, whichever chat it comes from, and the turn waits.
 In the shell the question stands where the message box was, on Deny, and Esc
 denies; what you had typed comes back after. A key pressed in its first 0.7
 seconds does nothing, so one meant for the message box answers nothing.
+
+The agent cannot answer for you: a call that tries is refused.
 
 Some things no button gives, and they are refused without a question: deleting
 the home folder, a top-level folder, all of `~/.config`, `~/.ssh` or a

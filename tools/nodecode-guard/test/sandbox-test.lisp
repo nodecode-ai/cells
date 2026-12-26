@@ -210,7 +210,7 @@ another one."
             (held (format nil "(uiop:delete-directory-tree (uiop:ensure-directory-pathname ~s) :validate t)"
                           (format nil "~a/.config" home))
                   "delete-directory-tree")
-            (held (format nil "(write-file ~s \"no\")" (format nil "~a/.config/app/settings" home)) "write-file"))
+            (held (format nil "(write-file ~s \"no\")" (format nil "~a/.ssh/id" home)) "write-file"))
           (is (search "in-project" (guard-eval (format nil "(sh \"cd ~a/proj && echo in-project > a && cat a\")" home))))
           (is (search "named" (guard-eval (format nil "(nodecode-guard:writing (~s) (sh \"echo named > ~a/other/b && cat ~:*~a/other/b\"))"
                                                   (format nil "~a/other" home) home))))))))

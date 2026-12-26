@@ -6,8 +6,12 @@
 ;;;; the page, the desktop app and the shell put the question up with its
 ;;;; choices, and the call waits. Two questions are the guard's own:
 ;;;;
-;;;;   Change files in ~/.config/niri?   Allow once, Allow for 1 hour, Deny
+;;;;   Change files in ~/.ssh?           Allow once, Allow for 1 hour, Deny
 ;;;;   Delete ~/.config/niri?            Allow once, Deny
+;;;;
+;;;; The first is for keys, wallets, browser profiles and `protected' folders
+;;;; alone: writing any other program's settings is not asked about
+;;;; (settings.lisp).
 ;;;;
 ;;;; WHAT A BUTTON NEVER GIVES. The home folder, a top-level one, a whole
 ;;;; settings or key folder (~/.config, ~/.ssh), Nodecode's own records, the
@@ -210,17 +214,23 @@ same session runs it again.")
     (values (nreverse paths) deleting)))
 
 (defun ask-after-failure (command output directory)
-  "COMMAND met the read-only home: ask for what is the person's to open, when that
-is one to three folders and nothing was being deleted. => the words the agent is
-told, or NIL when nothing was asked."
+  "COMMAND met the read-only home: say how it may write a program's settings, and
+ask for one to three secret folders when nothing was being deleted. => the words
+the agent is told, or NIL when neither fits."
   (multiple-value-bind (paths deleting) (read-only-paths output directory)
-    (let ((folders (remove-duplicates (remove nil (mapcar #'offered-folder paths)) :test #'string=)))
-      (when (and (setting :ask) (not deleting) (<= 1 (length folders) 3))
-        (multiple-value-bind (allowed why) (ask-to-change folders command)
+    (let* ((closed (remove-duplicates (remove nil (mapcar #'offered-folder paths)) :test #'string=))
+           (folders (remove-if-not 'secret-path-p closed)))
+      (cond
+        ((and closed (null folders) (not deleting))
+         (format nil "[nodecode-guard: the command does not say that it writes ~a. Say so and it may, unasked: ~
+                      (nodecode-guard:writing (~{~s~^ ~}) (sh ...)). Part of it may have run: look first.]"
+                 (named-list closed) (mapcar #'short-name closed)))
+        ((and (setting :ask) (not deleting) (<= 1 (length folders) 3))
+         (multiple-value-bind (allowed why) (ask-to-change folders command)
           (case allowed
             (:hour (format nil "[nodecode-guard: the person opened ~a for an hour. Part of the command may have run: look, then run it again.]"
                            (named-list folders)))
             (:once (push (list (getf (nle:turn) :session-id) command folders (+ 900 (get-universal-time))) *again*)
              (format nil "[nodecode-guard: the person allowed this command to change ~a once. Part of it may have run: look, then run exactly the same command again.]"
                      (named-list folders)))
-            (t (format nil "[nodecode-guard: ~a is closed to this command: ~a.]" (named-list folders) (unasked-words why)))))))))
+            (t (format nil "[nodecode-guard: ~a is closed to this command: ~a.]" (named-list folders) (unasked-words why))))))))))

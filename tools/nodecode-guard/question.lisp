@@ -134,6 +134,8 @@
 
 (defun send-answering (next ws kind request &rest keys)
   "SEND-GATEWAY-COMMAND's advice: the shell's subscription says it answers."
+  (when (and (eq kind :answer-question) (running-process))
+    (error "refused by nodecode-guard: a question is the person's to answer, never a call's"))
   ;; only the shell's: a view the gateway folds for a page answers nothing
   (when (and *subscribing* (eq kind :set-session-subscriptions) (hash-table-p request))
     (setf (gethash "answers" request) t))

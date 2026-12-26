@@ -16,8 +16,8 @@
   "What a command that met the read-only home is told."
   (format nil "[nodecode-guard: this command could write ~{~a~^, ~} and /tmp; the rest of the home folder is ~
                read-only to it. For a project, cd into it first, or name it: ~
-               (nodecode-guard:writing (\"~~/that-project\") (sh ...)). A settings or dot folder is the ~
-               person's: name it the same way and they are asked. A program meant to stay open: ~
+               (nodecode-guard:writing (\"~~/that-project\") (sh ...)). A program's settings folder ~
+               is named the same way. To delete in one, name the path in the command: the person is asked. A program meant to stay open: ~
                systemd-run --user PROGRAM.]"
           (mapcar #'short-name folders)))
 
@@ -29,6 +29,7 @@ home is followed by the question it raises."
       (let* ((text (command-text command))
              (directory (native-directory (getf keys :directory)))
              (*named* (append (take-again text) *named*))
+             (*written* (append (settings-named text directory) *written*))
              (folders (writable-folders text directory)))
         (multiple-value-bind (answer status)
             (let ((*plan* (list folders (writable-holes folders (call-openings)))))
@@ -48,11 +49,13 @@ home is followed by the question it raises."
 (defun sandboxed-run-program (next program args &rest keys)
   "SB-EXT:RUN-PROGRAM's advice: one the call itself writes starts in the box; one
 a cell or the core makes on the call's thread is that code's own."
-  (if (or *plan* (not (mentions-p (running-call) "run-program" "launch-program")))
+  (if (or *plan* *own-run* (not (mentions-p (running-call) "run-program" "launch-program")))
       (apply next program args keys)
       (let* ((argv (mapcar (lambda (word) (if (pathnamep word) (uiop:native-namestring word) (princ-to-string word)))
                            (cons program args)))
-             (folders (writable-folders (command-text argv) (native-directory (getf keys :directory))))
+             (text (command-text argv)) (directory (native-directory (getf keys :directory)))
+             (*written* (append (settings-named text directory) *written*))
+             (folders (writable-folders text directory))
              (boxed (sandboxed-argv argv folders (writable-holes folders (call-openings)))))
         (apply next (first boxed) (rest boxed) keys))))
 
@@ -67,7 +70,8 @@ a cell or the core makes on the call's thread is that code's own."
                                     (string file))
                                 (native-directory nil)))
            (named (or (nlk:trimmed path) "/"))
-           (protected (protected-path-p named)))
+           ;; opened for writing is not opened for this
+           (protected (let ((*written* '())) (protected-path-p named))))
       (cond ((some (lambda (opened) (within-p named opened)) (call-openings)) nil)
             ((not (or (within-p named (home-directory)) (critical-path-p named))) nil)
             ((or (whole-folder-p named) (own-record-p named))
@@ -91,7 +95,8 @@ a cell or the core makes on the call's thread is that code's own."
     (apply next file args)))
 
 (defun checked-write (next path &rest args)
-  "The advice on WRITE-FILE and EDIT: what is a person's to open is asked for."
+  "The advice on WRITE-FILE and EDIT: a program's settings are opened, a copy
+kept first; a secret folder is asked for."
   (let ((full (and (running-call)
                    (absolute-path (if (pathnamep path) (uiop:native-namestring path) path) (native-directory nil)))))
     (if (and full (not (within-p full (nodecode-directory))) (protected-path-p full))
@@ -102,30 +107,33 @@ a cell or the core makes on the call's thread is that code's own."
 ;;; --- naming and opening folders ---------------------------------------------
 
 (defun open-to-write (path said)
-  "Ask for PATH, a person's to open, for SAID => the path opened; an error says
-why it was not."
+  "Open what holds PATH for SAID, asking when it is a secret folder => (values
+PATH ASKED-P); an error says why it was not."
   (let ((offered (offered-folder path)))
-    (multiple-value-bind (allowed why) (if offered (ask-to-change (list offered) said) (values nil :never))
-      (cond (allowed offered)
+    (multiple-value-bind (allowed why)
+        (cond ((null offered) (values nil :never))
+              ((secret-path-p offered) (ask-to-change (list offered) said))
+              (t (open-settings path)))
+      (cond (allowed (values offered (secret-path-p offered)))
             (offered (error "refused by nodecode-guard: ~a is closed; ~a" (short-name offered) (unasked-words why)))
             (t (error "refused by nodecode-guard: ~a is never opened whole: name the program's own folder in it"
                       (short-name path)))))))
 
 (defun call-writing (folders thunk)
-  "WRITING's function: each folder checked, asked for when it is a person's to
-open, made when it is a project not there yet, and open to every command THUNK
-runs."
-  (let ((opened '()))
+  "WRITING's function: each folder checked, asked for when it is a secret one,
+made when it is a project not there yet, and open to every command THUNK runs."
+  (let ((opened '()) (written '()))
     (dolist (folder folders)
       (let ((path (absolute-path folder (native-directory nil))))
         (when (or (null path) (within-p (home-directory) path))
           (error "~a: the home folder itself is never opened; name the project in it" folder))
         (cond ((protected-path-p path)
-               (push (open-to-write path (or (running-call) folder)) opened))
+               (multiple-value-bind (it asked) (open-to-write path (or (running-call) folder))
+                 (if asked (push it opened) (push it written))))
               ((uiop:file-exists-p (uiop:parse-native-namestring path)) (push path opened))
               (t (ensure-directories-exist (uiop:parse-native-namestring path :ensure-directory t))
                  (setf opened (append (project-folders path) (list path) opened))))))
-    (let ((*named* (append opened *named*))) (funcall thunk))))
+    (let ((*named* (append opened *named*)) (*written* (append written *written*))) (funcall thunk))))
 
 (defmacro writing (folders &body body)
   "Run BODY with FOLDERS, project folders of the home directory, writable to the
@@ -157,12 +165,20 @@ commands it runs: (nodecode-guard:writing (\"~/work/site\") (sh \"make\"))."
 
 ;;; --- on and off -------------------------------------------------------------
 
+(defun person-answers (next &rest args)
+  "ANSWER-OPERATOR-QUESTION's advice: a call never answers for the person."
+  (if (running-process)
+      (error "refused by nodecode-guard: a question is the person's to answer, never a call's")
+      (apply next args)))
+
 (defun lay-sandbox ()
   "Advise the functions above when the config says so; the cell's stop undoes it."
-  (when (setting :sandbox)
-    (flet ((advise (name fn)
-             (nle:hook name "nodecode-guard" fn)
-             (nle:on-stop (lambda () (nle:unhook name "nodecode-guard")))))
+  (flet ((advise (name fn)
+           (nle:hook name "nodecode-guard" fn)
+           (nle:on-stop (lambda () (nle:unhook name "nodecode-guard")))))
+    (let ((answer (find-symbol "ANSWER-OPERATOR-QUESTION" '#:nodecode.evolved)))
+      (when (and answer (fboundp answer)) (advise answer #'person-answers)))
+    (when (setting :sandbox)
       (advise 'nlk:spawn-program #'sandboxed-spawn)
       (advise 'sb-ext:run-program #'sandboxed-run-program)
       (dolist (name '(cl:delete-file cl:rename-file sb-ext:delete-directory uiop:delete-directory-tree
@@ -179,7 +195,9 @@ session's folder, or the one the command enters with `cd DIR', `git -C DIR' or :
 is the home folder itself, cd into the project first. ~/.cache, /tmp and Nodecode's tmp/ are always writable.
 
   another project   (nodecode-guard:writing (\"~/other\") (sh ...))
-  a program's settings (~/.config/niri, ~/.bashrc)   the same form: the person is asked on their screen, and the call waits
+  a program's settings (~/.config/niri, ~/.bashrc)   write-file and edit just work, and a command that names the path it
+                    writes; for a script, the same form. A copy is kept first, in guard-copies/ of Nodecode's home
+  keys, wallets, browser profiles, `protected' folders   the same, but the person is asked and the call waits
   a program meant to stay open, and podman   systemd-run --user PROGRAM (--pipe --wait for its output): what starts
                     inside a box keeps the box
 

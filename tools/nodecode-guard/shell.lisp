@@ -190,12 +190,16 @@ as (values NAMES T), or NIL."
 
 (defun command-words (text)
   "One command's words, each a list of pieces: quotes and backslashes taken off,
-a comment, a redirection and its target left out."
-  (let ((i 0) (n (length text)) (words '()) (pieces '()) (open nil) (skip nil) (double nil))
+a comment left out => (values WORDS TARGETS), TARGETS the words it redirects
+output to, which are no words of the command's."
+  (let ((i 0) (n (length text)) (words '()) (pieces '()) (open nil) (skip nil) (double nil) (targets '()))
     (labels ((add (piece) (setf open t) (push piece pieces))
              (flush ()
                (when open
-                 (if skip (setf skip nil) (push (join-pieces pieces) words)))
+                 (case skip
+                   ((nil) (push (join-pieces pieces) words))
+                   (:write (push (join-pieces pieces) targets)))
+                 (setf skip nil))
                (setf pieces '() open nil))
              (expand () (multiple-value-bind (piece next) (read-expansion text i)
                           (add piece) (setf i next)))
@@ -228,12 +232,14 @@ a comment, a redirection and its target left out."
                                            pieces))
                         (setf pieces '() open nil)
                         (flush))
-                    (setf i (or (position-if-not (lambda (c) (find c "<>&-")) text :start i) n)
-                          skip t))
+                    (let ((past (or (position-if-not (lambda (c) (find c "<>&-")) text :start i) n)))
+                      ;; >&1 names a stream, not a file
+                      (setf skip (if (and (find #\> text :start i :end past) (not (find #\& text :start i :end past))) :write t)
+                            i past)))
                    ((or (find c "()") (member c '(#\Space #\Tab #\Newline #\Return))) (flush) (incf i))
                    (t (add (string c)) (incf i)))))
       (flush))
-    (nreverse words)))
+    (values (nreverse words) (nreverse targets))))
 
 ;;; --- variables --------------------------------------------------------------
 ;;; A scope is an alist of names, newest first; +REMOTE+, which no variable can
@@ -326,9 +332,9 @@ and the assignments in front of it stepped over."
 (defun walk-commands (text visit &key directory scope (depth 0))
   "Call VISIT with each command TEXT runs, in order: its name, its other words
 as (TEXT . OPENS-MAYBE-P), the directory it runs in or NIL, and whether it runs
-on another machine."
+on another machine. The files its output goes to are the words of a command `>'."
   (dolist (line (command-list text))
-    (let* ((all (command-words line)) (words (command-only all))
+    (let* ((read (multiple-value-list (command-words line))) (all (first read)) (words (command-only all))
            (name (and words (word-text (first words) scope)))
            (base (and name (subseq name (let ((cut (position #\/ name :from-end t))) (if cut (1+ cut) 0)))))
            (operands (loop for word in (rest words)
@@ -341,6 +347,9 @@ on another machine."
                                 :directory (if remote "/home/~" directory)
                                 :scope (if remote (list (cons +remote+ t) (cons "HOME" "/home/~")) scope)
                                 :depth (1+ depth)))))
+        (when (second read)
+          (funcall visit ">" (loop for word in (second read) collect (multiple-value-call #'cons (word-text word scope)))
+                   directory (remote-p scope)))
         (cond ((null name)
                (dolist (word all)
                  (let ((it (assignment word)))
