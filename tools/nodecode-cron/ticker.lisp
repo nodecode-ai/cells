@@ -563,7 +563,10 @@ REPLY, trimmed and case-insensitive -- or no answer at all."
              (post job :error "cron ~a failed: ~a" id detail-line)))
         (t
          (set-last job now "cancelled" detail-line turn-id)
-         (post job :info "cron ~a: cancelled~@[: ~a~]" id
+         ;; A cancellation is an outcome someone must see: warning level, not
+         ;; info, so owner alert hooks that filter on warning/error receive it.
+         ;; The turn ID distinguishes separate cancellations with the same reason.
+         (post job :warning "cron ~a: cancelled~@[ (turn ~a)~]~@[: ~a~]" id turn-id
                (and (plusp (length detail-line)) detail-line))))
       (when (job-wake job)
         (wake-settled job status fire.answer now)))))

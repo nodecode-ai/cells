@@ -361,7 +361,8 @@ session ORIGIN when given."
     (cron-publish "turn.cancelled" "cron-fails" :payload (nlk:json-object "reason" "operator"))
     (nodecode-cron::tick (+ +cron-now+ 3601))
     (is (equal "cancelled" (getf (nodecode-cron::job-last job) :status)))
-    (is (equal "cron fails: cancelled: operator" (cron-board-text "fails")))))
+    (is (equal "cron fails: cancelled (turn t1): operator" (cron-board-text "fails")))
+    (is (eq :warning (third (cell-notice "cron:fails"))) "a cancel reaches warning-level hooks")))
 
 (defun cron-fold-texts (session)
   "What a turn in SESSION folds from the chain its head can see: each wire
