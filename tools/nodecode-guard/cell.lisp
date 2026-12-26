@@ -13,7 +13,7 @@
 ;;;; NOT a security boundary: a rule reads what a call says, and eval has full
 ;;;; host authority -- this is a speed bump. What a command then does is held by
 ;;;; the sandbox, when `sandbox' is on (sandbox.lisp); which paths a deletion
-;;;; names is read in shell.lisp.
+;;;; names is read in shell.lisp and judged in deletion.lisp.
 ;;;;
 ;;;; WHAT THE RULES READ. This is a MONO-TOOL organism: EVAL's
 ;;;; form carries file-edit payloads, comments and test strings beside the

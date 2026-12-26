@@ -30,6 +30,7 @@
   :components ((:file "package")
                (:file "shell")
                (:file "sandbox")
+               (:file "deletion")
                (:file "cell"))
   :in-order-to ((test-op (test-op "nodecode-guard/test"))))
 

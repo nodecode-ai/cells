@@ -126,11 +126,25 @@ home directory, a folder above it, and one that is a person's to open."
     (remove nil folders)))
 
 (defun writable-folders (command directory)
-  "Every folder COMMAND, run in DIRECTORY, may write, the ones that are there."
-  (remove-duplicates
-   (remove nil (append (mapcar #'real-folder (append (scratch-folders) (opened-folders) *named*))
-                       (mapcan #'project-folders (named-folders command directory))))
-   :test #'string=))
+  "Every folder COMMAND, run in DIRECTORY, may write, the ones that are there;
+one inside another is the other's, so a command can delete it."
+  (let ((folders (remove-duplicates
+                  (remove nil (append (mapcar #'real-folder (append (scratch-folders) (opened-folders) *named*))
+                                      (mapcan #'project-folders (named-folders command directory))))
+                  :test #'string=)))
+    ;; a folder with a mount of its own cannot be removed, busy
+    (remove-if (lambda (folder)
+                 (some (lambda (other) (and (string/= folder other) (within-p folder other))) folders))
+               folders)))
+
+(defun closed-folders (folders)
+  "The config's protected folders that lie in one of FOLDERS and were not opened."
+  (loop with opened = (opened-folders)
+        for folder in (mapcar #'real-folder (mapcar #'expand-folder (setting :protected)))
+        when (and folder
+                  (some (lambda (open) (within-p folder open)) folders)
+                  (notany (lambda (open) (within-p folder open)) opened))
+          collect folder))
 
 ;;; --- the box ----------------------------------------------------------------
 
@@ -190,6 +204,7 @@ where a shared connection's socket is made, and every file in it stays as it is.
             (ssh-binds)
             (loop for folder in (sort (copy-list folders) #'< :key #'length)
                   append (list "--bind" folder folder))
+            (loop for folder in (closed-folders folders) append (list "--ro-bind" folder folder))
             ;; In a user namespace the system's own files are nobody's, and ssh
             ;; refuses to read an included config that is not root's.
             (when (real-folder "/etc/ssh/ssh_config.d") (list "--tmpfs" "/etc/ssh/ssh_config.d"))
