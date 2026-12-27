@@ -18,22 +18,85 @@ needs no config: the built-in rules apply as soon as it is on.
 To turn it off, select it in `/cells` and press space, or set
 `"enabled": false` in its `guard` section.
 
+## Keep commands out of your home folder
+
+A rule reads what a command says. A script it starts, or a variable that turned
+out empty, does something else: on 2026-12-25 a test script ending in
+`rm -rf $D/cache $D/home $D/tmp` ran with `D` empty and deleted most of a
+`~/.config`. No pattern sees that. With `"sandbox": true` it cannot happen:
+every command the agent runs is started in a bubblewrap box where your home
+folder and every other mounted drive are read-only, except:
+
+- **the project it works in**: the repository (or, outside one, the folder) of
+  the session's folder, or the one the command enters with `cd DIR`,
+  `git -C DIR` or `:directory`;
+- **scratch**: `/tmp`, `~/.cache`, the npm and cargo caches, Nodecode's `tmp/`;
+- **a program's settings it names**: `write-file ~/.config/niri/config.kdl`,
+  `sed -i ... ~/.bashrc`, `cd ~/.config/niri && ...` write without a question.
+  The one folder is open, to the one command. What was in it is copied first, at
+  most once an hour, to `~/.nodecode/guard-copies/` (the newest five are kept; a
+  folder of over 5,000 files is not copied);
+- **what you open**: by answering the question (below), with `writable` in the
+  config, or with `/allow-write ~/.config/niri` for an hour (`/allow-write
+  FOLDER MINUTES`; `off` closes it; alone it lists what is open).
+
+The home folder itself is never writable, also when the session is opened on
+it. For a second project the agent names it: `(nodecode-guard:writing
+("~/other") (sh ...))`. Keys, wallets and browser profiles (`~/.ssh`,
+`~/.gnupg`, `~/.config/google-chrome`, ...) are yours to open, and so are the
+folders `protected` lists: with `ask` on, you are asked. A script that does not
+say it writes a settings folder cannot, and neither can one whose variable came
+out empty.
+
+A script, a background job and anything else a command starts stay in its box.
+The same limits hold for `run-program`, `delete-file`, `delete-directory-tree`,
+`write-file` and `edit` written in a call.
+
+```jsonc
+"guard": { "sandbox": true, "writable": ["~/wt"], "protected": ["~/Documents"] }
+```
+
+It is Linux only and needs the `bubblewrap` package. With the package missing
+no command runs, rather than running without the box. It adds a few
+hundredths of a second to a command.
+
+It is made against mistakes, not against intent. Not covered: commands on
+another machine, a program started through `systemd-run --user` (which is how to
+start one meant to stay open, and podman), and a thread a call leaves behind.
+Keep snapshots or a backup all the same.
+
 ## Ask before refusing
 
-With `"ask": true` in the `guard` section, a call a rule matches is not refused
-at once. The web page and the desktop app put up a card above the message box:
-the rule, the command, the time left, and **Allow once** or **Deny**. The turn
-waits on it.
+With `"ask": true` in the `guard` section, you are asked instead of having to
+open folders yourself. The shell, the web page and the desktop app put the
+question up with its buttons, whichever chat it comes from, and the turn waits.
 
-- **Allow once** runs that one call. The next match asks again.
-- **Deny** refuses it, and the agent is told you chose Deny, so it asks you
-  rather than working around it.
-- **No answer** within `ask_seconds` (default 120) refuses it, saying so.
-- **Nobody to ask** (no page or app open, only a terminal or a chat lane)
-  refuses it at once, as with `ask` off.
+| The agent wants to | You see | Your choices |
+| --- | --- | --- |
+| write where keys, wallets or a signed-in browser are kept, or in a `protected` folder | `Change your SSH config?` | **Deny**, **For 1 hour**, **Allow once** |
+| delete in a settings or protected folder | `Delete 14 folders from kitty?`, a press on it opens the list and the command | **Keep**, **Delete** |
+| run a command another rule stops | the plain question for that rule, a press opens the command | **Deny**/**Keep**, a verb (`Discard`, `Force push`, ...) |
 
-The card shows on whichever session the page is on, naming the session that
-asks. Esc on the turn ends the wait with the turn.
+The line says what would happen, not a raw path or a command. In the desktop
+app a press on its underlined part opens the list and the command; in the shell
+`i` does. `wording.lisp` is where each line comes from.
+
+- **Allow once** opens that one path to that one call.
+- **Deny**, and no answer within `ask_seconds` (default 120), refuse it. The
+  same question is not put again in that turn.
+- **Nobody to ask** (no shell, page or app open) refuses it at once.
+
+In the shell the question stands where the message box was, on Deny, and Esc
+denies; what you had typed comes back after. A key pressed in its first 0.7
+seconds does nothing, so one meant for the message box answers nothing.
+
+The agent cannot answer for you: a call that tries is refused.
+
+Some things no button gives, and they are refused without a question: deleting
+the home folder, a top-level folder, all of `~/.config`, `~/.ssh` or a
+`protected` folder, or a path that begins with a variable that may be empty;
+`sudo` and other root commands while `sandbox` is on; the guard's own settings.
+A `deny` rule of yours with `"ask": false` is never asked about either.
 
 ```jsonc
 "guard": { "ask": true, "ask_seconds": 120 }
@@ -43,7 +106,10 @@ asks. Esc on the turn ends the wait with the turn.
 
 | Rule | Refuses | For example |
 | --- | --- | --- |
-| `rm-critical` | `rm` or `rmdir` of the root, a top-level folder, home, or a parent directory | `rm -rf /`, `rm -rf ~`, `rm -rf .` |
+| `rm-critical` | deleting the root, a top-level folder, home, or a parent directory | `rm -rf /`, `rm -rf /cache /home`, `find ~ -delete` |
+| `rm-protected` | deleting in a dot folder of home, or a folder `protected` lists | `rm -rf ~/.config`, `cd ~/.ssh && rm id` |
+| `rm-empty-variable` | deleting a path that begins with a variable that may be empty | `rm -rf $D/home` |
+| `guard-settings` | a call that changes the guard's own section or opens a folder | `(config-set '("guard" ...) ...)` |
 | `privilege` | `sudo` and `doas` | `sudo apt-get install jq` |
 | `world-writable` | `chmod` or `chown` of `777` | `chmod 777 /srv` |
 | `mkfs` | making a filesystem | `mkfs.ext4 /dev/sdb1` |
@@ -56,6 +122,10 @@ asks. Esc on the turn ends the wait with the turn.
 | `git-push-force` | `git push --force`, `-f`, or a `+refspec` | `git push --force origin main` |
 | `git-discard` | `git checkout -- .` and `git restore .` | `git restore .` |
 | `fork-bomb` | the shell fork bomb | `:(){ :|:& };:` |
+
+A deletion is read as the shell would run it: every path, `cd`, the variables
+the command itself sets, `bash -c '...'` and `ssh HOST '...'`. To delete under
+a variable, say that it must be set: `rm -rf "${D:?}/home"`.
 
 Removing anything else is left to the agent: `rm -rf build/`, `rm -f /tmp/x`
 and `rm src/src/tui/footer-proof` all pass. So do ordinary commands that
@@ -142,6 +212,11 @@ it: press space on it twice in `/cells`, or ask Nodecode to run
 | `enabled` | `true` | `false` turns guard off. |
 | `deny` | none | Your own rules, added to the built-in ones. |
 | `allow` | none | Patterns whose matching text no rule refuses. |
+| `ask` | `false` | Ask before refusing, where someone is there to answer. |
+| `ask_seconds` | `120` | How long a question waits. |
+| `sandbox` | `false` | Run every command with the home folder read-only but for its project. |
+| `writable` | none | Folders every command may write besides its project. |
+| `protected` | none | Folders treated as the dot folders are. |
 
 ## Testing
 
