@@ -4,10 +4,11 @@
 ;;;;
 ;;;; With `ask' on, what is a person's to open is asked for when it is needed:
 ;;;; the page, the desktop app and the shell put the question up with its
-;;;; choices, and the call waits. Two questions are the guard's own:
+;;;; choices, and the call waits. What it says is wording.lisp's. Two questions
+;;;; are the guard's own:
 ;;;;
-;;;;   Change files in ~/.ssh?           Allow once, Allow for 1 hour, Deny
-;;;;   Delete ~/.config/niri?            Allow once, Deny
+;;;;   Change your SSH folder?           once, for an hour, or not
+;;;;   Delete your niri settings?        once, or not
 ;;;;
 ;;;; The first is for keys, wallets, browser profiles and `protected' folders
 ;;;; alone: writing any other program's settings is not asked about
@@ -24,10 +25,6 @@
 ;;;; around it stays. What was denied or left is not asked again in that turn.
 
 (in-package #:nodecode-guard)
-
-(defparameter +allow-once+ "Allow once")
-(defparameter +allow-hour+ "Allow for 1 hour")
-(defparameter +deny+ "Deny")
 
 ;;; --- what may be asked for --------------------------------------------------
 

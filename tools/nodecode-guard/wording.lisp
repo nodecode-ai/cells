@@ -22,6 +22,7 @@
 
 (in-package #:nodecode-guard)
 
+;; an answer goes back as one of these, whatever a question calls it
 (defparameter +allow-once+ "Allow once")
 (defparameter +allow-hour+ "Allow for 1 hour")
 (defparameter +deny+ "Deny")

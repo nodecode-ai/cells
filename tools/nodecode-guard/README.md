@@ -77,9 +77,9 @@ question up with its buttons, whichever chat it comes from, and the turn waits.
 | delete in a settings or protected folder | `Delete 14 folders from kitty?`, a press on it opens the list and the command | **Keep**, **Delete** |
 | run a command another rule stops | the plain question for that rule, a press opens the command | **Deny**/**Keep**, a verb (`Discard`, `Force push`, ...) |
 
-The one line is always what would happen, in the app's own words, never a raw
-path or a command; a press on its underlined part opens the list and the
-command behind it. `wording.lisp` is where each rule's line comes from.
+The line says what would happen, not a raw path or a command. In the desktop
+app a press on its underlined part opens the list and the command; in the shell
+`i` does. `wording.lisp` is where each line comes from.
 
 - **Allow once** opens that one path to that one call.
 - **Deny**, and no answer within `ask_seconds` (default 120), refuse it. The
