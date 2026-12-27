@@ -69,26 +69,29 @@ protected folder; NIL for what no question opens."
   (let ((symbol (find-symbol "ASK-OPERATOR" '#:nodecode.evolved)))
     (and symbol (fboundp symbol) (symbol-function symbol))))
 
-(defun ask-person (title detail choices &key (key title))
+(defun ask-seconds () (max 5 (or (setting :ask-seconds) 120)))
+
+(defun ask-person (title detail choices &key (key title) facts)
   "Put TITLE to the person, once a turn => (values ANSWER WHY): one of CHOICES,
 or NIL and :OFF, :NOBODY or :TIMEOUT. What was denied or left before in this
-turn is answered as it was, unasked."
+turn is answered as it was, unasked. FACTS rides along for a surface that shows
+more than DETAIL."
   (let* ((ask (and (setting :ask) (ask-operator-function)))
          (turn (nle:turn))
-         (key (list (getf turn :session-id) (getf turn :turn-id) key))
-         (before (and (second key) (assoc key *settled* :test #'equal))))
+         (skey (list (getf turn :session-id) (getf turn :turn-id) key))
+         (before (and (second skey) (assoc skey *settled* :test #'equal))))
     (cond ((null ask) (values nil :off))
           (before (if (eq :denied (cdr before)) (values +deny+ :answered) (values nil (cdr before))))
-          (t (multiple-value-bind (answer why)
-                 (funcall ask title :detail detail :choices choices
-                                    :seconds (max 5 (or (setting :ask-seconds) 120)))
-               (when (or (null answer) (equal answer +deny+))
-                 (let ((kept (cons (cons key (if answer :denied why)) *settled*)))
-                   (setf *settled* (subseq kept 0 (min 64 (length kept))))))
-               (values answer why))))))
-
-(defun clipped (text &optional (limit 1500))
-  (if (> (length text) limit) (concatenate 'string (subseq text 0 limit) " ...") text))
+          (t (flet ((ask-it () (funcall ask title :detail detail :choices choices
+                                                  :seconds (ask-seconds))))
+               (multiple-value-bind (answer why)
+                   (if facts
+                       (call-with-facts (list (getf turn :session-id) title detail) facts #'ask-it)
+                       (ask-it))
+                 (when (or (null answer) (equal answer +deny+))
+                   (let ((kept (cons (cons skey (if answer :denied why)) *settled*)))
+                     (setf *settled* (subseq kept 0 (min 64 (length kept))))))
+                 (values answer why)))))))
 
 (defun named-list (paths)
   (if (> (length paths) 3)
@@ -100,36 +103,25 @@ turn is answered as it was, unasked."
   (setf *grants* (acons path (+ (get-universal-time) (* 60 minutes))
                         (remove path *grants* :key #'car :test #'string=))))
 
+(defun put-question (question choices key)
+  "Put QUESTION (wording.lisp) to the person with CHOICES => ASK-PERSON's values.
+KEY is what a no to it stands for: its line alone may be another question's too."
+  (ask-person (question-line question) (question-words question) choices
+              :key key :facts (question-facts question (ask-seconds))))
+
 (defun ask-to-change (paths said)
   "Ask whether PATHS, what OFFERED-FOLDER answered, may be written; SAID is what
 wants to. An hour's answer is laid here. => (values :ONCE, :HOUR or NIL, WHY)."
   (multiple-value-bind (answer why)
-      (ask-person (format nil "Change files in ~a?" (named-list paths))
-                  (format nil "It could also delete files there.~%~%~a" (clipped said))
-                  (list +allow-once+ +allow-hour+ +deny+))
+      (put-question (change-question paths said) (list +allow-once+ +allow-hour+ +deny+) (list :change paths))
     (cond ((equal answer +allow-hour+) (dolist (path paths) (grant path 60)) (values :hour why))
           ((equal answer +allow-once+) (values :once why))
           (t (values nil (if answer :denied why))))))
 
-(defun size-line (path)
-  "PATH and what is in it, as a deletion's question shows it."
-  (flet ((run (&rest argv)
-           (ignore-errors (nlk:trimmed (uiop:run-program (list* "timeout" "3" argv) :output :string :ignore-error-status t)))))
-    (cond ((search "/~" path) (format nil "~a on another machine" (subseq path (search "~" path))))
-          ((find-if (lambda (c) (find c "*?[")) path) (short-name path))
-          ((real-folder path)
-           (let ((size (run "du" "-sh" "--" path)) (count (length (remove "" (uiop:split-string (or (run "find" path "-type" "f") "") :separator '(#\Newline)) :test #'string=))))
-             (format nil "~a: ~:d file~:p~@[, ~a~]" (short-name path) count
-                     (and size (first (uiop:split-string size :separator '(#\Tab)))))))
-          ((uiop:file-exists-p (uiop:parse-native-namestring path)) (format nil "~a: a file" (short-name path)))
-          (t (format nil "~a: not there now" (short-name path))))))
-
 (defun ask-to-delete (paths said)
   "Ask whether PATHS may be deleted, once => (values T or NIL, WHY)."
   (multiple-value-bind (answer why)
-      (ask-person (format nil "Delete ~a?" (named-list paths))
-                  (format nil "~{~a~^~%~}~%There is no undo.~%~%~a" (mapcar #'size-line (subseq paths 0 (min 6 (length paths)))) (clipped said))
-                  (list +allow-once+ +deny+))
+      (put-question (deletion-question paths said) (list +allow-once+ +deny+) (list :delete paths))
     (if (equal answer +allow-once+) (values t why) (values nil (if answer :denied why)))))
 
 (defun unasked-words (why)

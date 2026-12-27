@@ -342,6 +342,12 @@ the config, and what /allow-write writes, are the person's."
   (let ((start (+ 5 (or (search "rule " refusal) -5))))
     (subseq refusal start (or (position #\Space refusal :start start) (length refusal)))))
 
+(defun refusal-reason (refusal)
+  "The REASON in a refusal's `rule ID (reason)'."
+  (let* ((start (let ((p (position #\( refusal))) (if p (1+ p) 0)))
+         (end (or (search " matched \"" refusal) (length refusal))))
+    (string-right-trim ")" (subseq refusal start end))))
+
 (defparameter +never-asked+ '("rm-critical" "rm-empty-variable" "guard-settings" "fork-bomb")
   "The rules no press lifts.")
 (defparameter +root-rules+ '("privilege" "mkfs" "dd-to-device" "redirect-device")
@@ -385,11 +391,10 @@ what it may delete, or (values NIL NIL WHY)."
                  (values nil nil :never)
                  (multiple-value-bind (allowed why) (ask-to-delete paths (call-shown form-text strings))
                    (values allowed paths why)))))
-          (t (let ((shown (call-shown form-text strings)))
-               ;; the rule's reason; the command itself is the detail beneath
+          (t (let* ((shown (call-shown form-text strings))
+                     (question (rule-question id (refusal-reason refusal) shown (session-directory))))
                (multiple-value-bind (answer why)
-                   (ask-person (format nil "Run this command? Stopped by ~a" (subseq refusal 0 (search " matched \"" refusal)))
-                               shown (list +allow-once+ +deny+) :key shown)
+                   (put-question question (list +allow-once+ +deny+) shown)
                  (values (equal answer +allow-once+) nil (if (equal answer +deny+) :denied why))))))))
 
 (defun refuse-or-run (op next)

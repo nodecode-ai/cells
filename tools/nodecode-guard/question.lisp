@@ -59,44 +59,117 @@
              (format nil "~a: ~a" (gethash "title" question) choice))
     (error (e) (format nil "The answer was not sent: ~a" e))))
 
+(defun board-facts (question) (gethash "facts" question))
+
+(defun choice-label (question choice)
+  "CHOICE as QUESTION's own words name it, or CHOICE itself."
+  (let* ((facts (board-facts question)) (labels (and facts (gethash "labels" facts))))
+    (or (and labels (gethash choice labels)) choice)))
+
 (defun question-choice-note (choice)
   (cond ((string= choice +allow-once+) "this one time")
-        ((string= choice +allow-hour+) "every agent, then it closes by itself")
+        ((string= choice +allow-hour+) "every agent, then it closes")
         ((string= choice +deny+) "the agent is told no")
         (t "")))
 
-(defun question-lines (question width)
-  "QUESTION's title and what it shows, as painted rows of WIDTH, at most eight."
-  (let* ((detail (loop for line in (uiop:split-string (or (gethash "detail" question) "") :separator '(#\Newline))
-                       append (if (string= "" (string-trim " " line)) (list "") (nle::wrapped-lines line width))))
-         (shown (if (> (length detail) 6) (append (subseq detail 0 5) (list "...")) detail)))
-    (append (list (list (nle::make-seg :text (gethash "title" question) :tone :foreground :bold t)))
-            (when (gethash "detail" question) (list '()))
-            (mapcar (lambda (line) (list (nle::seg line :muted))) shown))))
+(defun title-segs (question)
+  "QUESTION's one line, its subject (what a press would open) set off from it."
+  (let ((facts (board-facts question)))
+    (if facts
+        (list (nle::seg (gethash "before" facts) :foreground)
+              (nle::make-seg :text (gethash "subject" facts) :tone :primary :underline t :bold t)
+              (nle::seg (gethash "after" facts) :foreground))
+        (list (nle::make-seg :text (gethash "title" question) :tone :foreground :bold t)))))
+
+(defun capped (text most width)
+  "TEXT in lines of WIDTH, at most MOST of them, the last ending in ... when there were more."
+  (let ((lines (loop for line in (uiop:split-string (string-right-trim '(#\Newline #\Space) (or text "")) :separator '(#\Newline))
+                     append (nle::wrapped-lines line width))))
+    (cond ((equal "" (string-trim " " (or text ""))) '())
+          ((<= (length lines) most) lines)
+          ((plusp most)
+           (let ((last (nth (1- most) lines)))
+             (append (subseq lines 0 (1- most)) (list (format nil "~a ..." (subseq last 0 (min (length last) (max 0 (- width 4))))))))))))
+
+(defun path-rows (facts width most)
+  "FACTS' paths, each with its size, in columns over WIDTH: at most MOST rows, or
+one, the last saying how many are left out."
+  (let* ((cells (map 'list (lambda (item) (format nil "~a~@[  ~a~]" (gethash "name" item) (let ((size (gethash "size" item))) (and (plusp (length size)) size))))
+                     (or (gethash "items" facts) #())))
+         (unlisted (or (gethash "more" facts) 0)) (wide (+ 3 (reduce #'max cells :key #'length :initial-value 0)))
+         (columns (max 1 (floor (+ width 3) wide))) (whole (ceiling (length cells) columns))
+         (all (and (zerop unlisted) (<= whole most))) (one (and (not all) (<= most 1)))
+         (shown (min (length cells) (cond (all (length cells)) (one (max 1 (1- columns))) (t (* columns (1- most))))))
+         (more (+ unlisted (- (length cells) shown))) (left (format nil "and ~:d more" more)))
+    (flet ((row (cells) (format nil "~{~va~}" (loop for cell in cells append (list wide cell)))))
+      (if one
+          (list (concatenate 'string (row (subseq cells 0 shown)) left))
+          (append (loop for start from 0 below shown by columns
+                        collect (string-right-trim " " (row (subseq cells start (min shown (+ start columns))))))
+                  (when (plusp more) (list left)))))))
+
+(defun opened-rows (facts width room)
+  "What a question's list shows, at most ROOM rows: its paths, where they are, its
+command. The answers stand under it and must stay in sight, so a short window
+gets less of each."
+  (loop with whole = (length (path-rows facts width 1000))
+        for ((gap about-most command-most) . less) on '((1 2 3) (1 1 2) (0 1 1) (0 0 1))
+        for about = (capped (gethash "about" facts) about-most width)
+        for command = (capped (gethash "command" facts) command-most width)
+        for paths = (path-rows facts width (- room gap (if command gap 0) (length about) (length command)))
+        for rows = (append (when (plusp gap) (list "")) paths about (when (and command (plusp gap)) (list "")) command)
+        when (or (null less) (and (<= (length rows) room) (>= (length paths) (min 3 whole))))
+          return (subseq rows 0 (min (max 0 room) (length rows)))))
+
+(defun question-lines (question width room expanded)
+  "QUESTION's line and its note, at most ROOM painted rows of WIDTH; EXPANDED, what
+it is about under them. One with no facts has its detail there from the start."
+  (let* ((facts (board-facts question)) (note (and facts (gethash "note" facts))) (title (title-segs question))
+         (beside (and (plusp (length note)) (<= (+ (length (nle::segs-text title)) 3 (length note)) width)))
+         (head (cond (beside (list (append title (list (nle::seg (format nil "   ~a" note) :muted)))))
+                     ((plusp (length note)) (list title (list (nle::seg note :muted))))
+                     (t (list title))))
+         (room (- room (length head))))
+    (append head
+            (mapcar (lambda (line) (if (string= "" line) '() (list (nle::seg line :muted))))
+                    (cond ((null facts) (let ((detail (capped (gethash "detail" question) (min 6 (1- room)) width))) (and detail (cons "" detail))))
+                          (expanded (opened-rows facts width room)))))))
 
 (defun question-context (model question)
   (format nil "~:[another chat~;this chat~]  ~ds left"
           (equal (gethash "session_id" question) (nle::chat-model-session-id model)) (seconds-left question)))
 
-(defun open-question (model question)
-  "Put QUESTION up in MODEL's shell."
+(defun question-rows (model question expanded)
+  "QUESTION-LINES as MODEL's window has room for them: a panel is twenty rows at
+most, eight of them its frame, and its answers."
+  (question-lines question (max 20 (nle::docked-panel-room (nle::chat-model-term-width model)))
+                  (- (min 20 (- (nle::chat-model-term-height model) 5)) 8 (length (gethash "choices" question))) expanded))
+
+(defun open-question (model question &key expanded)
+  "Put QUESTION up in MODEL's shell, its list open when EXPANDED."
   (let* ((choices (coerce (gethash "choices" question) 'list))
          (rows (loop for choice in choices
-                     collect (nle::make-picker-row :label choice :detail (question-choice-note choice) :value choice)))
-         (no (or (position +deny+ choices :test #'string=) (1- (length choices)))))
-    (nle::open-picker-dialog
-     model "Waiting on you" rows
-     (lambda (model choice) (answer-question model question choice))
-     :kind :question :title-tone :approval :context (question-context model question)
-     :selection no :option-marker t
-     :summary-rows (question-lines question (max 20 (nle::docked-panel-room (nle::chat-model-term-width model))))
-     :footer-hints '(("up/down" . "choose") ("enter" . "answer") ("esc" . "deny"))
-     :on-cancel (lambda (model) (answer-question model question (nth no choices)))
-     :on-tick (lambda (model dialog)
-                (let ((now (question-context model question)))
-                  (unless (string= now (nle::picker-dialog-context dialog))
-                    (setf (nle::picker-dialog-context dialog) now)
-                    t))))
+                     collect (nle::make-picker-row :label (choice-label question choice) :detail (question-choice-note choice) :value choice)))
+         (no (or (position +deny+ choices :test #'string=) (1- (length choices)))) (more (board-facts question)))
+    (flet ((window () (list (nle::chat-model-term-width model) (nle::chat-model-term-height model))))
+      (let ((fitted (window)))
+        (nle::open-picker-dialog
+         model "Waiting on you" rows
+         (lambda (model choice) (answer-question model question choice))
+         :kind :question :title-tone :approval :context (question-context model question)
+         :selection no :option-marker t
+         :summary-rows (question-rows model question expanded)
+         :footer-hints `(("up/down" . "choose") ("enter" . "answer") ,@(when more `(("i" . ,(if expanded "less" "more")))) ("esc" . "deny"))
+         :on-cancel (lambda (model) (answer-question model question (nth no choices)))
+         :on-detail (when more
+                      (lambda (model value) (declare (ignore value)) (open-question model question :expanded (not expanded)) nil))
+         :on-tick (lambda (model dialog)
+                    (let ((now (question-context model question)) (changed nil))
+                      (unless (equal fitted (window))
+                        (setf fitted (window) (nle::picker-dialog-summary-rows dialog) (question-rows model question expanded) changed t))
+                      (unless (string= now (nle::picker-dialog-context dialog))
+                        (setf (nle::picker-dialog-context dialog) now changed t))
+                      changed)))))
     (setf *question-since* (get-internal-real-time)
           *question-shown* (cons (nle::chat-model-dialog model) (question-id question)))))
 

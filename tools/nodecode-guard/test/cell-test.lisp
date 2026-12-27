@@ -263,8 +263,8 @@ ANSWER and WHY, and what it was asked: (VERDICT ASKED), ASKED the title,
 (deftest guard-cell-runs-a-call-the-operator-allows ()
   (destructuring-bind (verdict asked) (guard-asked "Allow once" :answered "ask" t "ask_seconds" 30)
     (is (eq :allowed verdict) "Allow once runs the call")
-    (is-carrying (title (first asked)) ("privilege" "the question names the rule"))
-    (is (equal "sudo ls /root" (getf (rest asked) :detail)) "and shows the command the call runs")
+    (is (equal "Run this command as root?" (first asked)) "the question says what would happen, not the rule's name")
+    (is-carrying (detail (getf (rest asked) :detail)) ("sudo ls /root" "and shows the command the call runs"))
     (is (equal '("Allow once" "Deny") (getf (rest asked) :choices)) "offering Allow once or Deny")
     (is (= 30 (getf (rest asked) :seconds)) "for ask_seconds")))
 

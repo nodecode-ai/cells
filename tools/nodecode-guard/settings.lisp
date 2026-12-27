@@ -18,15 +18,8 @@
 
 (in-package #:nodecode-guard)
 
-(defparameter +secret-folders+
-  '("~/.ssh" "~/.gnupg" "~/.password-store" "~/.local/share/keyrings" "~/.local/share/kwalletd"
-    "~/.aws" "~/.azure" "~/.kube" "~/.docker" "~/.netrc" "~/.git-credentials" "~/.config/gcloud" "~/.config/gh"
-    "~/.mozilla" "~/.thunderbird" "~/.zen" "~/.librewolf" "~/.floorp" "~/.chrome-cdp-profile"
-    "~/.config/google-chrome" "~/.config/chromium"
-    "~/.config/BraveSoftware" "~/.config/microsoft-edge" "~/.config/vivaldi"
-    "~/.electrum" "~/.bitcoin" "~/.bitmonero" "~/.ethereum" "~/.foundry" "~/.config/solana" "~/.local/share/solana"
-    "~/.config/Ledger Live" "~/.config/Exodus")
-  "Where keys, wallets and signed-in browsers are kept.")
+(defparameter +secret-folders+ (mapcar #'car +called-secrets+)
+  "Where keys, wallets and signed-in browsers are kept (WORDING.LISP names each).")
 
 (defun secret-path-p (path)
   "Whether a write to PATH, one of the closed ones, is asked about."

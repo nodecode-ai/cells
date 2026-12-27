@@ -73,9 +73,13 @@ question up with its buttons, whichever chat it comes from, and the turn waits.
 
 | The agent wants to | You see | Your choices |
 | --- | --- | --- |
-| write where keys, wallets or a signed-in browser are kept, or in a `protected` folder | `Change files in ~/.ssh?` and the command | **Allow once**, **Allow for 1 hour**, **Deny** |
-| delete in a settings or protected folder | `Delete ~/.config/niri/old?`, how much is in it, the command | **Allow once**, **Deny** |
-| run a command another rule stops | the rule and the command | **Allow once**, **Deny** |
+| write where keys, wallets or a signed-in browser are kept, or in a `protected` folder | `Change your SSH config?` | **Deny**, **For 1 hour**, **Allow once** |
+| delete in a settings or protected folder | `Delete 14 folders from kitty?`, a press on it opens the list and the command | **Keep**, **Delete** |
+| run a command another rule stops | the plain question for that rule, a press opens the command | **Deny**/**Keep**, a verb (`Discard`, `Force push`, ...) |
+
+The one line is always what would happen, in the app's own words, never a raw
+path or a command; a press on its underlined part opens the list and the
+command behind it. `wording.lisp` is where each rule's line comes from.
 
 - **Allow once** opens that one path to that one call.
 - **Deny**, and no answer within `ask_seconds` (default 120), refuse it. The
