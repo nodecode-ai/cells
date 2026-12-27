@@ -23,6 +23,8 @@
                                     ("Delete kitty.conf from kitty?" ".config/kitty/kitty.conf")
                                     ("Delete your kitty settings?" ".config/kitty")
                                     ("Delete lone from your settings?" ".config/lone")
+                                    ("Delete 2 folders from your settings?" ".config/kitty" ".config/app")
+                                    ("Delete 2 items from your settings and kitty?" ".config/app" ".config/kitty/kitty.conf")
                                     ("Delete your keep folder?" "keep")
                                     ("Delete cell.lisp from the mine cell?" ".nodecode/cells/mine/cell.lisp")
                                     ("Delete 2 items from kitty and keep?" ".config/kitty/themes" "keep/y"))

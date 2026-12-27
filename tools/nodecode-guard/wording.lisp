@@ -23,9 +23,9 @@
 (in-package #:nodecode-guard)
 
 ;; an answer goes back as one of these, whatever a question calls it
-(defparameter +allow-once+ "Allow once")
-(defparameter +allow-hour+ "Allow for 1 hour")
-(defparameter +deny+ "Deny")
+(defparameter +allow-once+ "Allow once" "The answer that opens a path, or runs a command, this one time.")
+(defparameter +allow-hour+ "Allow for 1 hour" "The answer that opens a folder to every agent for an hour.")
+(defparameter +deny+ "Deny" "The answer that refuses.")
 
 (defparameter +called-secrets+
   '(("~/.ssh" . "SSH folder") ("~/.gnupg" . "GPG keys") ("~/.password-store" . "password store")
@@ -70,6 +70,7 @@
   (format nil "~{~a~#[~; and ~:;, ~]~}" words))
 
 (defun clipped (text &optional (limit 1500))
+  "TEXT, cut at LIMIT characters."
   (if (> (length text) limit) (concatenate 'string (subseq text 0 limit) " ...") text))
 
 (defun file-there-p (path) (and (uiop:file-exists-p (uiop:parse-native-namestring path)) t))
@@ -83,6 +84,13 @@
         for own = (components (subseq folder 2))
         when (and (<= (length own) (length names)) (equal own (subseq names 0 (length own))))
           return (values called (length own))))
+
+(defun parent-called (path)
+  "What the folder PATH is in is called after `from'."
+  (let ((names (under-home path)))
+    (cond ((equal '(".config") (butlast names)) "your settings")
+          ((equal 1 (length names)) "your home folder")
+          (t (short-name (parent-folder path))))))
 
 (defun place-of (path)
   "The program, key store or folder PATH belongs to => (values FOLDER WHOLE PART):
@@ -99,11 +107,7 @@ where it is, what all of it is called after `your', and its name after `from'."
                (values (folder 3) (format nil "~a cell" (third names)) (format nil "the ~a cell" (third names))))
               ;; a file beside the programs' folders is no program's
               ((or (< (length names) depth) (and (= (length names) depth) (file-there-p path)))
-               (let ((folder (parent-folder path)))
-                 (values folder (last-name folder)
-                         (cond ((equal '(".config") (butlast names)) "your settings")
-                               ((equal 1 (length names)) "your home folder")
-                               (t (short-name folder))))))
+               (let ((folder (parent-folder path))) (values folder (last-name folder) (parent-called path))))
               (t (let ((name (string-left-trim "." (nth (1- depth) names))))
                    (values (folder depth) (format nil "~a ~:[settings~;data~]" name (= depth 3)) name))))))))
 
@@ -149,7 +153,12 @@ all, NIL when it was not found; and the folder they are in."
 (defun deletion-question (paths said)
   "The question whether PATHS may be deleted, SAID being what would do it."
   (let* ((path (first paths)) (away (search "/~" path)) (name (clip-name (last-name path)))
-         (parts (remove-duplicates (mapcar (lambda (path) (nth-value 2 (place-of path))) paths) :test #'string= :from-end t))
+         (parts (remove-duplicates (loop for path in paths
+                                         collect (multiple-value-bind (folder whole part) (place-of path)
+                                                   (declare (ignore whole))
+                                                   ;; all of a program's settings are not from it
+                                                   (if (string= folder path) (parent-called path) part)))
+                                   :test #'string= :from-end t))
          (after (format nil " from ~a~:[~; on another machine~]?"
                         (if (cddr parts) (format nil "~d places" (length parts)) (listed-words parts)) away)))
     (multiple-value-bind (folder whole) (place-of path)
