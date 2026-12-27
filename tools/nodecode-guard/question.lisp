@@ -18,6 +18,7 @@
 (in-package #:nodecode-guard)
 
 (defvar *subscribing* nil "True while the shell's own subscription is written.")
+(defvar *said-answering* nil "True once this shell's subscription said that it answers.")
 (defvar *board* '() "The open questions, as the gateway last sent them to this shell.")
 (defvar *board-skew* 0 "The gateway's clock less this machine's, seconds.")
 (defvar *answered-here* '() "The ids this shell answered, until the board drops them.")
@@ -56,7 +57,7 @@
                                         (nlk:json-object "session_id" (gethash "session_id" question)
                                                          "question_id" (question-id question)
                                                          "answer" choice))
-             (format nil "~a: ~a" (gethash "title" question) choice))
+             (format nil "~a ~a" (gethash "title" question) (choice-label question choice)))
     (error (e) (format nil "The answer was not sent: ~a" e))))
 
 (defun board-facts (question) (gethash "facts" question))
@@ -203,7 +204,18 @@ most, eight of them its frame, and its answers."
 
 (defun subscribe-answering (next ws session-ids)
   "SEND-SUBSCRIBE's advice: the shell's own subscription is under way."
+  (setf *said-answering* t)
   (let ((*subscribing* t)) (funcall next ws session-ids)))
+
+(defun say-answering (model)
+  "Subscribe MODEL's shell again when it did so before these hooks stood. A shell
+attaches first and loads its folder behind that, and the gateway puts a question
+only to one that said it answers. A link's first replay is in when its frames
+have a number, so a subscription still on its way is waited for."
+  (when (and (not *said-answering*) (nle::gateway-model-ws model) (nle::gateway-model-last-sequence model))
+    (setf *said-answering* t)
+    ;; a link that broke says it as it comes back
+    (ignore-errors (nle::send-subscribe (nle::gateway-model-ws model) (nle::subscription-entries model)))))
 
 (defun send-answering (next ws kind request &rest keys)
   "SEND-GATEWAY-COMMAND's advice: the shell's subscription says it answers."
@@ -217,6 +229,7 @@ most, eight of them its frame, and its answers."
 (defun update-asking (next model msg)
   "UPDATE's advice: the board kept, and the dialog made to agree with it."
   (let* ((shell (typep model 'nle::gateway-chat-model)) (board (and shell (questions-payload msg))))
+    (when shell (say-answering model))
     (cond ((not shell) (funcall next model msg))
           (board
            (take-board board)

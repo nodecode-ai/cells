@@ -134,5 +134,7 @@
                (is (null sent) "which answers nothing")
                (nle::picker-dialog-key model #\i)
                (is (not (search "theme-0" (shell-panel model))) "and i closes it"))
+      (is (equal "Delete 2 folders from kitty? Keep" (nodecode-guard::answer-question model question "Deny")) "what was chosen is said as the person read it")
+      (setf sent '())
       (nle::picker-dialog-key model :enter)
       (is (equal '((:answer-question "q1" "Deny")) sent) "still on Keep, which is sent as the no it is"))))
