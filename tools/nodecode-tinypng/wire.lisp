@@ -106,14 +106,12 @@ TINYPNG-ERROR for one image's trouble."
 
 (defun call-api (method url &key content (content-type "application/json"))
   "METHOD to URL with CONTENT => (values OCTETS STATUS HEADERS), whatever the
-status; an exchange that never answered is words, the key scrubbed. The type is
-said even with no CONTENT: a Content-Length of 0 goes out with every request,
-and Tinify answers 415 to a download that has one and no type."
+status; an exchange that never answered is words, the key scrubbed."
   (let ((key (usable-key)))
     (handler-case
         (nlk:http method url
-                  :headers (list (cons "Authorization" (format nil "Basic ~a" (basic-credentials key)))
-                                 (cons "Content-Type" content-type))
+                  :headers (append (list (cons "Authorization" (format nil "Basic ~a" (basic-credentials key))))
+                                   (and content (list (cons "Content-Type" content-type))))
                   :content content :binary t :max-redirects 0
                   :timeout (setting :timeout) :connect-timeout (min 10 (setting :timeout)))
       (error (condition)
@@ -149,7 +147,11 @@ upload is already counted, and Tinify keeps the result for hours."
   (flet ((ask ()
            (if request
                (call-api :post address :content (nlk:encode-json-object request))
-               (call-api :get address))))
+               ;; An empty body, not none: every request goes out with a
+               ;; Content-Length, Tinify answers 415 to one that has it and no
+               ;; type, and the HTTP client drops the type of a request without
+               ;; content.
+               (call-api :get address :content (make-array 0 :element-type '(unsigned-byte 8))))))
     (multiple-value-bind (body status headers)
         (handler-case (ask) (tinypng-error () (ask)))
       (when (<= 500 status 599)

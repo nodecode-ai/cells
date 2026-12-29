@@ -118,8 +118,10 @@ answering by method and URL: ROUTES are (METHOD FRAGMENT FORM), in order."
       (is (equal "https://api.tinify.com/shrink" (second upload)) "POST /shrink")
       (is (equalp (tinypng-image :png 1000) (fourth upload)) "with the file's own bytes")
       (is (equal "Basic YXBpOmZha2VrZXlmb3J0ZXN0cw==" (cdr (assoc "Authorization" (third upload) :test #'equal))) "the key as the password of api")
-      ;; Tinify answers 415 to a download with a Content-Length of 0 and no type.
+      ;; Tinify answers 415 to a download without a type, and the HTTP client
+      ;; keeps the type only of a request that has content.
       (is (equal "application/json" (cdr (assoc "Content-Type" (third (first *tinypng-requests*)) :test #'equal))) "the download says a type")
+      (is (equalp #() (fourth (first *tinypng-requests*))) "beside an empty body")
       (is (search "1.0 KB -> 400 B (-60%), 530x300, saved as hero.min.png" answer) "the answer says what it did")
       (is (search "compressions this month: 3" answer) "and the month's count")
       (is (null (search +tinypng-key+ answer)) "and never the key")
