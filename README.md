@@ -74,6 +74,7 @@ is what a new cell is copied from.
 | [`nodecode-subfinder`](tools/nodecode-subfinder) | Passive subdomain discovery with subfinder, each host once with every source that named it. |
 | [`nodecode-supabase`](tools/nodecode-supabase) | Supabase projects, tables, read-only SQL, PostgREST selects, migrations and logs through the Management API. |
 | [`nodecode-team`](tools/nodecode-team) | **ships** Several sessions work one task together in a shared folder. |
+| [`nodecode-tinypng`](tools/nodecode-tinypng) | Compress, resize and convert images with TinyPNG; originals stay unless you say overwrite, and only image files are sent. |
 | [`nodecode-trivy`](tools/nodecode-trivy) | Trivy scans of projects, images, repositories, IaC and SBOMs; secrets named by rule and line, never shown. |
 | [`nodecode-typesafe`](tools/nodecode-typesafe) | TypeSafe: typed judgments over a state (System One), called through eval. |
 | [`nodecode-web-provider`](tools/nodecode-web-provider) | Web search engines: Google, Startpage, DuckDuckGo, Ecosia, Mojeek, SearXNG and their merge, keyless. |
