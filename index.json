@@ -13439,6 +13439,18 @@
       "category": "web"
     },
     {
+      "name": "nodecode-tinypng",
+      "git": "https://github.com/nodecode-ai/cells",
+      "commit": "fe2c72cc0e566ee9a77c980d39f14509bd354dde",
+      "path": "tools/nodecode-tinypng",
+      "description": "Compress, resize and convert PNG, JPEG, WebP, AVIF and JPEG XL files with the TinyPNG API; originals stay unless you say overwrite",
+      "license": "MIT",
+      "depends_on": [
+        "nodecode"
+      ],
+      "category": "media"
+    },
+    {
       "name": "nodecode-tirith",
       "git": "https://github.com/nodecode-ai/cells",
       "commit": "e3cae6ddb1ff7081a3d259afc23c92b38b29c5e4",
