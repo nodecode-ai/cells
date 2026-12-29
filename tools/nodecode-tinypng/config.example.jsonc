@@ -1,0 +1,21 @@
+// The section ~/.nodecode/config.jsonc may carry for this cell --
+// documentation, not config. A present section is enabled; "enabled": false
+// vetoes it. The key belongs in the environment, not in this file.
+{
+  "tinypng": {
+    "enabled": true,
+
+    // Where the Tinify API answers. https://, or http:// on this machine.
+    "base_url": "https://api.tinify.com",
+
+    // The environment variable holding the key, free at
+    // https://tinypng.com/developers. "api_key" may hold it instead.
+    "api_key_env": "TINIFY_API_KEY",
+
+    // One upload's or download's ceiling in seconds, the most images one
+    // call sends, and the largest file sent, in MB.
+    "timeout": 120,
+    "max_images": 20,
+    "max_mb": 50
+  }
+}
