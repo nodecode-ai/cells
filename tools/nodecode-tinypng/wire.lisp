@@ -106,12 +106,14 @@ TINYPNG-ERROR for one image's trouble."
 
 (defun call-api (method url &key content (content-type "application/json"))
   "METHOD to URL with CONTENT => (values OCTETS STATUS HEADERS), whatever the
-status; an exchange that never answered is words, the key scrubbed."
+status; an exchange that never answered is words, the key scrubbed. The type is
+said even with no CONTENT: a Content-Length of 0 goes out with every request,
+and Tinify answers 415 to a download that has one and no type."
   (let ((key (usable-key)))
     (handler-case
         (nlk:http method url
-                  :headers (append (list (cons "Authorization" (format nil "Basic ~a" (basic-credentials key))))
-                                   (and content (list (cons "Content-Type" content-type))))
+                  :headers (list (cons "Authorization" (format nil "Basic ~a" (basic-credentials key)))
+                                 (cons "Content-Type" content-type))
                   :content content :binary t :max-redirects 0
                   :timeout (setting :timeout) :connect-timeout (min 10 (setting :timeout)))
       (error (condition)
