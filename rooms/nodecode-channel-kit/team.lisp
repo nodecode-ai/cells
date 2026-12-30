@@ -912,28 +912,46 @@ result, and a result never competes with another scorer's.
 
 ;;; --- the one answer --------------------------------------------------------------
 
+(defun board-fold-leader (host thread-id user)
+  "The peer's leading result that folds USER's answer on THREAD-ID's board
+under *BOARD-SINCE*, or NIL when USER answers for itself. USER folds only
+when it posted a scored result on at least one scorer and a peer leads every
+such scorer with a non-zero score: a bot that posted no score answers for
+itself, and a score of zero folds nothing."
+  (let ((losers nil))
+    (dolist (scorer (board-races host thread-id) (first (nreverse losers)))
+      (let* ((standing (board-standing host thread-id scorer))
+             (leader (first standing)))
+        (when (find user standing :key (lambda (row) (getf row :user)) :test #'equal)
+          (when (or (null leader)
+                    (equal user (getf leader :user))
+                    (zerop (getf leader :value)))
+            (return-from board-fold-leader nil))
+          (push leader losers))))))
+
 (defun board-answer-text (host lane text &optional ask-id)
-  "TEXT, or the silent sentinel when LANE answers in a team's thread where a
-peer holds the best measured result under every scorer results were posted
-on for the task ASK-ID -- the message the answer answers -- belongs to: each
-scorer's best verified result writes its task's one answer, and a result
-ranks only against results from its own scorer. A task opens at the line the
+  "TEXT, or the silent sentinel when LANE answers in a team's thread where
+this bot posted a scored result for the task ASK-ID -- the message the answer
+answers -- belongs to, and a peer holds a better (or earlier equal) non-zero
+result under every scorer this bot posted a result on: each scorer's best
+verified result writes its task's one answer, and a result ranks only against
+results from its own scorer. A bot that posted no score in the task answers
+for itself, and a score of zero folds nothing. A task opens at the line the
 person typed (BOARD-TASK-START): results posted before it fold none of its
-answers, so a later question of the person's is every bot's to answer. A
-board nobody measured anything on folds nothing -- each bot answers for
-itself. => (values TEXT-OR-SENTINEL LEADER), LEADER the row of the peer's
-result that folded it."
+answers, so a later question of the person's is every bot's to answer. =>
+(values TEXT-OR-SENTINEL LEADER), LEADER the row of the peer's result that
+folded it."
   (let* ((thread (getf (lane-target lane) :thread-id))
          (self (host-self-id host))
-         (leaders (and thread (stringp text) (not (silent-answer-p text))
-                       (thread-slots host thread)
-                       (let ((*board-since* (board-task-start host thread ask-id)))
-                         (board-leaders host thread)))))
-    (cond ((or (null leaders)
-               (find self leaders :key (lambda (row) (getf row :user)) :test #'equal))
-           text)
-          (t (note-thread-spoken thread)
-             (values (first +silence-spellings+) (first leaders))))))
+         (leader (and thread (stringp text) (not (silent-answer-p text))
+                      (thread-slots host thread)
+                      (let ((*board-since* (board-task-start host thread ask-id)))
+                        (board-fold-leader host thread self)))))
+    (if leader
+        (progn
+          (note-thread-spoken thread)
+          (values (first +silence-spellings+) leader))
+        text)))
 
 (defun folded-line (leader)
   "The one line a card settles to when its answer folded under LEADER, a
