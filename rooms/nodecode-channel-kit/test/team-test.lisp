@@ -226,9 +226,9 @@ names; forget the thread after."
       (ignore-errors (delete-file pids)))))
 
 (deftest channel-team-the-best-measured-result-writes-the-one-answer ()
-  ;; A bot a peer outscored answers silently; the leader answers; equals go
-  ;; to whoever reached the score first; a board nobody measured on folds
-  ;; nothing.
+  ;; A bot a peer outscored on the same scorer answers silently; a bot with no
+  ;; posted score answers for itself; the leader answers; equals go to whoever
+  ;; reached the score first; a board nobody measured on folds nothing.
   (with-team-thread (host "42" :peers '(("777" . "alpha")))
     (let ((lane (running-thread-lane host)))
       (is (equal "mine" (nck::board-answer-text host lane "mine")) "nothing measured: each answers")
@@ -238,7 +238,9 @@ names; forget the thread after."
         (push (list :score "5/5" :value 1 :at 1) (gethash (cons "test" "42") nck::*board-scores*))
         (is (equal "mine" (nck::board-answer-text host lane "mine")) "a verify nobody saw posted ranks nothing")
         (post "777" 2 "4/5" "200" 10)
-        (is (nck::silent-answer-p (nck::board-answer-text host lane "mine")) "a peer's posted score leads: silent")
+        (is (equal "mine" (nck::board-answer-text host lane "mine")) "no posted score of our own: we answer for ourselves")
+        (post "999" 1 "3/5" "250" 4)
+        (is (nck::silent-answer-p (nck::board-answer-text host lane "mine")) "outscored on the same scorer: silent")
         (post "999" 1 "4/5" "300" 5)
         (let ((tied (nck::board-answer-text host lane "mine")))
           (is (nck::silent-answer-p tied) "equals go to the post that came first in the thread, whenever this kit heard it"))
@@ -261,6 +263,7 @@ kit counts every line there (PEER-RUN)."
     (let ((lane (running-thread-lane host)))
       (person-said host "100" "fix the sign-in")
       (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score 4/5 · half" :message "200")))
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 3/5 · partial" :user "999" :name "self" :message "210")))
       (is-values (text leader) (nck::board-answer-text host lane "mine" "100")
         ((nck::silent-answer-p text) is)
         ((getf leader :slot) eql 2))
@@ -270,7 +273,9 @@ kit counts every line there (PEER-RUN)."
       (is (equal "mine" (nck::board-answer-text host lane "mine" nil)) "an ask with no place belongs to the newest task")
       (is (nck::silent-answer-p (nck::board-answer-text host lane "mine" "100")) "the first task's answers still fold")
       (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score 5/5 · all" :message "400")))
-      (is (nck::silent-answer-p (nck::board-answer-text host lane "mine" "300")) "a result posted in the new task folds its answers")
+      (is (equal "mine" (nck::board-answer-text host lane "mine" "300")) "only the peer scored in the new task: this bot answers")
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 4/5 · most" :user "999" :name "self" :message "410")))
+      (is (nck::silent-answer-p (nck::board-answer-text host lane "mine" "300")) "a losing result posted in the new task folds its answers")
       (is (nck::silent-answer-p (nck::board-answer-text host lane "mine" "100")) "and a late result still counts for the first"))))
 
 (deftest channel-team-a-folded-answer-says-so-and-asks-no-final-answer ()
@@ -282,6 +287,7 @@ kit counts every line there (PEER-RUN)."
     (let ((lane (running-thread-lane host))
           (executor (nck::host-executor host)))
       (person-said host "100" "fix the sign-in")
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 3/5 · partial" :user "999" :name "self" :message "190")))
       (is (nck::note-board-post host (said-in-thread host "**SOLVED** s2 · score 5/5 · done" :message "200")))
       (setf (gethash (cons "test" "42") nck::*talk-wakes*)
             (list (cons "250" (said-in-thread host "<@999> agreed?" :message "250"))))
@@ -593,3 +599,70 @@ its board posted."
           (push (list :score "4/4" :value 1 :at 3) (gethash (cons "test" "42") nck::*board-scores*))
           (is (getf (nck:board-promote "42" repo "HEAD" :platform "test") :promoted) "a better one does")
           (is (equal (nlk:trimmed (git "rev-parse" "HEAD")) (nlk:trimmed (git "rev-parse" "board/42")))))))))
+
+(deftest channel-team-only-a-nonzero-leader-on-the-same-scorer-folds ()
+  ;; A bot with no posted score answers for itself (with its attached files),
+  ;; even when a peer posted a result on the board; a score of zero (0.0, 0,
+  ;; 0/N) never folds anything; and a losing result folds only under a
+  ;; non-zero leader on a scorer this bot actually posted on.
+  (with-team-thread (host "42" :self "999" :peers '(("777" . "alpha")))
+    (setf (gethash (cons "test" "42") nck::*thread-slots*) (list "777" "999"))
+    (let* ((lane (running-thread-lane host))
+           (executor (nck::host-executor host))
+           (nck::*hosts* (list host)))
+      (write-pea-fixture)
+      (person-said host "100" "run the A/B test and review the dataset")
+      (is (nck::note-board-post host (said-in-thread host "**CLAIM** s1 · paired A/B" :user "777" :name "alpha" :message "110")))
+      (is (nck::note-board-post host (said-in-thread host "**CLAIM** s2 · factual review" :user "999" :name "self" :message "120")))
+      (is (nck::note-board-post host (said-in-thread host "**SCORER** s1 · `sh verify`" :user "777" :name "alpha" :message "130")))
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 0.0 · scorer a58c2b · zero verified" :user "777" :name "alpha" :message "140")))
+      (nck:answer-file *pea-path* :platform "test" :thread "42")
+      (nck::deliver-answer host lane (nck:make-turn-digest :turn-id "turn-1" :phase :completed
+                                                           :answer "review ready" :ask-id "100" :status-id "card-1"))
+      (let ((plans (nck:recording-executor-plans executor)))
+        (is-present (posted (find-if (lambda (p) (search "review ready" (or (plan-content p) ""))) plans)) "unscored bot's answer posts"
+          (is (equalp #("pea.png") (plan-field posted "files")) "and its attached file rides with it"))
+        (is (notany (lambda (p) (search "Answer folded" (or (getf (plan-field p "card") :headline) ""))) plans) "never folded behind peer's 0.0"))
+      ;; Even when a peer posts a non-zero score on a scorer this bot never ran, this bot answers.
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 4/5 · scorer bbb111 · non-zero" :user "777" :name "alpha" :message "150")))
+      (is (equal "separate work" (nck::board-answer-text host lane "separate work" "100")) "unscored bot answers beside a peer's non-zero score")
+      ;; Both post 0.0 on the same scorer: a score of zero never folds anything.
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 2 :user "999" :score "0.0" :value 0.0d0
+                                              :scorer "a58c2b" :message "160" :at 160))
+      (is (equal "my zero" (nck::board-answer-text host lane "my zero" "100")) "a peer's 0.0 on the same scorer never folds")
+      ;; Same for 0/5 and 0 over a negative score.
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 0/5 · scorer ccc222 · none" :user "777" :name "alpha" :message "170")))
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 2 :user "999" :score "0/5" :value 0
+                                              :scorer "ccc222" :message "180" :at 180))
+      (is (equal "my 0/5" (nck::board-answer-text host lane "my 0/5" "100")) "a peer's 0/5 never folds")
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 0 · scorer ddd333 · zero" :user "777" :name "alpha" :message "190")))
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 2 :user "999" :score "-1" :value -1
+                                              :scorer "ddd333" :message "200" :at 200))
+      (is (equal "my -1" (nck::board-answer-text host lane "my -1" "100")) "a peer's 0 never folds even over a negative score")))
+  ;; Posting a losing score on a scorer with a non-zero peer leader folds under THAT scorer's leader.
+  (with-team-thread (host "42" :self "888" :peers '(("999" . "gamma") ("777" . "alpha")))
+    (setf (gethash (cons "test" "42") nck::*thread-slots*) (list "999" "777" "888"))
+    (let ((lane (running-thread-lane host)))
+      (is (nck::note-board-post host (said-in-thread host "**SOLVED** s1 · score 16/16 · scorer aaa111 · first" :user "999" :name "gamma" :message "100")))
+      (is (nck::note-board-post host (said-in-thread host "**SOLVED** s2 · score 84/84 · scorer bbb222 · second" :user "777" :name "alpha" :message "110")))
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 3 :user "888" :score "0/84" :value 0
+                                              :scorer "bbb222" :message "120" :at 120))
+      (is-values (text leader) (nck::board-answer-text host lane "mine")
+        ((nck::silent-answer-p text) is)
+        ((getf leader :slot) eql 2)
+        ((equal "84/84" (getf leader :score)) is))
+      ;; If this bot also posted 0.0 on a third scorer led at 0.0, it does not fold.
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s1 · score 0.0 · scorer eee555 · zero" :user "999" :name "gamma" :message "130")))
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 3 :user "888" :score "0.0" :value 0.0d0
+                                              :scorer "eee555" :message "140" :at 140))
+      (is (equal "mine" (nck::board-answer-text host lane "mine")) "a zero-led scorer this bot entered prevents folding")))
+  ;; Negated latency/size scores (non-zero negatives) still fold a same-scorer loser.
+  (with-team-thread (host "42" :peers '(("777" . "alpha")))
+    (let ((lane (running-thread-lane host)))
+      (is (nck::note-board-post host (said-in-thread host "**FINDING** s2 · score -100 · scorer fff666 · faster" :user "777" :name "alpha" :message "100")))
+      (nck::record-board-post host "42" (list :kind "FINDING" :slot 1 :user "999" :score "-150" :value -150
+                                              :scorer "fff666" :message "110" :at 110))
+      (is-values (text leader) (nck::board-answer-text host lane "mine")
+        ((nck::silent-answer-p text) is)
+        ((getf leader :slot) eql 2)
+        ((equal "-100" (getf leader :score)) is)))))
