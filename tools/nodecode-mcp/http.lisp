@@ -158,7 +158,7 @@ response carries its answer; a notification's or a reply's gets 202 and no body.
                         :content text
                         :want-stream awaited
                         :use-connection-pool nil
-                        :keep-alive nil
+                        :keep-alive t
                         :connect-timeout (min 10 timeout)
                         :read-timeout timeout)
             (setf stream body)
