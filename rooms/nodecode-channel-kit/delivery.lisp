@@ -524,34 +524,136 @@ chrome ever went into, or NIL."
 ;;; instances of.
 
 (defvar *answer-files* (make-hash-table :test #'equal :synchronized t)
-  "Session id -> (:turn-id ID :files (PATHNAME ...)): the files a running
-turn handed to its answer with ANSWER-FILE, in the order they were handed.")
-
-(defun take-answer-files (lane turn-id &aux (entry (gethash lane.session-id *answer-files*)))
-  "The files LANE's TURN handed to its answer, in the order they were
-handed — NIL when it handed none."
-  ;; The delivery TAKES them: an answer carries its files once. An entry
-  ;; another turn left behind is dropped as this one is taken, so a turn that
-  ;; ended without delivering cannot leak a picture into the next answer.
-  (remhash lane.session-id *answer-files*)
-  (and entry (equal turn-id (getf entry :turn-id)) (getf entry :files)))
-
-(defun add-answer-files (lane turn-id paths &aux (entry (gethash lane.session-id *answer-files*)))
-  "Hand PATHS to the answer LANE's TURN-ID delivers, after the files that turn
-handed already. => every file the answer now carries, in the order handed."
-  (let ((files (append (and (equal turn-id (getf entry :turn-id)) (getf entry :files)) paths)))
-    (setf (gethash lane.session-id *answer-files*) (list :turn-id turn-id :files files))
-    files))
+  "Session id -> ((TURN-ID . (PATHNAME ...)) ...): the files each running
+turn handed to its answer with ANSWER-FILE, in the order they were handed,
+plus :STEERED while a cut turn hands its files to the turn that replaces it.")
 
 (defvar *answer-choices* (make-hash-table :test #'equal :synchronized t)
-  "Session id -> (:turn-id ID :labels (LABEL ...)): the choices a running turn
-handed to its answer with ANSWER-CHOICES, the last set handed.")
+  "Session id -> ((TURN-ID . (LABEL ...)) ...): the choices each running turn
+handed to its answer with ANSWER-CHOICES, the last set handed, plus :STEERED
+while a cut turn hands its choices to the turn that replaces it.")
 
-(defun take-answer-choices (lane turn-id &aux (entry (gethash lane.session-id *answer-choices*)))
-  "The choices LANE's TURN-ID handed to its answer, or NIL — taken, as files
+(defvar *answer-waits-origins* (make-hash-table :test #'equal :synchronized t)
+  "Session id -> ((TURN-ID . (ORIGIN-TURN-ID ...)) ...): predecessor turn ids
+whose steered or silent waiting handover continues into TURN-ID, so an
+ANSWER-WAITS mark placed before the handover still rides the delivered answer.")
+
+(defun normalize-turn-buckets (raw value-key)
+  "RAW as an alist ((TURN-ID . VALUE) ...), upgrading a legacy single-turn
+plist (:turn-id ID VALUE-KEY VALUE) left in place across a live patch."
+  (cond ((null raw) nil)
+        ((and (consp raw) (keywordp (car raw)))
+         (let ((turn-id (getf raw :turn-id))
+               (value (getf raw value-key)))
+           (and value (list (cons turn-id value)))))
+        (t raw)))
+
+(defun store-turn-buckets (table session-id buckets)
+  (if buckets
+      (setf (gethash session-id table) buckets)
+      (remhash session-id table)))
+
+(defun peek-turn-bucket (table session-id turn-id value-key)
+  (sb-ext:with-locked-hash-table (table)
+    (let ((buckets (normalize-turn-buckets (gethash session-id table) value-key)))
+      (cdr (assoc turn-id buckets :test #'equal)))))
+
+(defun put-turn-bucket (table session-id turn-id value value-key)
+  (sb-ext:with-locked-hash-table (table)
+    (let* ((buckets (normalize-turn-buckets (gethash session-id table) value-key))
+           (rest (remove turn-id buckets :key #'car :test #'equal)))
+      (store-turn-buckets table session-id (cons (cons turn-id value) rest))
+      value)))
+
+(defun take-turn-bucket (table session-id turn-id value-key)
+  (sb-ext:with-locked-hash-table (table)
+    (let* ((buckets (normalize-turn-buckets (gethash session-id table) value-key))
+           (entry (assoc turn-id buckets :test #'equal)))
+      (when entry
+        (store-turn-buckets table session-id (remove entry buckets :test #'eq)))
+      (cdr entry))))
+
+(defun move-turn-bucket (table session-id from-key to-key value-key combine)
+  (sb-ext:with-locked-hash-table (table)
+    (let* ((buckets (normalize-turn-buckets (gethash session-id table) value-key))
+           (source (assoc from-key buckets :test #'equal)))
+      (when source
+        (let* ((without-source (remove source buckets :test #'eq))
+               (target (assoc to-key without-source :test #'equal))
+               (rest (if target (remove target without-source :test #'eq) without-source))
+               (merged (if target
+                           (funcall combine (cdr source) (cdr target))
+                           (cdr source))))
+          (store-turn-buckets table session-id (cons (cons to-key merged) rest))
+          merged)))))
+
+(defun take-answer-files (lane turn-id)
+  "The files LANE's TURN-ID handed to its answer, in the order they were
+handed -- NIL when it handed none."
+  ;; Taken strictly for TURN-ID: an overlapping turn's delivery on another
+  ;; worker thread cannot wipe files belonging to a different turn.
+  (take-turn-bucket *answer-files* lane.session-id turn-id :files))
+
+(defun add-answer-files (lane turn-id paths)
+  "Hand PATHS to the answer LANE's TURN-ID delivers, after the files that turn
+handed already. => every file the answer now carries, in the order handed."
+  (sb-ext:with-locked-hash-table (*answer-files*)
+    (let* ((buckets (normalize-turn-buckets (gethash lane.session-id *answer-files*) :files))
+           (entry (assoc turn-id buckets :test #'equal))
+           (files (append (cdr entry) paths))
+           (rest (if entry (remove entry buckets :test #'eq) buckets)))
+      (store-turn-buckets *answer-files* lane.session-id (cons (cons turn-id files) rest))
+      files)))
+
+(defun set-answer-choices (lane turn-id labels)
+  "Hand LABELS to the answer LANE's TURN-ID delivers, replacing any earlier
+choices on that same turn without touching other turns."
+  (put-turn-bucket *answer-choices* lane.session-id turn-id labels :labels))
+
+(defun take-answer-choices (lane turn-id)
+  "The choices LANE's TURN-ID handed to its answer, or NIL -- taken, as files
 are (TAKE-ANSWER-FILES)."
-  (remhash lane.session-id *answer-choices*)
-  (and entry (equal turn-id (getf entry :turn-id)) (getf entry :labels)))
+  (take-turn-bucket *answer-choices* lane.session-id turn-id :labels))
+
+(defun disown-answer-handoffs (lane turn-id)
+  "Hand TURN-ID's undelivered files, choices and waiting-mark provenance on
+LANE to the successor turn (a steer, or a wake taking over a silent
+background-pending turn)."
+  (when turn-id
+    (let ((session lane.session-id))
+      (move-turn-bucket *answer-files* session turn-id :steered :files
+                        (lambda (incoming existing) (append existing incoming)))
+      (move-turn-bucket *answer-choices* session turn-id :steered :labels
+                        (lambda (incoming existing) (declare (ignore existing)) incoming))
+      (sb-ext:with-locked-hash-table (*answer-waits-origins*)
+        (let* ((buckets (normalize-turn-buckets (gethash session *answer-waits-origins*) :origins))
+               (entry (assoc turn-id buckets :test #'equal))
+               (without-turn (if entry (remove entry buckets :test #'eq) buckets))
+               (steered (assoc :steered without-turn :test #'eq))
+               (rest (if steered (remove steered without-turn :test #'eq) without-turn))
+               (origins (append (cdr steered) (cdr entry) (list turn-id))))
+          (store-turn-buckets *answer-waits-origins* session
+                              (cons (cons :steered origins) rest)))))))
+
+(defun adopt-answer-handoffs (lane turn-id)
+  "Claim any files, choices and waiting-mark provenance a cut predecessor turn
+handed on for LANE's TURN-ID."
+  (when turn-id
+    (let ((session lane.session-id))
+      (move-turn-bucket *answer-files* session :steered turn-id :files
+                        (lambda (handed existing) (append handed existing)))
+      (move-turn-bucket *answer-choices* session :steered turn-id :labels
+                        (lambda (handed existing) (or existing handed)))
+      (move-turn-bucket *answer-waits-origins* session :steered turn-id :origins
+                        (lambda (handed existing) (append handed existing))))))
+
+(defun drop-answer-handoffs (lane turn-id)
+  "Drop undelivered files, choices and waiting-mark provenance belonging to
+TURN-ID on LANE (e.g. a failed or cancelled turn) so they cannot leak."
+  (when turn-id
+    (take-turn-bucket *answer-files* lane.session-id turn-id :files)
+    (take-turn-bucket *answer-choices* lane.session-id turn-id :labels)
+    (take-turn-bucket *answer-waits-origins* lane.session-id turn-id :origins)))
 
 ;;; An answer that waits on the person it answers -- a question, a go or no-go --
 ;;; is marked so by its turn (ANSWER-WAITS; choices on it mark it too), never
@@ -561,24 +663,38 @@ are (TAKE-ANSWER-FILES)."
 ;;; message reads whether it waits: a reply after it moves the room on, and
 ;;; the mark with it.
 
-(defun answer-mark (lane turn-id)
-  "(values WAITS-P QUESTION) of the mark LANE's TURN-ID put on its answer
-(ANSWER-WAITS: the session's newest, NLK:SESSION-WAITS), QUESTION NIL for the
-answer's own last line."
+(defun answer-mark-with-origins (lane turn-id origins)
   (multiple-value-bind (question turn) (and (nlk:store-open-p) (nlk:session-waits lane.session-id))
-    (if (and question (equal turn turn-id))
-        (values t (and (plusp (length question)) question))
-        (values nil nil))))
+    (cond ((and question (equal turn turn-id))
+           (values t (and (plusp (length question)) question) nil))
+          ((and question (member turn origins :test #'equal))
+           (values t (and (plusp (length question)) question) t))
+          (t (values nil nil nil)))))
 
-(defun mark-choices-waiting (lane turn-id)
-  "Mark LANE's TURN-ID answer, posted with choices on it, as waiting: choices
-wait on whoever presses one, whether or not the turn said so."
+(defun answer-mark (lane turn-id)
+  "(values WAITS-P QUESTION INHERITED-P) of the mark LANE's TURN-ID (or a
+steered predecessor that handed off to it) put on its answer (ANSWER-WAITS:
+the session's newest, NLK:SESSION-WAITS), QUESTION NIL for the answer's own
+last line."
+  (answer-mark-with-origins
+   lane turn-id
+   (peek-turn-bucket *answer-waits-origins* lane.session-id turn-id :origins)))
+
+(defun take-answer-mark (lane turn-id)
+  "Like ANSWER-MARK, consuming TURN-ID's handover provenance once."
+  (answer-mark-with-origins
+   lane turn-id
+   (take-turn-bucket *answer-waits-origins* lane.session-id turn-id :origins)))
+
+(defun mark-choices-waiting (lane turn-id &optional question)
+  "Mark LANE's TURN-ID answer as waiting in the session store -- for choices,
+or to carry forward a QUESTION placed on a steered predecessor turn."
   ;; As NOTE-ANSWER-WAITING: the answer has posted, and a store that refuses
   ;; the mark costs the listing one ball, never the answer.
   (when (nlk:store-open-p)
     (nlk:with-handlers ((error (condition)
                           (warn "could not mark ~a waiting: ~a" lane.session-id condition)))
-      (nle:answer-waits :session lane.session-id :turn turn-id))))
+      (nle:answer-waits :question question :session lane.session-id :turn turn-id))))
 
 (defun waiting-key (room message-id)
   "The state key the mark on MESSAGE-ID, posted in ROOM, is written under."
@@ -650,10 +766,10 @@ for each one it does not -- KIND :GONE, :SIZE or :COUNT."
             (t (setf files (append files (list probe)))))))
   (values files (nreverse refusals)))
 
-(defun handed-answer-files (lane turn-id &aux (entry (gethash lane.session-id *answer-files*)))
-  "The files LANE's TURN-ID handed to its answer so far, left in place —
+(defun handed-answer-files (lane turn-id)
+  "The files LANE's TURN-ID handed to its answer so far, left in place --
 what TAKE-ANSWER-FILES would take."
-  (and entry (equal turn-id (getf entry :turn-id)) (getf entry :files)))
+  (peek-turn-bucket *answer-files* lane.session-id turn-id :files))
 
 (defun collect-answer-files (lane turn-id)
   "The files one answer carries: what the turn handed with ANSWER-FILE —
@@ -688,7 +804,8 @@ go (ADOPT-LANE), until an ask comes to it again (LANE-WOKEN-NOTE).")
         (forget-lane-retired lane)
         (forget-lane-woken lane)
         (remhash lane.session-id *answer-files*)
-        (remhash lane.session-id *answer-choices*))
+        (remhash lane.session-id *answer-choices*)
+        (remhash lane.session-id *answer-waits-origins*))
       (remhash session-id lanes.table)
       ;; Removing the entry the walk stands on is the one change a walk allows.
       (loop for address being the hash-keys of addresses
