@@ -4,9 +4,13 @@
 ;;;;
 ;;;; The cell entry the loader finds by name: serve /api/mcp, read the `mcp'
 ;;;; section once, build the registry, start one connect thread per server,
-;;;; install the primer advice, register /mcp, return the stop thunk. Config
-;;;; is materialized here and closed over; a change the page makes is written
-;;;; to config.jsonc and read by the next start.
+;;;; install the primer advice, register /mcp, take the hook a session's
+;;;; servers arrive through (session.lisp) and advise the live sections with
+;;;; them, return the stop thunk. Config is materialized here and closed
+;;;; over; a change the page makes is written to config.jsonc and read by
+;;;; the next start. A start reads no session's servers back: they arrive
+;;;; through the hook alone, so a restart of this folder closes them until
+;;;; their client sets them again.
 ;;;;
 ;;;; Slash output: every subcommand answers one line, and none of them
 ;;;; blocks: the command runs on an HTTP worker of the gateway, so a restart
@@ -19,16 +23,21 @@
 
 ;;; --- subcommands: each answers its text -----------------------------------
 
-(defun do-status (&aux (snapshots (mapcar #'server-snapshot (registry-servers *registry*))))
-  (if (null snapshots)
+(defun slash-servers (&optional session-id)
+  "Servers visible to /mcp in SESSION-ID: SESSION-ID's own ahead of configured ones."
+  (append (session-servers session-id) (and *registry* (registry-servers *registry*))))
+
+(defun do-status (&optional session-id &aux (servers (slash-servers session-id)))
+  (if (null servers)
       "MCP: no servers configured (mcp.servers in ~/.nodecode/config.jsonc)"
       ;; What the operator can do next is the panel's rows, so the line
       ;; names only how each server stands: `files ready 12 tools',
       ;; `docs error (exit 1, see ...)', `pg off'.
-      (format nil "MCP: ~{~a~^; ~}" (mapcar #'server-line (registry-servers *registry*)))))
+      (format nil "MCP: ~{~a~^; ~}" (mapcar #'server-line servers))))
 
-(defun do-tools (name)
-  (destructuring-bind (&key state tools error &allow-other-keys) (server-snapshot (find-server name))
+(defun do-tools (name &optional session-id)
+  (destructuring-bind (&key state tools error &allow-other-keys)
+      (server-snapshot (find-server name session-id))
     (if (member state '(:ready :idle))
         (nlk:one-line
          (format nil "MCP: ~a (~d tool~:p)~@[: ~{~a~^, ~}~]"
@@ -42,18 +51,19 @@
 
 (defun server-line (server)
   "SERVER as /mcp's status says it: its name, its state, its tools or why not."
-  (destructuring-bind (&key name state tool-count error &allow-other-keys) (server-snapshot server)
-    (format nil "~a ~(~a~)~@[ ~d tool~:p~]~@[ (~a)~]"
-            name (if (eq state :disabled) "off" state)
+  (destructuring-bind (&key name session-id state tool-count error &allow-other-keys) (server-snapshot server)
+    (format nil "~a~:[~;, this session's~] ~(~a~)~@[ ~d tool~:p~]~@[ (~a)~]"
+            name session-id (if (eq state :disabled) "off" state)
             (and (member state '(:ready :idle)) tool-count)
             (and (member state '(:error :refused)) error (nlk:one-line error :cap 160)))))
 
-(defun servers-panel ()
-  "The dialog bare /mcp answers: a row per configured server, how it stands
+(defun servers-panel (&optional session-id)
+  "The dialog bare /mcp answers: a row per visible server, how it stands
 beside it, its Enter that server's own panel."
-  (let ((servers (registry-servers *registry*)))
+  (let ((servers (slash-servers session-id)))
     (nle:list-dialog
-     :title "MCP" :summary (format nil "~d server~:p configured" (length servers))
+     :title "MCP"
+     :summary (format nil "~d server~:p" (length servers))
      :rows (mapcar (lambda (server &aux (snapshot (server-snapshot server)))
                      (nle:run-row (getf snapshot :name) (format nil "/mcp ~a" (getf snapshot :name))
                                   :detail (server-line server)
@@ -61,23 +71,28 @@ beside it, its Enter that server's own panel."
                    servers)
      :empty-label "No servers configured: mcp.servers in config.jsonc")))
 
-(defun server-panel (name &aux (snapshot (server-snapshot (find-server name))))
+(defun server-panel (name &optional session-id
+                     &aux (server (find-server name session-id))
+                     (snapshot (server-snapshot server)))
   "The dialog /mcp answers for the server NAME: switch it, restart it, list
 its tools, sign it in -- in the browser, or by pasting where the browser
-landed -- or out."
+landed -- or out. Session-private servers expose restart and tools alone."
   (flet ((line (verb) (format nil "/mcp ~a ~a" verb name)))
     (nle:list-dialog
-     :title (format nil "MCP · ~a" name) :summary (server-line (find-server name))
-     :rows (list (if (eq (getf snapshot :state) :disabled)
-                     (nle:run-row "Turn it on" (line "on") :detail "start it, and at every launch")
-                     (nle:run-row "Turn it off" (line "off") :detail "stop it, and at every launch"))
-                 (nle:run-row "Restart it" (line "restart") :detail "stop it and start it again")
-                 (nle:run-row "Its tools" (line "tools") :detail "what it offers the model")
-                 (nle:run-row "Sign in" (line "login") :detail "in the browser, for a server that asks")
-                 (nle:ask-row "Paste where the browser landed" "Address" (line "login")
-                              :placeholder "the address the browser landed on" :verb "sign in"
-                              :detail "when the browser cannot reach this machine")
-                 (nle:run-row "Sign out" (line "logout") :detail "forget its kept sign-in")))))
+     :title (format nil "MCP · ~a" name) :summary (server-line server)
+     :rows (if (session-server-p server)
+               (list (nle:run-row "Restart it" (line "restart") :detail "stop it and start it again")
+                     (nle:run-row "Its tools" (line "tools") :detail "what it offers the model"))
+               (list (if (eq (getf snapshot :state) :disabled)
+                         (nle:run-row "Turn it on" (line "on") :detail "start it, and at every launch")
+                         (nle:run-row "Turn it off" (line "off") :detail "stop it, and at every launch"))
+                     (nle:run-row "Restart it" (line "restart") :detail "stop it and start it again")
+                     (nle:run-row "Its tools" (line "tools") :detail "what it offers the model")
+                     (nle:run-row "Sign in" (line "login") :detail "in the browser, for a server that asks")
+                     (nle:ask-row "Paste where the browser landed" "Address" (line "login")
+                                  :placeholder "the address the browser landed on" :verb "sign in"
+                                  :detail "when the browser cannot reach this machine")
+                     (nle:run-row "Sign out" (line "logout") :detail "forget its kept sign-in"))))))
 
 (defun register-mcp-command ()
   (nle:register-command
@@ -85,37 +100,46 @@ landed -- or out."
    (lambda (args session-id &aux (tokens (nlk:split-words args))
                                  (head (string-downcase (or (first tokens) "")))
                                  (rest (format nil "~{~a~^ ~}" (rest tokens))))
-     (declare (ignore session-id))
-     (cond
-       ((null *registry*) "MCP: cell is not running")
-       ((string= head "") (values (do-status) (servers-panel)))
-       ((string= head "status") (do-status))
-       ((member head (registry-server-names) :test #'string=)
-        (values (server-line (find-server head)) (server-panel head)))
-       ((not (member head '("on" "off" "restart" "tools" "login" "logout") :test #'string=))
-        (values (format nil "MCP: ~a is not one of its choices" head) (servers-panel)))
-       ((zerop (length rest))
-        (values (format nil "MCP: ~a needs a server; pick one in the panel" head) (servers-panel)))
-       (t
-        ;; Both name a server: an unknown one answers with the configured names.
-        (nlk:with-handlers ((mcp-unknown-server ()
-                              (format nil "MCP: no server named ~a; configured: ~{~a~^, ~}"
-                                      rest (or (registry-server-names) '("none"))))
-                            (mcp-error (condition)
-                              (format nil "MCP: ~a" condition)))
-          (cond ((string= head "restart")
-                 (restart rest)
-                 (format nil "MCP: restarting ~a; /mcp follows it" rest))
-                ;; login NAME [ADDRESS]: the address pasted back is one word.
-                ((string= head "login")
-                 (values (format nil "MCP: ~a" (login (second tokens) (third tokens)))
-                         (server-panel (second tokens))))
-                ((string= head "logout")
-                 (format nil "MCP: ~a" (logout (second tokens))))
-                ((string= head "tools") (do-tools rest))
-                (t (format nil "MCP: ~a" (switch-server rest (string= head "on")))))))))
+     (let ((nlk:*scribe-session-id* session-id))
+       (cond
+         ((and (null *running*) (null *registry*)) "MCP: cell is not running")
+         ((string= head "") (values (do-status session-id) (servers-panel session-id)))
+         ((string= head "status") (do-status session-id))
+         ((member head (mapcar #'server-name (slash-servers session-id)) :test #'string=)
+          (values (server-line (find-server head session-id)) (server-panel head session-id)))
+         ((not (member head '("on" "off" "restart" "tools" "login" "logout") :test #'string=))
+          (values (format nil "MCP: ~a is not one of its choices" head) (servers-panel session-id)))
+         ((zerop (length rest))
+          (values (format nil "MCP: ~a needs a server; pick one in the panel" head) (servers-panel session-id)))
+         (t
+          ;; Both name a server: an unknown one answers with the visible names.
+          (nlk:with-handlers ((mcp-unknown-server ()
+                                (format nil "MCP: no server named ~a; configured: ~{~a~^, ~}"
+                                        rest (or (mapcar #'server-name (slash-servers session-id)) '("none"))))
+                              (mcp-error (condition)
+                                (format nil "MCP: ~a" condition)))
+            (cond ((string= head "restart")
+                   (restart rest)
+                   (format nil "MCP: restarting ~a; /mcp follows it" rest))
+                  ;; login NAME [ADDRESS]: the address pasted back is one word.
+                  ((string= head "login")
+                   (values (format nil "MCP: ~a" (login (second tokens) (third tokens)))
+                           (server-panel (second tokens) session-id)))
+                  ((string= head "logout")
+                   (format nil "MCP: ~a" (logout (second tokens))))
+                  ((string= head "tools") (do-tools rest session-id))
+                  (t (format nil "MCP: ~a" (switch-server rest (string= head "on"))))))))))
    :label "MCP"
    :description "MCP servers: each one's state, turning it on or off, restarting it, its tools, its sign-in"))
+
+(defun sync-mcp-surface ()
+  "Keep (help :mcp) and /mcp registered whenever configured or session MCP
+servers are present, and retracted when none exist."
+  (refresh-primer)
+  (if (and *running* (or (and *registry* (registry-servers *registry*))
+                         (any-session-servers-p)))
+      (register-mcp-command)
+      (nle:unregister-commands "nodecode-mcp")))
 
 ;;; --- the page ---------------------------------------------------------------
 ;;; The web page's Control pane reads and moves the servers through this
@@ -313,12 +337,41 @@ name is set under mcp.servers."
 
 ;;; --- the entry ------------------------------------------------------------
 
+(defun take-session-hook (on)
+  "Register SESSION-SERVERS-SET with the core's session hooks (ON), or remove
+it. When ON, returns any atomic snapshot returned by core's
+REGISTER-SESSION-MCP-SERVERS-HOOK (or :LEGACY if using the bare hook list)."
+  (let ((register (core-hook-fn "REGISTER-SESSION-MCP-SERVERS-HOOK"))
+        (unregister (core-hook-fn "UNREGISTER-SESSION-MCP-SERVERS-HOOK"))
+        (symbol (hooks-symbol))
+        (snapshot nil))
+    (cond
+      ((and on register)
+       (setf snapshot (funcall register 'session-servers-set)))
+      ((and (not on) unregister)
+       (funcall unregister 'session-servers-set))
+      (symbol
+       (if on
+           (progn (pushnew 'session-servers-set (symbol-value symbol))
+                  (setf snapshot :legacy))
+           (setf (symbol-value symbol) (remove 'session-servers-set (symbol-value symbol)))))
+      (on
+       (warn "mcp: this core hands no session's MCP servers to cells (no nle::*session-mcp-servers-hooks*)")))
+    (if on
+        (nle:hook 'nle::read-live-sections "nodecode-mcp" #'session-live-sections)
+        (nle:unhook 'nle::read-live-sections "nodecode-mcp"))
+    (values snapshot (eq snapshot :legacy))))
+
 (defun stop-cell (&aux (registry *registry*))
-  "Undo START-CELL: the page's route, /mcp, every connection, the generated
-functions, the manual. Idempotent."
+  "Undo START-CELL: the page's route, /mcp, the session hook and every
+session's servers, every connection, the generated functions, the manual.
+Idempotent."
   (nle:route +route+ nil)
   (nle:unregister-commands "nodecode-mcp")
   (nle:route +catalog-route+ nil)
+  (take-session-hook nil)
+  (setf *running* nil)
+  (stop-session-servers)
   ;; A sign-in waiting on its browser closes its listener.
   (cancel-all-sign-ins)
   (when registry
@@ -348,24 +401,30 @@ functions, the manual. Idempotent."
   (refresh-primer)
   t)
 
-(defun start-cell (config &aux (section (and (hash-table-p config) (gethash "mcp" config))))
+(defun start-cell (config &aux (section (and (hash-table-p config) (gethash "mcp" config)))
+                               (enabled-p (or (null section) (nlk:config-boolean section "enabled" t))))
   "Serve the page's route, connect every server the `mcp' section names and
 register /mcp; the stop thunk takes it all down."
-  ;; No servers, or enabled: false, connects nothing: the route alone, where
-  ;; the page adds the first server.
+  ;; When enabled: false, connect nothing (neither global nor session servers):
+  ;; serve the web route alone so the page can still inspect and configure it.
   (stop-cell)
   (nle:route +route+ #'servers-route)
   (nle:route +catalog-route+ #'catalog-route)
-  (when (and section (nlk:config-boolean section "enabled" t))
-    (let ((registry (make-registry-from-section section)))
-      (when registry.servers
-        (setf *registry* registry)
-        ;; A kept catalog stands its server :IDLE until a call needs it;
-        ;; any other connects now, on its own thread.
-        (dolist (server registry.servers)
-          (unless (publish-idle server)
-            (spawn-connect server)))
-        ;; (help :mcp), and its line on every request
-        (refresh-primer)
-        (register-mcp-command))))
+  (when enabled-p
+    (setf *running* t)
+    (multiple-value-bind (snapshot legacy-p) (take-session-hook t)
+      (if legacy-p
+          (take-held-session-servers)
+          (dolist (pair snapshot)
+            (session-servers-set (car pair) (cdr pair)))))
+    (when section
+      (let ((registry (make-registry-from-section section)))
+        (when registry.servers
+          (setf *registry* registry)
+          ;; A kept catalog stands its server :IDLE until a call needs it;
+          ;; any other connects now, on its own thread.
+          (dolist (server registry.servers)
+            (unless (publish-idle server)
+              (spawn-connect server))))))
+    (sync-mcp-surface))
   (lambda () (stop-cell)))

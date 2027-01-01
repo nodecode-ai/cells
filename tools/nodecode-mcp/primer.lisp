@@ -72,6 +72,8 @@ Rules:
    MCP-TIMEOUT keeps the connection; retry once with a larger :timeout only if the tool is known to be slow.
 5. Inside a definition you keep (a defun), write (mcp:call \"server\" \"tool\" ...) rather than the
    generated name: the generated function exists only while its server is connected.
+6. A session's client may give it servers of its own (its mcp-session note names them): those are
+   reached by name, (mcp:call \"SERVER\" \"TOOL\" ...), never as a generated function.
 
 Catalog:"
   "The static half of the block.")
@@ -146,21 +148,30 @@ where to read it. Empty when no server gave any."
                  (format out "~%    ... (mcp:instructions ~s) reads all ~:d characters" name length))))))))))
 
 (defun refresh-primer (&aux (registry *registry*))
-  "Rebuild (help :mcp) from the live registry; no topic without servers."
+  "Rebuild (help :mcp) from the live registry, or from +PREAMBLE+ alone when
+session-provided MCP servers are active with zero globally configured servers.
+Never names any session-private server in the shared topic."
   (bt2:with-lock-held (*primer-lock*)
-    (if (and registry registry.servers (not registry.stopping-p))
-        (nle:set-help-topic
-         :mcp (format nil *help-summary* (registry-server-names registry))
-         ;; The whole manual at the first tier that fits the budget: the
-         ;; catalog degrades first, the instructions last, as they have
-         ;; no other line in the manual.
-         (loop with snapshots = (mapcar #'server-snapshot registry.servers)
-               for (tier whole-p) in '((1 t) (2 t) (3 t) (3 nil))
-               for text = (concatenate 'string +preamble+ (catalog-tier snapshots tier)
-                                       (instructions-block snapshots whole-p))
-               when (or (not whole-p) (<= (length text) *primer-budget*))
-                 return text))
-        (nle:set-help-topic :mcp nil))))
+    (cond
+      ((and registry registry.servers (not registry.stopping-p))
+       (nle:set-help-topic
+        :mcp (format nil *help-summary* (registry-server-names registry))
+        ;; The whole manual at the first tier that fits the budget: the
+        ;; catalog degrades first, the instructions last, as they have
+        ;; no other line in the manual.
+        (loop with snapshots = (mapcar #'server-snapshot registry.servers)
+              for (tier whole-p) in '((1 t) (2 t) (3 t) (3 nil))
+              for text = (concatenate 'string +preamble+ (catalog-tier snapshots tier)
+                                      (instructions-block snapshots whole-p))
+              when (or (not whole-p) (<= (length text) *primer-budget*))
+                return text)))
+      ((and *running* (any-session-servers-p))
+       (nle:set-help-topic
+        :mcp "mcp:call calls this session's MCP servers: (help :mcp)"
+        (concatenate 'string +preamble+
+                     (format nil "~%  (no global servers configured; see this session's mcp-session note)"))))
+      (t
+       (nle:set-help-topic :mcp nil)))))
 
 (defun primer-text ()
   "What (help :mcp) answers, or NIL while no server is configured."
