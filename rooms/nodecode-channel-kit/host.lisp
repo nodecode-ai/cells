@@ -479,8 +479,8 @@ naming WHAT when there is none."
       (error "no lane answers in ~a" (or thread channel)))
     (let* ((lane (first matches))
            (turn-id (bt2:with-lock-held ((lane-lock lane))
-                      (or (and lane.digest (turn-digest-turn-id lane.digest))
-                          lane.active-turn-id))))
+                      (or lane.active-turn-id
+                          (and lane.digest (turn-digest-turn-id lane.digest))))))
       (unless turn-id
         (error "no turn is running in ~a" (or thread channel)))
       (values host lane turn-id))))
@@ -546,7 +546,7 @@ with its answers on it."
     (unless (platform-choices host.platform)
       (error "~a messages carry no choices" (platform-name host.platform)))
     (let ((labels (mapcar #'nlk:trimmed labels)))
-      (setf (gethash lane.session-id *answer-choices*) (list :turn-id turn-id :labels labels))
+      (set-answer-choices lane turn-id labels)
       (list :session-id lane.session-id :turn-id turn-id :choices labels))))
 
 (defun answer-waits (&key question platform channel thread session)
@@ -1791,7 +1791,7 @@ the thread and the ask as they stand."
          (target lane.target)
          (files (collect-answer-files lane turn-id))
          (choices (take-answer-choices lane turn-id))
-         (waits (multiple-value-list (answer-mark lane turn-id))))
+         (waits (multiple-value-list (take-answer-mark lane turn-id))))
     (when (and text (null digest.answer))
       ;; A missed live frame is recoverable from the durable event log. Keep
       ;; the recovered text on the captured digest so write-back and tests read
@@ -1878,8 +1878,9 @@ the thread and the ask as they stand."
               (uiop:delete-directory-tree (uiop:pathname-directory-pathname (second cut))
                                           :validate t :if-does-not-exist :ignore)))
            (note-delivery (host-id host) delivered error lane.session-id)
-           (when (and delivered choices (not (first waits)))
-             (mark-choices-waiting lane turn-id))
+           (when (and delivered (or (and choices (not (first waits)))
+                                    (third waits)))
+             (mark-choices-waiting lane turn-id (second waits)))
            (when (and delivered (or (first waits) choices))
              (note-answer-waiting host (or (getf target :thread-id) (getf target :channel-id))
                                   message-ids (second waits)))
@@ -2173,7 +2174,8 @@ enqueueing a reaction step."
                           (setf ask-id (or (turn-digest-ask-id digest) (getf line :ask)
                                            (lane-trigger-message-id lane))
                                 (turn-digest-ask-id digest) ask-id
-                                steered (and fresh-p (eq (turn-digest-phase previous) :steered))))))
+                                steered (and fresh-p (eq (turn-digest-phase previous) :steered))))
+                        (adopt-answer-handoffs lane turn-id)))
                     ;; A turn a steer opened answers the ask the cut turn was
                     ;; given as well: the room records both lines as its ask.
                     (unless took-over
@@ -2416,6 +2418,16 @@ digest into, and the detail its PAYLOAD carries — NIL for any other kind."
                             (if (eq phase :steered)
                                 (disown-reactions lane turn-id)
                                 (terminal-reaction-snapshot lane turn-id)))
+                      (let ((waiting-word-p
+                              (and background-pending
+                                   (let ((said (turn-digest-answer digest)))
+                                     (and (stringp said) (plusp (length said))
+                                          (not (silent-answer-p said)))))))
+                        (cond ((or (eq phase :steered)
+                                   (and background-pending (not waiting-word-p)))
+                               (disown-answer-handoffs lane turn-id))
+                              ((member phase '(:failed :cancelled))
+                               (drop-answer-handoffs lane turn-id))))
                       digest))
                   ;; What a waiting turn ended on, read now: the lane's next
                   ;; turn takes DIGEST over at its own start, which can fold
@@ -2500,6 +2512,7 @@ slot back. => T when there was such a line."
             (when (and digest (eq digest.phase :running) (null digest.turn-id)
                        (null lane.active-turn-id))
               (digest-note-terminal digest :cancelled detail (now-ms))
+              (drop-answer-handoffs lane :steered)
               (setf reactions (terminal-reaction-snapshot lane nil))
               t)))
     (setf lane.last-active-ms (now-ms))
@@ -4769,7 +4782,14 @@ an ask, or rejected with its reason on the status surface."
                               (equal turn-id lane.active-turn-id))
                      (setf lane.active-turn-id nil)
                      (digest-note-terminal digest phase detail (now-ms))
-                     (setf (terminal-reactions digest) (terminal-reaction-snapshot lane turn-id))
+                     (setf (terminal-reactions digest)
+                           (if (eq phase :steered)
+                               (disown-reactions lane turn-id)
+                               (terminal-reaction-snapshot lane turn-id)))
+                     (cond ((eq phase :steered)
+                            (disown-answer-handoffs lane turn-id))
+                           ((member phase '(:failed :cancelled))
+                            (drop-answer-handoffs lane turn-id)))
                      t)))
         (on-worker host (finish-turn host lane digest))
         t))))

@@ -1602,6 +1602,89 @@ LANE, as the one running channel."
     (is-present (word (await-plan executor :content "The chart so far.")) "the word posts"
       (is (equalp #("pea.png") (plan-field word "files")) "with its file"))))
 
+(deftest channel-answer-handoffs-survive-steered-and-overlapping-turns (with-temp-store ())
+  ;; Files, choices and waiting marks handed to a running turn survive when a
+  ;; steer cuts that turn short (including chains of steers), and overlapping
+  ;; deliveries on different turns never wipe each other's files or choices.
+  ;; Failed or cancelled turns drop theirs instead of leaking them forward.
+  (with-file-host (host "steer-handoffs"
+                        :responses (replies "m1" "m2" "m3" "m4" "m5" "m6" "m7" "m8")
+                        :platform (test-platform :choices t))
+    (nlk:create-session :id "chat-123-m1" :cwd ".")
+    (let ((bean (merge-pathnames "bean-steer.png" *pea-path*)))
+      (alexandria:write-byte-vector-into-file (test-png-octets) bean :if-exists :supersede)
+      (unwind-protect
+          (progn
+            ;; 1. Chain of two steers: t1 -> :steered -> t2 -> :steered -> t3 completes.
+            (fact "turn.started" (nlk:json-object "input" "first") "t1")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (nck:answer-choices '("Keep" "Drop") :platform "test" :channel "123")
+            (nck:answer-waits :question "Ship both?" :platform "test" :channel "123")
+            (fact "turn.completed" (nlk:json-object "steered" t) "t1")
+            (fact "turn.started" (nlk:json-object "input" "peer line") "t2")
+            (nck:answer-file bean :platform "test" :channel "123")
+            (fact "turn.completed" (nlk:json-object "steered" t) "t2")
+            (fact "turn.started" (nlk:json-object "input" "second peer line") "t3")
+            (said "Both attached." "t3")
+            (fact "turn.completed" (nlk:json-object) "t3")
+            (is-present (posted (await-plan executor :content "Both attached.")) "steered answer posts"
+              (is (equalp #("pea.png" "bean-steer.png") (plan-field posted "files")) "carries files from the cut turns in order")
+              (is (equal '((("Keep" "Keep" :primary nil) ("Drop" "Drop" :primary nil)))
+                         (press-lines (plan-field posted "controls"))) "carries choices from the cut turn"))
+            (is (await (:timeout 5) (equal "Ship both?" (nck:answer-waiting host "123" "m1"))) "carries the waiting mark onto the posted message")
+            (is (equal '("Ship both?" "t3") (multiple-value-list (nlk:session-waits "chat-123-m1"))) "updates the session wait turn to the delivering turn")
+            ;; 2. Failed and cancelled turns drop their files and choices cleanly.
+            (fact "turn.started" (nlk:json-object "input" "will fail") "t4")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (nck:answer-choices '("Yes" "No") :platform "test" :channel "123")
+            (fact "turn.failed" (nlk:json-object "detail" "boom") "t4")
+            (fact "turn.started" (nlk:json-object "input" "will cancel") "t4b")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (nck:answer-choices '("Stop" "Go") :platform "test" :channel "123")
+            (fact "turn.cancelled" (nlk:json-object "detail" "stopped") "t4b")
+            (fact "turn.started" (nlk:json-object "input" "fresh after fail") "t5")
+            (said "Clean after fail." "t5")
+            (fact "turn.completed" (nlk:json-object) "t5")
+            (is-present (posted (await-plan executor :content "Clean after fail.")) "next turn posts"
+              (is (null (plan-field posted "files")) "failed and cancelled turns leak no files")
+              (is (null (plan-field posted "controls")) "failed and cancelled turns leak no choices"))
+            ;; 3. Silent background-pending turn hands its files to the wake turn taking over.
+            (fact "turn.started" (nlk:json-object "input" "bg silent") "t6")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (fact "turn.completed" (nlk:json-object "background-pending" 1) "t6")
+            (fact "turn.started" (nlk:json-object "input" "wake") "t7")
+            (said "Wake done." "t7")
+            (fact "turn.completed" (nlk:json-object) "t7")
+            (is-present (posted (await-plan executor :content "Wake done.")) "wake turn posts"
+              (is (equalp #("pea.png") (plan-field posted "files")) "inherits files from silent waiting turn"))
+            ;; 4. Overlapping deliveries on distinct turns never wipe each other,
+            ;; and a steered turn that ends NO_REPLY discards its files without leaking.
+            (fact "turn.started" (nlk:json-object "input" "steer silent") "t7a")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (fact "turn.completed" (nlk:json-object "steered" t) "t7a")
+            (fact "turn.started" (nlk:json-object "input" "final closed") "t7b")
+            (nck::deliver-answer host lane (nck:make-turn-digest :turn-id "t7b" :phase :completed :answer "NO_REPLY"))
+            (is (null (nck::take-answer-files lane "t7b")) "NO_REPLY consumes adopted files so they do not leak")
+            (setf (nck:lane-active-turn-id lane) "t8")
+            (nck:answer-file *pea-path* :platform "test" :channel "123")
+            (nck:answer-choices '("One" "Two") :platform "test" :channel "123")
+            (setf (nck:lane-active-turn-id lane) "t9")
+            (nck:answer-file bean :platform "test" :channel "123")
+            (nck::deliver-answer host lane (nck:make-turn-digest :turn-id "t10" :phase :completed :answer "NO_REPLY"))
+            (nck::deliver-answer host lane (nck:make-turn-digest :turn-id "t8" :phase :completed :answer "Turn 8 answer."))
+            (nck::deliver-answer host lane (nck:make-turn-digest :turn-id "t9" :phase :completed :answer "Turn 9 answer."))
+            (is-present (p8 (await-plan executor :content "Turn 8 answer.")) "t8 posts"
+              (is (equalp #("pea.png") (plan-field p8 "files")) "t8 keeps its own file despite t9 add and t10 NO_REPLY")
+              (is (equal '((("One" "One" :primary nil) ("Two" "Two" :primary nil)))
+                         (press-lines (plan-field p8 "controls"))) "t8 keeps its own choices"))
+            (is-present (p9 (await-plan executor :content "Turn 9 answer.")) "t9 posts"
+              (is (equalp #("bean-steer.png") (plan-field p9 "files")) "t9 keeps its own file"))
+            ;; 5. Legacy single-turn plist shape upgrades cleanly on live patch.
+            (setf (gethash "chat-123-m1" nck::*answer-files*)
+                  (list :turn-id "t-legacy" :files (list *pea-path*)))
+            (is (equal (list *pea-path*) (nck::take-answer-files lane "t-legacy")) "legacy plist shape still takes cleanly"))
+        (ignore-errors (delete-file bean))))))
+
 ;;; --- choices: a clarifying question's answers on it ---------------------------------
 
 (deftest channel-answer-choices-ride-the-answer ()

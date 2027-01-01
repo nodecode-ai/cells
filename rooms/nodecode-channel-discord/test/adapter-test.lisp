@@ -893,3 +893,98 @@ adapter and the fake gateway have stopped."
                                                        :expected-type 'nck:channel-host)))))
     (is (notany (lambda (text) (search token text)) shown) "no printing of the adapter shows the bot token")
     (is (search "DISCORD-ADAPTER" (first shown)) "the printed adapter names its type")))
+
+(defvar *discord-steer-hook* nil)
+
+(deftest channel-discord-team-reply-keeps-answer-file-across-peer-steer ()
+  ;; In a multi-bot thread, a turn that calls nck:answer-file before a peer's
+  ;; line steers it into a successor turn still delivers that file as a
+  ;; multipart Discord upload on the reply to the peer, even when another
+  ;; peer's FINAL ANSWER overlaps delivery.
+  (with-temp-directory (dir "discord-answer-file")
+    (let* ((csv-path (merge-pathnames "results.csv" dir))
+           (round 0))
+      (with-open-file (out csv-path :direction :output :if-exists :supersede
+                                    :external-format :utf-8)
+        (write-string (make-string 5723 :initial-element #\a) out))
+      (with-provider-stub
+          (nil
+           (incf round)
+           (cond
+             ((= round 1)
+              (wire-message
+               "assistant"
+               :content ""
+               :tool-calls
+               (vector
+                (wire-tool-call
+                 "tc-1" "eval"
+                 (nlk:encode-json-object
+                  (nlk:json-object
+                   "form"
+                   (format nil "(prog1 (nck:answer-file ~s :platform \"discord\" :channel \"100\" :thread \"42\") (funcall nodecode.test::*discord-steer-hook*))"
+                           (namestring csv-path))))))))
+             ((= round 2)
+              (wire-message "assistant" :content "Attached the 20-bug CSV results."))
+             (t
+              (wire-message "assistant" :content "NO_REPLY"))))
+        (with-temp-store ()
+          (let* ((executor (nck:make-recording-executor
+                            :responses (loop for i from 1 to 20
+                                             collect (nck:make-scripted-response
+                                                      200 (nlk:json-object "id" (format nil "m-post-~d" i))))))
+                 (host (nck:make-channel-host
+                        :platform (ncd:discord-platform :bot-user-id "999")
+                        :executor executor
+                        :policy (channel-policy :allowed-channels '("100") :channel-match :discord
+                                                :require-mention t :mention-target "999"
+                                                :mention-test #'nck:discord-mention-p)
+                        :threads-p t
+                        :lanes (nck:make-lane-table "discord-team-file")))
+                 (saved-hosts nck::*hosts*))
+            (flet ((find-reply ()
+                     (find-if (lambda (plan)
+                                (and (equal "POST" (nck:request-plan-method plan))
+                                     (equal "/channels/42/messages" (nck:request-plan-path plan))
+                                     (let ((body (nck:request-plan-body plan)))
+                                       (or (and (hash-table-p body)
+                                                (search "20-bug CSV" (or (gethash "content" body) "")))
+                                           (and (nck::multipart-body-p body)
+                                                (search "20-bug CSV"
+                                                        (or (cdr (assoc "payload_json" body :test #'equal)) "")))))))
+                              (nck:recording-executor-plans executor))))
+              (setf nck::*hosts* (list host)
+                    *discord-steer-hook*
+                    (lambda ()
+                      (nck:handle-candidate
+                       host (test-candidate :is-bot t :user "777" :user-name "peer-a"
+                                            :thread "42" :parent "100" :message "p-peer-a"
+                                            :text "Here are two published emails."))
+                      (nck:handle-candidate
+                       host (test-candidate :is-bot t :user "888" :user-name "peer-b"
+                                            :thread "42" :parent "100" :message "p-final"
+                                            :text (format nil "**Final answer**~%Settled summary.")))))
+              (nck:start-host host)
+              (unwind-protect
+                  (progn
+                    (nck::note-thread-peers host "42" '(("777" . "peer-a") ("888" . "peer-b") ("666" . "peer-c")))
+                    (nck:handle-candidate
+                     host (test-candidate :thread "42" :parent "100" :message "5"
+                                          :text "<@999> attach the CSV" :addressed t :user "u1"))
+                    (is (await (:timeout 15) (find-reply)) "the steered reply posts")
+                    (is (await (:timeout 10) (= 3 (count-session-events "discord-100-t42-m5" "turn.started"))) "the overlapping final-answer turn ran too")
+                    (is-present (posted (find-reply)) "the reply plan is recorded"
+                      (let ((body (nck:request-plan-body posted)))
+                        (is (equal "send_file" (nck:request-plan-audit-label posted)) "sent as a file upload")
+                        (is (nck::multipart-body-p body) "encoded as multipart form-data")
+                        (when (nck::multipart-body-p body)
+                          (let ((payload (nlk:decode-json (cdr (assoc "payload_json" body :test #'equal)))))
+                            (is (equal "p-peer-a" (nlk:json-value payload :string "message_reference" "message_id")) "replies to the peer line that steered it")
+                            (is (equal '("results.csv")
+                                       (map 'list (lambda (a) (gethash "filename" a))
+                                            (or (gethash "attachments" payload) #()))) "carries the CSV attachment")
+                            (is (equal (truename csv-path)
+                                       (truename (cdr (assoc "files[0]" body :test #'equal)))) "uploads the exact CSV file"))))))
+                (nck:stop-host host)
+                (setf nck::*hosts* saved-hosts
+                      *discord-steer-hook* nil)))))))))
